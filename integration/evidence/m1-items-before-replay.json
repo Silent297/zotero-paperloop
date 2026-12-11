@@ -1,0 +1,190 @@
+[
+    {
+        "key": "ERG9BG25",
+        "version": 6,
+        "library": {
+            "type": "user",
+            "id": 0,
+            "name": "我的文库",
+            "links": {
+                "self": {
+                    "href": "http://localhost:23119/api/users/0",
+                    "type": "application/json"
+                }
+            }
+        },
+        "links": {
+            "self": {
+                "href": "http://localhost:23119/api/users/0/items/ERG9BG25",
+                "type": "application/json"
+            },
+            "up": {
+                "href": "http://localhost:23119/api/users/0/items/P9A72QMV",
+                "type": "application/json"
+            },
+            "enclosure": {
+                "href": "file:///C:/Users/35150/Desktop/Agentic%20Coding/zotero-daily-paper/integration/zotero-m1/data/storage/ERG9BG25/paperloop_m0_bilingual_pdf.pdf",
+                "type": "application/pdf",
+                "title": "paperloop_m0_bilingual_pdf.pdf",
+                "length": 609
+            }
+        },
+        "meta": {
+            "numChildren": 0
+        },
+        "data": {
+            "key": "ERG9BG25",
+            "version": 6,
+            "itemType": "attachment",
+            "title": "paperloop_m0_bilingual_pdf.pdf",
+            "parentItem": "P9A72QMV",
+            "linkMode": "imported_file",
+            "contentType": "application/pdf",
+            "charset": "",
+            "filename": "paperloop_m0_bilingual_pdf.pdf",
+            "tags": [],
+            "relations": {},
+            "dateAdded": "2026-12-11T08:30:43Z",
+            "dateModified": "2026-12-11T08:30:44Z",
+            "mtime": 1796977843969,
+            "md5": "a375d5d58b08691327fc6e3910a5e967"
+        }
+    },
+    {
+        "key": "P9A72QMV",
+        "version": 1,
+        "library": {
+            "type": "user",
+            "id": 0,
+            "name": "我的文库",
+            "links": {
+                "self": {
+                    "href": "http://localhost:23119/api/users/0",
+                    "type": "application/json"
+                }
+            }
+        },
+        "links": {
+            "self": {
+                "href": "http://localhost:23119/api/users/0/items/P9A72QMV",
+                "type": "application/json"
+            },
+            "attachment": {
+                "href": "http://localhost:23119/api/users/0/items/TUFHKCXU",
+                "type": "application/json",
+                "attachmentType": "application/pdf",
+                "attachmentSize": 488
+            }
+        },
+        "meta": {
+            "numChildren": 3
+        },
+        "data": {
+            "key": "P9A72QMV",
+            "version": 1,
+            "itemType": "journalArticle",
+            "title": "[PaperLoop M0] Synthetic upload test",
+            "publicationTitle": "PaperLoop isolated smoke",
+            "creators": [],
+            "tags": [
+                {
+                    "tag": "paperloop-smoke"
+                }
+            ],
+            "collections": [],
+            "relations": {},
+            "dateAdded": "2026-12-11T08:30:43Z",
+            "dateModified": "2026-12-11T08:30:43Z"
+        }
+    },
+    {
+        "key": "2TND967K",
+        "version": 2,
+        "library": {
+            "type": "user",
+            "id": 0,
+            "name": "我的文库",
+            "links": {
+                "self": {
+                    "href": "http://localhost:23119/api/users/0",
+                    "type": "application/json"
+                }
+            }
+        },
+        "links": {
+            "self": {
+                "href": "http://localhost:23119/api/users/0/items/2TND967K",
+                "type": "application/json"
+            },
+            "up": {
+                "href": "http://localhost:23119/api/users/0/items/P9A72QMV",
+                "type": "application/json"
+            }
+        },
+        "meta": {
+            "numChildren": 0
+        },
+        "data": {
+            "key": "2TND967K",
+            "version": 2,
+            "itemType": "note",
+            "parentItem": "P9A72QMV",
+            "note": "<p>PaperLoop M0 isolation fixture. Original PDF: 1 page. Bilingual PDF: 2 pages.</p>",
+            "tags": [],
+            "relations": {},
+            "dateAdded": "2026-12-11T08:30:43Z",
+            "dateModified": "2026-12-11T08:30:43Z"
+        }
+    },
+    {
+        "key": "TUFHKCXU",
+        "version": 4,
+        "library": {
+            "type": "user",
+            "id": 0,
+            "name": "我的文库",
+            "links": {
+                "self": {
+                    "href": "http://localhost:23119/api/users/0",
+                    "type": "application/json"
+                }
+            }
+        },
+        "links": {
+            "self": {
+                "href": "http://localhost:23119/api/users/0/items/TUFHKCXU",
+                "type": "application/json"
+            },
+            "up": {
+                "href": "http://localhost:23119/api/users/0/items/P9A72QMV",
+                "type": "application/json"
+            },
+            "enclosure": {
+                "href": "file:///C:/Users/35150/Desktop/Agentic%20Coding/zotero-daily-paper/integration/zotero-m1/data/storage/TUFHKCXU/paperloop_m0_original_pdf.pdf",
+                "type": "application/pdf",
+                "title": "paperloop_m0_original_pdf.pdf",
+                "length": 488
+            }
+        },
+        "meta": {
+            "numChildren": 0
+        },
+        "data": {
+            "key": "TUFHKCXU",
+            "version": 4,
+            "itemType": "attachment",
+            "title": "paperloop_m0_original_pdf.pdf",
+            "parentItem": "P9A72QMV",
+            "linkMode": "imported_file",
+            "contentType": "application/pdf",
+            "charset": "",
+            "filename": "paperloop_m0_original_pdf.pdf",
+            "tags": [],
+            "relations": {},
+            "dateAdded": "2026-12-11T08:30:43Z",
+            "dateModified": "2026-12-11T08:30:43Z",
+            "mtime": 1796977843719,
+            "md5": "724047e264e5298a226a936d8d0d0a66"
+        }
+    }
+]

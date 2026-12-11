@@ -1,0 +1,10 @@
+HTTP/1.0 200 OK
+X-Zotero-Version: 10.0.10
+X-Zotero-Connector-API-Version: 3
+Total-Results: 4
+Link: <http://127.0.0.1:23119/api/users/0/items?limit=100>; rel="last"
+Last-Modified-Version: 6
+Content-Type: application/json
+Zotero-API-Version: 3
+Zotero-Schema-Version: 44
+Zotero-Server-ID: GQ8niRhtqV07

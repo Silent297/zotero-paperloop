@@ -62,11 +62,11 @@ scaffold 使用技能文档的 Mem0 样本，显式将 `OutRoot` 设在 `worker/
 
 ```powershell
 # 只读探测（不写）：确认实例与 Server-ID
-python -B -m worker.paperloop_worker zotero-smoke --isolated-profile integration/zotero-m0/profile `
+python -B -m worker.paperloop_worker zotero-smoke --isolated-profile integration/zotero-m1/profile `
   --expect-server-id <Server-ID> --allow-authorization-prompt --synthetic-only --probe
 
 # 写入（隔离实例内，会弹一次授权对话框）
-python -B -m worker.paperloop_worker zotero-smoke --isolated-profile integration/zotero-m0/profile `
+python -B -m worker.paperloop_worker zotero-smoke --isolated-profile integration/zotero-m1/profile `
   --expect-server-id <Server-ID> --allow-authorization-prompt --synthetic-only `
   --inputs worker/validation/zotero/inputs-iiklsg_k --execute --report worker/validation/zotero/m1-smoke-execute.json
 ```

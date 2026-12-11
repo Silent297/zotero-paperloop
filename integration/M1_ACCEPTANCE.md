@@ -1,7 +1,7 @@
 # M1 门禁清障验收
 
 > 目标：只清除进入 M1 前的三项门禁；不启动每日自动调度，不写默认 Zotero 文库。
-> 所有后续子智能体：MiniMax M4。
+> 执行方式：主 Agent 串行执行；按用户要求，不再启用子智能体。
 
 ## 隔离实例
 
@@ -19,14 +19,25 @@
 
 | ID | 门禁 | 通过条件 | 状态/证据 |
 |---|---|---|---|
-| M1-W01 | local API 写授权 | 隔离实例可 Allow/Always Allow/Deny；Server-ID 必填；key 不出现在日志/报告 | **部分通过**：隔离实例出现 `PaperLoop Worker` 授权框，用户选择 Always Allow；但客户端授权等待窗口约 47s，用户在约 4 分钟后点击，POST 已超时并重试 3 次，未取得 key、未写入条目 |
-| M1-W02 | 父条目与导航 | 合成父条目、导航 note、集合归属写入并回读；CAS/冲突分类正确 | **阻塞**：授权超时；隔离库仍为 0 条 |
-| M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | **阻塞**：授权超时；未发起上传 |
-| M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **阻塞**：fake transport 覆盖通过，真实重放待授权修复 |
+| M1-W01 | local API 写授权 | 隔离实例可 Allow/Always Allow/Deny；Server-ID 必填；key 不出现在日志/报告 | **通过**：隔离实例出现 `PaperLoop Worker` 授权框，用户选择 Always Allow；`POST /api/local/authorize` 返回 200，Server-ID 为 `GQ8niRhtqV07`；重跑报告无 key/uploadKey。首次失败原因是授权等待窗口过短，已改为独立 300s deadline 后重跑成功 → `integration/evidence/m1-write-execute.json` |
+| M1-W02 | 父条目与导航 | 合成父条目、导航 note、集合归属写入并回读；CAS/冲突分类正确 | **通过**：创建父条目 `P9A72QMV` 与导航 note `2TND967K`，同一有序请求提交；独立回读父项 version 1、子项 3 个，note 内容正确；集合为空（本轮未指定） |
+| M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | **通过**：`TUFHKCXU`（488 B / 1 页 / SHA256 `6a5be7…`）与 `ERG9BG25`（609 B / 2 页 / SHA256 `e8ad0a…`）分别上传；MD5、字节数、页数、父项、`imported_file` 与存储路径均回读一致 |
+| M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **真实重放通过**：同一 inputs/intent 再次 execute，两个附件均为 `action=reused` / `upload=exists`，库中仍为 4 个条目且 key/version 不变 → `integration/evidence/m1-write-replay.json`。上传中断、key 过期、409/412 仍由 61 项 fake-transport 单测覆盖，未做真实故障注入 |
 | M1-R01 | Agent Runtime | 可编程触发、串行、resume、取消、超时、退出码均有实测语义 | **部分通过**：Codex exec 的触发/resume/工作区写入/禁子代理/显式 skill 路径/取消/取消后恢复均 PASS；并发 resume 与原生超时未实测（取消由适配器 taskkill 强制） → `integration/evidence/runtime-probe-report.json` |
 | M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **实现与单测通过**：116/116 tests 覆盖 self_shutdown、disable/uninstall planning、报告先落盘；真实 disable/uninstall 尚未在隔离实例执行 |
 | M1-P02 | 多窗口 | 第二主窗口不重复注册；无法安全验证则记录限制 | 待测 |
-| M1-S01 | 默认文库保护 | 默认 `zotero.sqlite` 大小与修改时间不变 | **通过（截至最近检查）**：`integration/evidence/default-db-after.json` |
+| M1-S01 | 默认文库保护 | 默认 `zotero.sqlite` 大小与修改时间不变 | **通过（真实写入与重放后复核）**：大小 `42,762,240` bytes，修改时间仍为 `2026-12-09T23:31:16.6822641+08:00` → `integration/evidence/default-db-after.json` |
+
+## 真实写入与重放证据
+
+| 项 | 实测 |
+|---|---|
+| 首次写入 | `python -B -m worker.paperloop_worker zotero-smoke ... --execute`，退出 0，`outcome.status=ready`，`attempts=2` |
+| 重放 | 同一 inputs/intent 再次 execute，退出 0，`outcome.status=ready`，`attempts=3`，两个附件 `action=reused` / `upload=exists` |
+| 隔离库条目 | 重放前 4 个，重放后仍 4 个；`P9A72QMV` v1、`2TND967K` v2、`TUFHKCXU` v4、`ERG9BG25` v6 均未变 |
+| 文件校验 | 存储文件实际 SHA256/MD5/字节/页数与 manifest 一致；两附件均为 `imported_file`，父项均为 `P9A72QMV` |
+| 默认库 | `C:\Users\35150\Zotero\zotero.sqlite` 大小与 mtime 未变 |
+| 报告 | [写入报告](evidence/m1-write-execute.json) · [重放报告](evidence/m1-write-replay.json) · [重放前条目](evidence/m1-items-before-replay.json) · [重放后条目](evidence/m1-items-after-replay.json) |
 
 ## Git 基线
 
@@ -51,4 +62,9 @@
 
 ## 结论
 
-**M1 门禁仍未全部通过。** Git 基线已建立。当前首要缺陷是 LibraryWriter 的授权等待窗口必须独立可配置；修复后重跑真实授权/上传/重放。Agent Runtime 已具备可用的 Codex exec 路径，但需补并发串行实测。插件停用/卸载仍待真实探针。
+**M1 门禁仍未全部通过，但写入门禁 W01–W04 已真实通过。**
+
+- 写授权、父条目/导航、双 PDF 上传、真实重放去重均已在隔离实例 `GQ8niRhtqV07` 完成，默认文库未变。
+- 真实重放只覆盖“已完成结果包”的幂等；上传中断、key 过期、409/412 的重试仍以 fake transport 单测为准，未做真实故障注入。
+- Agent Runtime 的触发/resume/写入/禁子代理/取消/取消后恢复已 PASS，但并发 resume 与原生超时仍未实测。
+- 插件真实 disable/uninstall 与多窗口仍待执行；通过前不启用自动调度。

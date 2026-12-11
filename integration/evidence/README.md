@@ -7,5 +7,8 @@
 | `zotero-m0-spike-report.json` | `integration/zotero-m0/spike-report.json` | Zotero 10.0.10 真实 tab/window、双 PDF attachment ID、负向用例、清理 |
 | `default-db-after.json` | `integration/zotero-m0/default-db-after.json` | 默认文库大小/修改时间未变化 |
 | `runtime-probe-report.json` | 最新 `integration/runtime-probes/*/report.json` | Codex exec 触发、resume、写入、禁子代理、取消与取消后恢复 |
+| `m1-write-execute.json` | `worker/validation/zotero/m1-smoke-execute.json` | 隔离实例真实授权、父条目/导航、双 PDF 上传与回读 |
+| `m1-write-replay.json` | `worker/validation/zotero/m1-smoke-replay.json` | 同一结果包重放，附件 `reused`/`exists`，未新增对象 |
+| `m1-items-before-replay.json` / `m1-items-after-replay.json` | 隔离 local API `items?limit=100` | 重放前后均为 4 个条目，key/version 不变 |
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。
