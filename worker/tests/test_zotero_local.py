@@ -357,6 +357,36 @@ class ClientTests(Base):
         self.assertEqual(caught.exception.code, "AUTH_REQUIRED")
         self.assertEqual(self.fake.prompts, 0)
 
+    def test_authorization_uses_separate_sender_and_is_not_retryable(self):
+        class AuthorizationTimeout:
+            def __init__(self, fake):
+                self.fake = fake
+                self.authorization_calls = 0
+
+            def send(self, request):
+                return self.fake.send(request)
+
+            def send_authorization(self, request):
+                self.authorization_calls += 1
+                raise TransportError("timed out waiting for the user")
+
+        transport = AuthorizationTimeout(self.fake)
+        self.client.transport = transport
+        with self.assertRaises(ZoteroFailure) as caught:
+            self.client.authorize(allow_prompt=True)
+        self.assertEqual(caught.exception.code, "AUTH_REQUIRED")
+        self.assertEqual(caught.exception.classification, "authorization_timeout")
+        self.assertFalse(caught.exception.retryable)
+        self.assertEqual(transport.authorization_calls, 1)
+        self.assertEqual(self.fake.prompts, 0)
+
+    def test_loopback_transport_has_a_separate_authorization_deadline(self):
+        transport = LoopbackTransport(timeout=3.0, authorization_timeout=300.0)
+        self.assertEqual(transport.timeout, 3.0)
+        self.assertEqual(transport.authorization_timeout, 300.0)
+        inherited = LoopbackTransport(timeout=3.0)
+        self.assertEqual(inherited.authorization_timeout, 3.0)
+
     def test_rate_limited_prompt_surfaces_retry_after(self):
         self.fake.authorize = "rate_limit"
         with self.assertRaises(ZoteroFailure) as caught:
@@ -591,6 +621,32 @@ class WriterTests(Base):
         self.assertEqual(outcome.error["code"], "AUTH_REQUIRED")
         self.assertEqual(self.fake.prompts, 0)
 
+    def test_authorization_timeout_stops_after_one_wait(self):
+        class AuthorizationTimeout:
+            def __init__(self, fake):
+                self.fake = fake
+                self.authorization_calls = 0
+
+            def send(self, request):
+                return self.fake.send(request)
+
+            def send_authorization(self, request):
+                self.authorization_calls += 1
+                raise TransportError("timed out waiting for the user")
+
+        transport = AuthorizationTimeout(self.fake)
+        self.client.transport = transport
+        writer = self.make_writer()
+        outcome = writer.flush_pending("job-smoke", make_package(), self.target)
+        self.assertEqual(outcome.status, "pending_write")
+        self.assertEqual(outcome.pending_write_reason, "not_authorized")
+        self.assertEqual(outcome.error["code"], "AUTH_REQUIRED")
+        self.assertEqual(outcome.error["stage"], "authorize")
+        self.assertIn("AUTH_REQUIRED", [step["code"] for step in outcome.steps])
+        self.assertEqual(transport.authorization_calls, 1)
+        self.assertEqual(self.fake.prompts, 0)
+        self.assertEqual(self.fake.items, {})
+
     def test_offline_transport_is_pending_write(self):
         class Offline:
             def send(self, request):
@@ -694,6 +750,7 @@ class SmokeCliTests(Base):
         zotero_smoke.add_arguments(parser)
         base = {"isolated_profile": self.profile, "expect_server_id": SERVER_ID,
                 "allow_authorization_prompt": True, "synthetic_only": True, "execute": False, "probe": False,
+                "authorization_timeout_seconds": 15.0,
                 "inputs": INPUTS, "intent": self.root / "intent.json", "base_url": "http://127.0.0.1:23119",
                 "library_id": 0, "collection_key": [], "job_id": "job-zotero-smoke", "max_attempts": 3,
                 "skip_storage_readback": False, "skip_page_check": False, "report": None,
@@ -710,7 +767,13 @@ class SmokeCliTests(Base):
         self.assertEqual(set(report["plan"]["attachmentKeys"]), {"original_pdf", "bilingual_pdf"})
         self.assertEqual(report["inputs"]["manifestPurpose"], "synthetic-isolated-test")
         self.assertEqual(len(report["inputs"]["artifacts"]), 2)
+        self.assertEqual(report["gates"]["authorizationTimeoutSeconds"], 15.0)
         self.assertFalse(self.intent_path.exists())
+
+    def test_authorization_timeout_gate_must_be_positive(self):
+        for timeout in (0, -1):
+            with self.assertRaises(zotero_smoke.GateError):
+                zotero_smoke.run(self.args(authorization_timeout_seconds=timeout))
 
     def test_missing_gates_are_refused(self):
         for override in ({"allow_authorization_prompt": False}, {"synthetic_only": False},

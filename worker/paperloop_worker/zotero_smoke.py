@@ -155,6 +155,8 @@ def run(args) -> tuple[int, dict]:
         raise GateError("--allow-authorization-prompt is required; the run may show one Zotero dialog")
     if not args.synthetic_only:
         raise GateError("--synthetic-only is required; this command never touches a real paper")
+    if args.authorization_timeout_seconds <= 0:
+        raise GateError("--authorization-timeout-seconds must be positive")
     if not args.expect_server_id or not args.expect_server_id.strip():
         raise GateError("--expect-server-id must be a non-empty instance id")
     profile = check_isolated_profile(args.isolated_profile)
@@ -172,6 +174,7 @@ def run(args) -> tuple[int, dict]:
         "mode": "execute" if args.execute else "dry-run",
         "gates": {"isolatedProfile": profile, "expectServerId": args.expect_server_id,
                   "allowAuthorizationPrompt": True, "syntheticOnly": True,
+                  "authorizationTimeoutSeconds": args.authorization_timeout_seconds,
                   "execute": bool(args.execute)},
         "target": target.to_dict(),
         "inputs": {"root": str(inputs), "manifestPurpose": manifest.get("purpose"), "title": manifest.get("title"),
@@ -183,8 +186,9 @@ def run(args) -> tuple[int, dict]:
     }
     if not args.execute:
         if args.probe:
-            client = LocalApiClient(LoopbackTransport(), base_url=args.base_url, app_name=APP_NAME,
-                                    library_id=args.library_id)
+            client = LocalApiClient(
+                LoopbackTransport(authorization_timeout=args.authorization_timeout_seconds),
+                base_url=args.base_url, app_name=APP_NAME, library_id=args.library_id)
             try:
                 identity = client.probe()
                 report["probe"] = {**identity.to_dict(), "matchesExpected": identity.server_id == target.server_id}
@@ -199,8 +203,9 @@ def run(args) -> tuple[int, dict]:
         assert_redacted(report)
         return 0, report
 
-    client = LocalApiClient(LoopbackTransport(), base_url=args.base_url, app_name=APP_NAME,
-                            library_id=args.library_id)
+    client = LocalApiClient(
+        LoopbackTransport(authorization_timeout=args.authorization_timeout_seconds),
+        base_url=args.base_url, app_name=APP_NAME, library_id=args.library_id)
     writer = LibraryWriter(client, IntentStore(intent_path),
                            allow_authorization_prompt=args.allow_authorization_prompt,
                            max_attempts=args.max_attempts,
@@ -249,6 +254,8 @@ def add_arguments(parser) -> None:
                         help="Zotero-Server-ID the run is allowed to talk to")
     parser.add_argument("--allow-authorization-prompt", action="store_true",
                         help="Required: permit at most one Zotero write-authorization dialog")
+    parser.add_argument("--authorization-timeout-seconds", type=float, default=15.0,
+                        help="Separate wait deadline for POST /api/local/authorize (default: 15s)")
     parser.add_argument("--synthetic-only", action="store_true",
                         help="Required: refuse any input that is not a synthetic fixture")
     parser.add_argument("--execute", action="store_true", help="Perform writes; default is a dry-run plan")

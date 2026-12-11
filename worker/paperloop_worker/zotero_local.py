@@ -166,10 +166,18 @@ class HttpResponse:
 class LoopbackTransport:
     """Plain HTTP transport restricted to loopback; proxies and redirects are never used."""
 
-    def __init__(self, timeout: float = 15.0):
+    def __init__(self, timeout: float = 15.0, *, authorization_timeout: float | None = None):
         self.timeout = timeout
+        self.authorization_timeout = timeout if authorization_timeout is None else authorization_timeout
 
     def send(self, request: HttpRequest) -> HttpResponse:
+        return self._send(request, self.timeout)
+
+    def send_authorization(self, request: HttpRequest) -> HttpResponse:
+        """Use a separate deadline while the user responds to Zotero's prompt."""
+        return self._send(request, self.authorization_timeout)
+
+    def _send(self, request: HttpRequest, timeout: float) -> HttpResponse:
         parts = urlsplit(request.url)
         host = (parts.hostname or "").lower()
         if parts.scheme != "http":
@@ -179,7 +187,7 @@ class LoopbackTransport:
         target = parts.path or "/"
         if parts.query:
             target = f"{target}?{parts.query}"
-        connection = http.client.HTTPConnection(host, parts.port or 80, timeout=self.timeout)
+        connection = http.client.HTTPConnection(host, parts.port or 80, timeout=timeout)
         try:
             connection.request(request.method, target, body=request.body, headers=dict(request.headers))
             response = connection.getresponse()
@@ -374,12 +382,22 @@ class LocalApiClient:
                            "status": status, "code": code})
 
     def _send(self, step: str, method: str, path: str, *, headers: Mapping[str, str] | None = None,
-              body: bytes | None = None) -> HttpResponse:
+              body: bytes | None = None, authorization: bool = False) -> HttpResponse:
         url = self._url(path)
+        request = HttpRequest(method, url, dict(headers or {}), body)
+        sender = getattr(self.transport, "send_authorization", None) if authorization else None
         try:
-            response = self.transport.send(HttpRequest(method, url, dict(headers or {}), body))
+            response = (sender or self.transport.send)(request)
         except TransportError as exc:
-            self._record(step, method, url, None, "ZOTERO_OFFLINE")
+            self._record(step, method, url, None, "AUTH_REQUIRED" if authorization else "ZOTERO_OFFLINE")
+            if authorization:
+                raise ZoteroFailure(
+                    "AUTH_REQUIRED",
+                    "Timed out waiting for Zotero write authorization; no further prompt was attempted",
+                    stage=step,
+                    classification="authorization_timeout",
+                    retryable=False,
+                ) from exc
             raise ZoteroFailure("ZOTERO_OFFLINE", str(exc), stage=step, classification="unreachable",
                                 retryable=True) from exc
         self._record(step, method, url, response.status)
@@ -443,7 +461,8 @@ class LocalApiClient:
                                 stage="authorize", classification="not_authorized", retryable=True)
         body = json.dumps({"appName": self.app_name}).encode("utf-8")
         response = self._send("authorize", "POST", "/api/local/authorize", headers={
-            "content-type": "application/json", SERVER_ID_HEADER: identity.server_id}, body=body)
+            "content-type": "application/json", SERVER_ID_HEADER: identity.server_id}, body=body,
+            authorization=True)
         payload = response.json()
         failure = classify(response.status, body=payload, headers=response.headers, stage="authorize")
         if failure is not None:
