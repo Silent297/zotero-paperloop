@@ -41,7 +41,7 @@ python -B -m worker.paperloop_worker events --root worker/validation/manual --si
 - `poll` 扫描 `.json` 并原子发布全部输出。SQLite 同一事务保存命令 ACK、Job 和事件。进程中断后下一轮可补发文件。保留 outbox 中的命令会在下轮被识别为重复。首次 ACK 持久保留，重放仅置 `duplicate:true`。客户端可在确认后归档自己管理的 outbox 命令。
 - `select.submit` 按 `candidateIds` 创建 Job，要求 `idempotencyKey` 和日报动作白名单。同一画像、实例、候选和幂等键复用任务。单篇 ACK `payload` 使用 `jobId` 和 `state`，多篇使用 `jobIds`。M0 排队后保留 `options` 的契约入口，翻译、重复策略和 ZIP 选项的执行留给后续适配器。
 - `feedback.submit` 的 `payload` 使用 Feedback 对象的客户端字段，`appliedToProfile` 由 Worker 固定为 `false`。独立阅读投影按 UTC `clientTime`、`feedbackId` 对账，显式 `read_state` 可撤销或推进，打开只推进 `unread` 到 `opened`。`reading-state` 可从 headless CLI 回读，v0.1 Snapshot 当前没有阅读投影字段。
-- `health.kick` 和 `job.flushPendingWrite` 回报现有 `pendingJobIds`，保留已验证产物和等待原因。M2-0.2a 已加入 `claim_next_job` / `update_job` 的持久化控制原语，Worker 测试为 67/67；真正的 JobRunner、日报生成、取消和重试仍待接入（见 [M2 规划](../docs/M2_PLAN.md)）。损坏 JSON、契约不符或不支持的命令都写入 `status:rejected` 的 ACK，错误码为 `CONTRACT_MISMATCH`，CLI 以非零退出。
+- `health.kick` 和 `job.flushPendingWrite` 回报现有 `pendingJobIds`，保留已验证产物和等待原因。M2-0.2a 已加入 `claim_next_job` / `update_job` 的持久化控制原语；M2-0.2b 已加入可注入阶段处理器/writer 的 `JobRunner` 骨架。Worker 测试为 74/74；真实源、TeX 构建适配器、真实 LibraryWriter 注入仍待接入（见 [M2 规划](../docs/M2_PLAN.md)）。损坏 JSON、契约不符或不支持的命令都写入 `status:rejected` 的 ACK，错误码为 `CONTRACT_MISMATCH`，CLI 以非零退出。
 - `events --since N` 按数值 `seq` 去重排序。事件只指示变化，页面重启或遇到事件冲突可用 `snapshots/latest.json` 对账。事件与 ACK 随 ledger 保留，当前轮询适合 M0 规模。
 
 [共享文件契约](../contracts/README.md) · [任务状态机](../contracts/v0.1/state-machine.md)

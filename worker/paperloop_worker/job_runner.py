@@ -1,0 +1,167 @@
+"""M2-0.2b stage loop.
+
+The runner deliberately depends on injected stage handlers and a writer callback:
+the real arXiv/TeX/LibraryWriter adapters can be plugged in without changing the
+job transition rules. It never fabricates ``ready``: the writer must return a live
+LibraryItemRef and the normal ``build_bilingual`` quality gate still applies.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Mapping, Sequence
+
+from .ledger import Ledger, now
+
+NORMAL_STAGES = (
+    "confirming_paper",
+    "scaffolding",
+    "translating_sections",
+    "translating_captions",
+    "verifying",
+)
+
+
+class StageFailure(Exception):
+    """A stage failed with a stable error code; the runner records state=failed."""
+
+    def __init__(self, code: str, message: str, *, retryable: bool = True):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.retryable = retryable
+
+
+class PendingWrite(Exception):
+    """The machine work finished but Zotero is not available; keep the Job pending."""
+
+    def __init__(self, reason: str = "other", message: str = "Zotero write is pending"):
+        super().__init__(message)
+        self.reason = reason
+        self.message = message
+
+
+@dataclass(frozen=True)
+class StageOutput:
+    next_stage: str
+    artifacts: Sequence[dict] | None = None
+    pending_reason: str | None = None
+
+
+StageHandler = Callable[[dict], StageOutput]
+Writer = Callable[[dict], dict]
+
+
+class JobRunner:
+    def __init__(
+        self,
+        ledger: Ledger,
+        handlers: Mapping[str, StageHandler],
+        writer: Writer,
+        *,
+        cancel_requested: Callable[[str], bool] | None = None,
+        max_steps: int = 12,
+        correlation_id: str = "job-runner",
+    ):
+        self.ledger = ledger
+        self.handlers = dict(handlers)
+        self.writer = writer
+        self.cancel_requested = cancel_requested
+        self.max_steps = max_steps
+        self.correlation_id = correlation_id
+
+    def run_next(self, *, job_id: str | None = None) -> dict:
+        job = self.ledger.claim_next_job(job_id=job_id)
+        if job is None:
+            return {"status": "idle", "job": None}
+        return self._run(job)
+
+    def _run(self, job: dict) -> dict:
+        for _ in range(self.max_steps):
+            if self.cancel_requested and self.cancel_requested(job["jobId"]):
+                return self._cancel(job)
+
+            handler = self.handlers.get(job["stage"])
+            if handler is None:
+                return self._fail(job, "INTERNAL_ERROR", f"没有阶段处理器：{job['stage']}", retryable=False)
+
+            try:
+                output = handler(job)
+            except PendingWrite as exc:
+                return self._pending(job, exc.reason, exc.message)
+            except StageFailure as exc:
+                return self._fail(job, exc.code, exc.message, retryable=exc.retryable)
+            except Exception as exc:  # a handler bug must not leave a running Job
+                return self._fail(job, "INTERNAL_ERROR", str(exc), retryable=False)
+
+            self._apply_artifacts(job, output)
+            if output.next_stage == "writing":
+                return self._write(job)
+            if output.next_stage == "pending_write":
+                return self._pending(job, output.pending_reason or "other",
+                                     "stage requested pending_write")
+            if output.next_stage not in {*NORMAL_STAGES, "writing", "pending_write"}:
+                return self._fail(job, "INTERNAL_ERROR",
+                                  f"非法下一阶段：{output.next_stage}", retryable=False)
+
+            job.update(state="running", stage=output.next_stage, error=None,
+                       pendingWriteReason=None, updatedAt=now())
+            self.ledger.update_job(job)
+
+        return self._fail(job, "INTERNAL_ERROR", "阶段数超过 max_steps", retryable=False)
+
+    def _write(self, job: dict) -> dict:
+        job.update(state="writing", stage="writing", error=None,
+                   pendingWriteReason=None, updatedAt=now())
+        self.ledger.update_job(job)
+        try:
+            result_item = self.writer(job)
+        except PendingWrite as exc:
+            return self._pending(job, exc.reason, exc.message)
+        except StageFailure as exc:
+            return self._fail(job, exc.code, exc.message, retryable=exc.retryable)
+        except Exception as exc:
+            return self._fail(job, "INTERNAL_ERROR", str(exc), retryable=False)
+
+        if not isinstance(result_item, dict):
+            return self._fail(job, "INTERNAL_ERROR", "writer 未返回 LibraryItemRef", retryable=False)
+        job.update(state="ready", stage="ready", resultItem=result_item, error=None,
+                   pendingWriteReason=None, updatedAt=now())
+        try:
+            self.ledger.update_job(job)
+        except Exception as exc:
+            # The ready invariant rejected the writer result (for example a missing
+            # bilingual quality artifact); record the failure instead of pretending.
+            job.update(state="failed", stage="writing",
+                       error=self._error("INTERNAL_ERROR", str(exc), False, "writing"),
+                       updatedAt=now())
+            self.ledger.update_job(job)
+            return {"status": "failed", "job": job, "error": job["error"]}
+        return {"status": "ready", "job": job}
+
+    def _apply_artifacts(self, job: dict, output: StageOutput) -> None:
+        if output.artifacts is not None:
+            job["artifacts"] = list(output.artifacts)
+
+    def _pending(self, job: dict, reason: str, message: str) -> dict:
+        job.update(state="pending_write", stage="pending_write", pendingWriteReason=reason,
+                   error=None, updatedAt=now())
+        self.ledger.update_job(job)
+        return {"status": "pending_write", "job": job, "reason": reason, "message": message}
+
+    def _cancel(self, job: dict) -> dict:
+        job.update(state="cancelled", stage=job["stage"],
+                   error=self._error("CANCELLED", "用户取消", False, job["stage"]),
+                   updatedAt=now())
+        self.ledger.update_job(job)
+        return {"status": "cancelled", "job": job}
+
+    def _fail(self, job: dict, code: str, message: str, *, retryable: bool) -> dict:
+        job.update(state="failed", stage=job["stage"],
+                   error=self._error(code, message, retryable, job["stage"]),
+                   updatedAt=now())
+        self.ledger.update_job(job)
+        return {"status": "failed", "job": job, "error": job["error"]}
+
+    def _error(self, code: str, message: str, retryable: bool, stage: str) -> dict:
+        return {"code": code, "message": message, "retryable": retryable,
+                "stage": stage, "correlationId": self.correlation_id}
