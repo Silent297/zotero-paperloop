@@ -3,7 +3,7 @@
 > 制定：2026-12-11 ｜ 执行：主 Agent 串行，**不使用任何子智能体**
 > 基线：M1 门禁 `348f8f1` / tag `m1-2026-12-11`，Git clean
 > 范围：自动化与故障恢复；不启用默认文库写入，不启用每日调度直到 M2-0 门禁通过
-> **2026-12-11 19:54 状态：M2-0.1 审计、M2-0.2a 控制原语、M2-0.2b Runner 骨架、M2-0.3a arXiv 源/日报已落地（83/83 tests）。下一项 M2-0.3b 真实画像 scorer，使候选可选择。**
+> **2026-12-11 23:43 状态：M2-0.1 审计、M2-0.2a 控制原语、M2-0.2b Runner 骨架、M2-0.3a arXiv 源/日报、M2-0.3b 画像 scorer 已落地（86/86 tests）。下一项 M2-0.4 真实 TeX/双语构建适配器。**
 
 ## 1. 先校正事实：M2 不能直接建在空壳上
 
@@ -101,7 +101,7 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 ### M2-0.3 单一 arXiv 源 + 日报（a 源/issue / b 画像 scorer）
 
 - **M2-0.3a（完成）**：`source_arxiv.py` 解析 Atom、稳定 candidateId、版本字段；`daily_issue.py` 生成不可变 issue，重复 tick 不新增；空日/源失败/重复条目有测试；离线与**真实 arXiv `cs.AI`** CLI 均跑通，重放不新增，证据 `integration/evidence/m2-daily-issue.json`、`m2-live-daily-issue.json`。
-- **M2-0.3b（下一步）**：真实画像与 scorer；在此之前 `source-only-v1` 故意 `gatePassed=false`，候选不可选择，不伪造推荐质量。
+- **M2-0.3b（完成）**：`scorer.py` 实现可复算的 `keyword-profile-v1` 六维关键词评分；`--profile` 下真实 arXiv 两个候选均为 56/A、`gatePassed=true`，动作含 `build_bilingual`；不匹配 profile 仍 gate=false，不伪造质量。证据 `integration/evidence/m2-live-profile-issue.json`、`m2-profile-live.json`。
 - 固定 arXiv API/列表源，保存源版本与抓取时间；
 - 同一 `localDate+timeZone+profileVersion` 只生成一个 issue；
 - 空日、源失败、部分候选可解释；

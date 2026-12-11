@@ -17,6 +17,8 @@
 | `lifecycle-uninstall.json` | `integration/zotero-m0/lifecycle-uninstall.json` | uninstall 后 XPI 与 registry 条目移除，addon 不再存在 |
 | `lifecycle-multiwindow.json` | `integration/zotero-m0/lifecycle-multiwindow.json` | 第二主窗口 1→2→1，注册 1→2→1，无重复注册 |
 | `m2-daily-issue.json` | `worker/validation/m2-daily/snapshots/latest.json` | 离线 arXiv Atom 生成 1 个 DailyIssue、2 个 candidate；重放不新增 issue |
-| `m2-live-daily-issue.json` | `worker/validation/m2-live/snapshots/latest.json` | 真实 arXiv `cs.AI` 抓取 2 条并生成 issue；重放 `created=false` |
+| `m2-live-daily-issue.json` | `worker/validation/m2-live/snapshots/latest.json` | 真实 arXiv `cs.AI` 抓取 2 条并生成 source-only issue；重放 `created=false` |
+| `m2-live-profile-issue.json` | `worker/validation/m2-live-profile/snapshots/latest.json` | 真实 arXiv + `keyword-profile-v1` 生成 2 个可选 candidate（56/A）；重放不新增 |
+| `m2-profile-live.json` | `worker/validation/m2-profile.json` | 本次真实评分使用的 profile（无个人信息） |
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

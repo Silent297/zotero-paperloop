@@ -1,0 +1,25 @@
+{
+  "profileId": "live-demo",
+  "profileVersion": "profile-v1",
+  "topics": [
+    "agentic",
+    "video",
+    "search",
+    "multimodal",
+    "motion"
+  ],
+  "methods": [
+    "benchmark",
+    "editing"
+  ],
+  "applications": [
+    "search",
+    "motion"
+  ],
+  "categories": [
+    "cs.AI",
+    "cs.CV"
+  ],
+  "minTotal": 40,
+  "minTopic": 15
+}

@@ -93,6 +93,8 @@ M2 不需要立刻改公共 schema；优先把控制面放进 Worker 私有表�
 
 **M2-0.2b 骨架已落地（2026-12-11）**：新增 [job_runner.py](../worker/paperloop_worker/job_runner.py)，支持可注入阶段处理器与 writer、`running/writing/ready/failed/pending_write/cancelled` 语义、阶段边界取消、错误码和 ready 门禁；`test_job_runner.py` 7 项。
 
-**M2-0.3a 源/issue 已落地（2026-12-11）**：新增 [source_arxiv.py](../worker/paperloop_worker/source_arxiv.py) 与 [daily_issue.py](../worker/paperloop_worker/daily_issue.py)；解析 arXiv Atom、稳定 candidateId、不可变 DailyIssue、重复 tick 不新增；离线 CLI `daily-issue` 生成 1 个 issue/2 个 candidate，重放 `created=false`；**真实 arXiv `cs.AI` 抓取** 2 条并生成 issue `issue-2026-12-11-default-6f6e8cb1`，重放同样 `created=false`。证据 [离线](evidence/m2-daily-issue.json) · [真实源](evidence/m2-live-daily-issue.json)。全量 **83/83**。
+**M2-0.3a 源/issue 已落地（2026-12-11）**：新增 [source_arxiv.py](../worker/paperloop_worker/source_arxiv.py) 与 [daily_issue.py](../worker/paperloop_worker/daily_issue.py)；解析 arXiv Atom、稳定 candidateId、不可变 DailyIssue、重复 tick 不新增；离线 CLI `daily-issue` 生成 1 个 issue/2 个 candidate，重放 `created=false`；**真实 arXiv `cs.AI` 抓取** 2 条并生成 issue `issue-2026-12-11-default-6f6e8cb1`，重放同样 `created=false`。证据 [离线](evidence/m2-daily-issue.json) · [真实源](evidence/m2-live-daily-issue.json)。
 
-**仍未完成**：真实画像 scorer（0.3b）、TeX/双语构建适配器、真实 LibraryWriter 注入、租约/预算/断点；默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
+**M2-0.3b scorer 已落地（2026-12-11）**：新增 [scorer.py](../worker/paperloop_worker/scorer.py) 的 `keyword-profile-v1`；真实 arXiv + `--profile` 生成 issue `issue-2026-12-11-live-demo-9121fcf9`，两个候选 56/A、`gatePassed=true`、动作含 `build_bilingual`；重放 `created=false`；不匹配 profile 仍 gate=false。证据 [真实评分 issue](evidence/m2-live-profile-issue.json) · [profile](evidence/m2-profile-live.json)。全量 **86/86**。
+
+**仍未完成**：TeX/双语构建适配器、真实 LibraryWriter 注入、租约/预算/断点；默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
