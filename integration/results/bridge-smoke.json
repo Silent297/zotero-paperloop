@@ -1,0 +1,56 @@
+{
+  "status": "PASS",
+  "bridgeRoot": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\bridge-smoke-run",
+  "firstAck": {
+    "requestId": "req-select-0001",
+    "correlationId": "corr-select-0001",
+    "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+    "status": "completed",
+    "jobId": "job-1ee86be68945482b85482811498264d8",
+    "reason": null,
+    "occurredAt": "2026-12-11T02:17:33.887110+00:00",
+    "duplicate": false,
+    "replayed": true,
+    "error": null
+  },
+  "replayAck": {
+    "requestId": "req-select-0001",
+    "correlationId": "corr-select-0001",
+    "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+    "status": "completed",
+    "jobId": "job-1ee86be68945482b85482811498264d8",
+    "reason": null,
+    "occurredAt": "2026-12-11T02:17:33.887110+00:00",
+    "duplicate": true,
+    "replayed": true,
+    "error": null
+  },
+  "snapshotSeq": 2,
+  "jobCount": 1,
+  "job": {
+    "artifacts": [],
+    "attempt": 0,
+    "candidateId": "arxiv:0000.00001",
+    "cost": null,
+    "createdAt": "2026-12-11T02:17:33.887481+00:00",
+    "error": null,
+    "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+    "issueId": "issue-2026-12-10-synthetic",
+    "jobId": "job-1ee86be68945482b85482811498264d8",
+    "kind": "build_bilingual",
+    "pendingWriteReason": null,
+    "progress": null,
+    "resultItem": null,
+    "stage": "selected",
+    "state": "queued",
+    "updatedAt": "2026-12-11T02:17:33.887481+00:00"
+  },
+  "eventNames": [
+    "issue.updated",
+    "job.updated"
+  ],
+  "eventSeq": [
+    1,
+    2
+  ]
+}

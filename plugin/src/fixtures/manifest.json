@@ -1,0 +1,15 @@
+{
+  "contractVersion": "0.1",
+  "description": "Synthetic M0 fixtures; no real paper or library writes.",
+  "fixtures": [
+    {"path": "issues/empty.json", "definition": "DailyIssue", "scenario": "empty_issue"},
+    {"path": "issues/today.json", "definition": "DailyIssue", "scenario": "candidate_with_degraded_source"},
+    {"path": "jobs/compile_failed.json", "definition": "Job", "scenario": "baseline_compile_failed"},
+    {"path": "jobs/pending_write.json", "definition": "Job", "scenario": "zotero_offline_after_verify"},
+    {"path": "jobs/ready.json", "definition": "Job", "scenario": "dual_pdf_ready"},
+    {"path": "commands/select.json", "definition": "Command", "scenario": "idempotent_select"},
+    {"path": "acks/select_completed.json", "definition": "Ack", "scenario": "select_completed_ack"},
+    {"path": "events/job_updated.json", "definition": "Event", "scenario": "job_updated"},
+    {"path": "snapshots/ready.json", "definition": "Snapshot", "scenario": "ready_snapshot"}
+  ]
+}

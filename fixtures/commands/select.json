@@ -1,0 +1,16 @@
+{
+  "contractVersion": "0.1",
+  "requestId": "req-select-0001",
+  "correlationId": "corr-select-0001",
+  "producer": "paperloop-plugin/0.0.0",
+  "occurredAt": "2026-12-10T08:10:00+08:00",
+  "profileId": "synthetic-profile",
+  "serverId": "synthetic-zotero-instance",
+  "name": "select.submit",
+  "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+  "payload": {
+    "candidateIds": ["arxiv:0000.00001"],
+    "action": "build_bilingual",
+    "options": {"attachSourceZip": false, "langPair": "en-zh", "duplicatePolicy": "reuse"}
+  }
+}

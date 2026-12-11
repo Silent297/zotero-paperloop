@@ -1,0 +1,119 @@
+{
+  "tool": "zotero-smoke",
+  "workerVersion": "0.1.0",
+  "generatedAt": "2026-12-11T04:54:51Z",
+  "mode": "dry-run",
+  "gates": {
+    "isolatedProfile": {
+      "profile": "integration\\zotero-m0\\profile",
+      "dataDir": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\data",
+      "userJs": "integration\\zotero-m0\\profile\\user.js"
+    },
+    "expectServerId": "sPMHtLD6HHBd",
+    "allowAuthorizationPrompt": true,
+    "syntheticOnly": true,
+    "execute": false
+  },
+  "target": {
+    "serverId": "sPMHtLD6HHBd",
+    "libraryId": 0,
+    "collectionKeys": []
+  },
+  "inputs": {
+    "root": "worker\\validation\\zotero\\inputs-iiklsg_k",
+    "manifestPurpose": "synthetic-isolated-test",
+    "title": "[PaperLoop M0] Synthetic upload test",
+    "notePathRef": "reading_nav.html",
+    "artifacts": [
+      {
+        "role": "original_pdf",
+        "pathRef": "paperloop_m0_original_pdf.pdf",
+        "filename": "paperloop_m0_original_pdf.pdf",
+        "bytes": 488,
+        "sha256": "6a5be7b57cd317853b4460a75457c8eaee89f342f2ab29d8990c00f815688da1",
+        "md5": "724047e264e5298a226a936d8d0d0a66",
+        "mtimeMs": 1796952490116,
+        "pages": 1
+      },
+      {
+        "role": "bilingual_pdf",
+        "pathRef": "paperloop_m0_bilingual_pdf.pdf",
+        "filename": "paperloop_m0_bilingual_pdf.pdf",
+        "bytes": 609,
+        "sha256": "e8ad0a1c35687973e67f2bdde4c7c86f877129b7f3e675d63fb0eff163c2d658",
+        "md5": "a375d5d58b08691327fc6e3910a5e967",
+        "mtimeMs": 1796952490122,
+        "pages": 2
+      }
+    ]
+  },
+  "package": {
+    "jobId": "job-zotero-smoke",
+    "canonicalId": "paperloop-smoke:[PaperLoop M0] Synthetic upload test",
+    "title": "[PaperLoop M0] Synthetic upload test",
+    "itemType": "journalArticle",
+    "doi": null,
+    "arxivId": null,
+    "collections": [],
+    "tags": [
+      "paperloop-smoke"
+    ],
+    "notePathRef": "reading_nav.html",
+    "attachments": [
+      {
+        "role": "original_pdf",
+        "pathRef": "paperloop_m0_original_pdf.pdf",
+        "title": null,
+        "expectedPages": 1
+      },
+      {
+        "role": "bilingual_pdf",
+        "pathRef": "paperloop_m0_bilingual_pdf.pdf",
+        "title": null,
+        "expectedPages": 2
+      }
+    ]
+  },
+  "plan": {
+    "writes": false,
+    "parentKey": "P9A72QMV",
+    "noteKey": "2TND967K",
+    "attachmentKeys": {
+      "original_pdf": "TUFHKCXU",
+      "bilingual_pdf": "ERG9BG25"
+    },
+    "order": [
+      "probe",
+      "authorize",
+      "reconcile",
+      "parent+note",
+      "attachment:original_pdf",
+      "attachment:bilingual_pdf",
+      "readback"
+    ],
+    "endpoints": [
+      "GET /api/users/0/items?limit=1",
+      "POST /api/users/0/items",
+      "PATCH /api/users/0/items/<parentKey>",
+      "POST /api/users/0/items/<attachmentKey>/file",
+      "POST /api/local/uploads/<uploadKey>",
+      "POST /api/users/0/items/<attachmentKey>/file (upload=<uploadKey>)",
+      "GET /api/users/0/items/<parentKey>/children"
+    ],
+    "preconditions": [
+      "instance identity header on every write",
+      "local write key header on every write",
+      "If-Unmodified-Since-Version for library and object CAS",
+      "If-None-Match: * for a new file, If-Match: <md5> for a replacement"
+    ]
+  },
+  "intentPath": "worker\\validation\\zotero\\intent-inputs-iiklsg_k.json",
+  "probe": null,
+  "outcome": null,
+  "reconcile": null,
+  "cleanup": {
+    "intentFile": "worker\\validation\\zotero\\intent-inputs-iiklsg_k.json",
+    "note": "dry-run performed no write; nothing to roll back"
+  },
+  "warnings": []
+}

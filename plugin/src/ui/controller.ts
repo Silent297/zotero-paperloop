@@ -1,0 +1,310 @@
+/**
+ * Workbench controller: the only place that talks to a Bridge and to the ReaderAdapter.
+ *
+ * It contains no DOM and no Zotero API, so the whole interaction flow (refresh,
+ * idempotent select, job progression, explicit-attachment open) is unit-testable.
+ */
+
+import { describeIssues, validateFeedback } from '../contracts/validate';
+import type { ValidationIssue } from '../contracts/validate';
+import { CONTRACT_VERSION } from '../contracts/types';
+import type { Candidate, Command, Feedback, Job } from '../contracts/types';
+import { mergeEvents } from '../bridge/types';
+import type { WorkerBridge } from '../bridge/types';
+import { FakeBridge } from '../bridge/fakeBridge';
+import { ExplicitAttachmentReader } from '../reader/adapter';
+import type { PdfRole } from '../reader/adapter';
+import { t } from '../i18n/zh-CN';
+import { createStore, initialState } from '../store/workbenchStore';
+import type { Notice, Store, WorkbenchState } from '../store/workbenchStore';
+import type { ScenarioId } from '../fixtures';
+
+export interface ControllerDeps {
+  bridge: WorkerBridge;
+  reader: ExplicitAttachmentReader;
+  store?: Store;
+  producer?: string;
+  newId?: (prefix: string) => string;
+  now?: () => string;
+}
+
+const DEFAULT_PRODUCER = 'paperloop-plugin/0.0.0';
+
+let idCounter = 0;
+const defaultNewId = (prefix: string): string => {
+  idCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${idCounter.toString(36)}`;
+};
+const defaultNow = (): string => new Date().toISOString().replace('Z', '+00:00');
+
+export class WorkbenchController {
+  readonly store: Store;
+  private readonly bridge: WorkerBridge;
+  private readonly reader: ExplicitAttachmentReader;
+  private readonly producer: string;
+  private readonly newId: (prefix: string) => string;
+  private readonly now: () => string;
+  private disposed = false;
+
+  constructor(deps: ControllerDeps) {
+    this.bridge = deps.bridge;
+    this.reader = deps.reader;
+    this.producer = deps.producer ?? DEFAULT_PRODUCER;
+    this.newId = deps.newId ?? defaultNewId;
+    this.now = deps.now ?? defaultNow;
+    this.store =
+      deps.store ??
+      createStore(
+        initialState(
+          deps.bridge instanceof FakeBridge ? deps.bridge.scenario : 'candidate',
+          deps.bridge.kind,
+        ),
+      );
+  }
+
+  get state(): WorkbenchState {
+    return this.store.getState();
+  }
+
+  async start(): Promise<void> {
+    await this.bridge.start();
+    await this.refresh();
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true;
+    await this.bridge.stop();
+  }
+
+  /** Full reconciliation from the snapshot, then event hints (events never override state). */
+  async refresh(): Promise<void> {
+    if (this.disposed) return;
+    this.store.dispatch({ type: 'snapshot/loading' });
+
+    const first = await this.bridge.readSnapshot();
+    if (!first.ok) {
+      this.store.dispatch({
+        type: 'snapshot/failed',
+        status: 'contract_mismatch',
+        detail: t('bridge.contractMismatch', { detail: describeIssues(first.issues) }),
+      });
+      return;
+    }
+    this.store.dispatch({ type: 'snapshot/loaded', snapshot: first.value });
+
+    const poll = await this.bridge.pollEvents(this.state.lastSeq);
+    if (!poll.ok) {
+      this.store.dispatch({
+        type: 'snapshot/failed',
+        status: 'contract_mismatch',
+        detail: t('bridge.contractMismatch', { detail: describeIssues(poll.issues) }),
+      });
+      return;
+    }
+
+    const merge = mergeEvents(this.state.lastSeq, new Set(this.state.seenEventIds), poll.value.events);
+    if (merge.accepted.length > 0) {
+      this.store.dispatch({
+        type: 'events/merged',
+        nextSeq: merge.nextSeq,
+        eventIds: merge.accepted.map((event) => event.eventId),
+      });
+      // Events are hints only: re-read the snapshot instead of patching state locally.
+      const second = await this.bridge.readSnapshot();
+      if (second.ok) {
+        const notice: Notice | null = merge.gapDetected
+          ? { kind: 'info', text: t('bridge.eventGap') }
+          : null;
+        this.store.dispatch({ type: 'snapshot/loaded', snapshot: second.value, notice });
+      }
+    }
+
+    if (poll.value.skipped.length > 0) {
+      this.store.dispatch({
+        type: 'notice/set',
+        notice: {
+          kind: 'error',
+          text: t('bridge.skippedFiles', { count: poll.value.skipped.length }),
+        },
+      });
+    }
+  }
+
+  selectCandidate(candidateId: string | null): void {
+    this.store.dispatch({ type: 'candidate/selected', candidateId });
+  }
+
+  /** Submit a select command. Double submits are collapsed by requestId/idempotencyKey. */
+  async select(candidateId: string, action: 'import_original' | 'build_bilingual'): Promise<void> {
+    const candidate = this.findCandidate(candidateId);
+    if (!candidate) {
+      this.store.dispatch({
+        type: 'notice/set',
+        notice: { kind: 'error', text: t('candidate.select.rejected', { reason: 'CANDIDATE_NOT_FOUND' }) },
+      });
+      return;
+    }
+
+    const command = this.buildSelectCommand(candidate, action);
+    const key = `select:${command.idempotencyKey}`;
+    this.store.dispatch({ type: 'command/pending', key });
+
+    const result = await this.bridge.submit(command);
+    if (!result.ok) {
+      this.store.dispatch({
+        type: 'command/settled',
+        key,
+        notice: {
+          kind: 'error',
+          text: t('bridge.contractMismatch', { detail: describeIssues(result.issues as ValidationIssue[]) }),
+        },
+      });
+      return;
+    }
+
+    const ack = result.value;
+    if (ack.replayed) {
+      this.store.dispatch({
+        type: 'command/settled',
+        key,
+        notice: { kind: 'info', text: t('candidate.select.replayed') },
+      });
+      return;
+    }
+    if (ack.status === 'rejected' || ack.status === 'failed') {
+      this.store.dispatch({
+        type: 'command/settled',
+        key,
+        notice: {
+          kind: 'error',
+          text: t('candidate.select.rejected', { reason: ack.reason ?? t('common.unknown') }),
+        },
+      });
+      return;
+    }
+
+    this.store.dispatch({
+      type: 'command/settled',
+      key,
+      notice: { kind: 'info', text: t('candidate.select.sent', { jobId: ack.jobId ?? t('common.unknown') }) },
+    });
+    await this.refresh();
+  }
+
+  /**
+   * Open the original or bilingual PDF of a Job.
+   * Only the explicit `attachmentId` recorded on the artifact is used.
+   */
+  async openPdf(jobId: string, role: PdfRole): Promise<void> {
+    const job = this.state.jobs.find((entry) => entry.jobId === jobId);
+    const artifact = job?.artifacts.find((entry) => entry.role === role);
+    if (!job || !artifact) {
+      this.store.dispatch({
+        type: 'notice/set',
+        notice: { kind: 'error', text: t('job.openResult.failed', { reason: t('job.openDisabled.noArtifact') }) },
+      });
+      return;
+    }
+
+    const result = await this.reader.openArtifact(artifact, role);
+    if (!result.ok) {
+      this.store.dispatch({
+        type: 'notice/set',
+        notice: {
+          kind: 'error',
+          text: t('job.openResult.failed', { reason: t(`reader.reason.${result.reason ?? 'open_failed'}`) }),
+        },
+      });
+      return;
+    }
+
+    const key = `${jobId}:${role}:${result.attachmentId}`;
+    this.store.dispatch({ type: 'pdf/opened', key });
+    this.store.dispatch({
+      type: 'notice/set',
+      notice: { kind: 'info', text: t('job.openResult.ok', { attachmentId: result.attachmentId }) },
+    });
+    await this.reportOpened(job, role, result.attachmentId ?? 0);
+  }
+
+  /** Fake-only helper: push the simulated Worker one step forward. */
+  advanceFake(steps = 1): void {
+    if (!(this.bridge instanceof FakeBridge)) return;
+    this.bridge.advance(steps);
+    void this.refresh();
+  }
+
+  advanceFakeToTerminal(): void {
+    if (!(this.bridge instanceof FakeBridge)) return;
+    this.bridge.advanceToTerminal();
+    void this.refresh();
+  }
+
+  setScenario(scenario: ScenarioId): void {
+    if (!(this.bridge instanceof FakeBridge)) return;
+    this.bridge.setScenario(scenario);
+    this.store.dispatch({ type: 'scenario/changed', scenario });
+    void this.refresh();
+  }
+
+  private async reportOpened(job: Job, role: PdfRole, attachmentId: number): Promise<void> {
+    const feedback: Feedback = {
+      feedbackId: this.newId('feedback'),
+      target: { kind: 'job', id: job.jobId },
+      kind: role === 'original_pdf' ? 'open_original' : 'open_bilingual',
+      readState: 'opened',
+      rating: null,
+      reason: null,
+      clientTime: this.now(),
+      idempotencyKey: `${job.jobId}:${role}:${attachmentId}:opened`,
+      // Feedback must never silently change the profile.
+      appliedToProfile: false,
+    };
+    const validated = validateFeedback(feedback);
+    if (!validated.ok) return;
+
+    const command: Command = {
+      contractVersion: CONTRACT_VERSION,
+      requestId: this.newId('req'),
+      correlationId: this.newId('corr'),
+      producer: this.producer,
+      occurredAt: this.now(),
+      profileId: this.state.issues[0]?.profileId ?? null,
+      serverId: this.state.health?.serverId ?? null,
+      name: 'feedback.submit',
+      idempotencyKey: feedback.idempotencyKey,
+      payload: feedback as unknown as Record<string, unknown>,
+    };
+    await this.bridge.submit(command);
+  }
+
+  private buildSelectCommand(candidate: Candidate, action: 'import_original' | 'build_bilingual'): Command {
+    const identity =
+      candidate.identifiers.arxivId ?? candidate.identifiers.doi ?? candidate.candidateId;
+    const version = candidate.identifiers.arxivVersion ?? 'v?';
+    return {
+      contractVersion: CONTRACT_VERSION,
+      requestId: this.newId('req'),
+      correlationId: this.newId('corr'),
+      producer: this.producer,
+      occurredAt: this.now(),
+      profileId: this.state.issues[0]?.profileId ?? null,
+      serverId: this.state.health?.serverId ?? null,
+      name: 'select.submit',
+      idempotencyKey: `${identity}:${version}:pipeline-v1`,
+      payload: {
+        candidateIds: [candidate.candidateId],
+        action,
+        options: { attachSourceZip: false, langPair: 'en-zh', duplicatePolicy: 'reuse' },
+      },
+    };
+  }
+
+  private findCandidate(candidateId: string): Candidate | null {
+    for (const issue of this.state.issues) {
+      const found = issue.candidates.find((candidate) => candidate.candidateId === candidateId);
+      if (found) return found;
+    }
+    return null;
+  }
+}

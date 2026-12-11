@@ -1,0 +1,19 @@
+{
+  "manifest_version": 2,
+  "name": "PaperLoop",
+  "version": "0.0.0",
+  "description": "PaperLoop M0 skeleton: contract-validated fake workbench, FakeBridge/FileBridge and an explicit-attachment ReaderAdapter. Demo data only; writes nothing to a real library.",
+  "author": "PaperLoop",
+  "icons": {
+    "48": "content/icon.svg",
+    "96": "content/icon.svg"
+  },
+  "applications": {
+    "zotero": {
+      "id": "paperloop@local",
+      "strict_min_version": "10.0.0",
+      "strict_max_version": "10.0.*",
+      "update_url": "https://example.invalid/paperloop/update.json"
+    }
+  }
+}

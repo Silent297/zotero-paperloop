@@ -1,0 +1,32 @@
+{
+  "jobId": "job-pending-write",
+  "candidateId": "arxiv:0000.00001",
+  "issueId": "issue-2026-12-10-synthetic",
+  "kind": "build_bilingual",
+  "state": "pending_write",
+  "stage": "pending_write",
+  "progress": {"overall": 0.9, "done": 8, "total": 8, "unit": "sections"},
+  "attempt": 1,
+  "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+  "error": null,
+  "pendingWriteReason": "zotero_not_running",
+  "artifacts": [{
+    "artifactId": "artifact-bilingual-pending",
+    "jobId": "job-pending-write",
+    "role": "bilingual_pdf",
+    "status": "pending_write",
+    "pathRef": "Synthetic/Synthetic_中英对照.pdf",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "bytes": 2048,
+    "pages": {"original": 8, "bilingual": 12},
+    "attachmentId": null,
+    "attachmentKey": null,
+    "parentItem": null,
+    "quality": {"englishIntact": "8/8", "checkerExitCodes": {"verify_counts": 0, "check_english_intact": 0}},
+    "provenance": {"arxivId": "0000.00001", "version": "v1", "pipelineVersion": "paper-bilingual-tex-v1"}
+  }],
+  "resultItem": null,
+  "cost": null,
+  "createdAt": "2026-12-10T08:05:00+08:00",
+  "updatedAt": "2026-12-10T08:20:00+08:00"
+}

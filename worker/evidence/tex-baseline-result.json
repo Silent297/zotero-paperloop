@@ -1,0 +1,34 @@
+{
+  "arxivId": "2504.19413",
+  "command": [
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE",
+    "-NoProfile",
+    "-NonInteractive",
+    "-File",
+    "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\run_scaffold.ps1",
+    "-Scaffold",
+    "C:\\Users\\35150\\Desktop\\Research\\.dsh\\skills\\paper-bilingual-tex\\scripts\\scaffold.ps1",
+    "-OutRoot",
+    "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\tex\\mem0-kufxn2rc"
+  ],
+  "status": "PASS",
+  "exitCode": 0,
+  "archive": {
+    "bytes": 969156,
+    "sha256": "1dae3aede2be3a87203a8e701a7c0902fc82c0b21c7d135b4e423fb0336d3c20"
+  },
+  "src": {
+    "pdf": "main.pdf",
+    "pages": 23,
+    "texLog": "main.log",
+    "errors": 0,
+    "missingCharacters": 0
+  },
+  "build": {
+    "pdf": "main.pdf",
+    "pages": 23,
+    "texLog": "main.log",
+    "errors": 0,
+    "missingCharacters": 0
+  }
+}

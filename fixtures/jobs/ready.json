@@ -1,0 +1,49 @@
+{
+  "jobId": "job-ready-synthetic",
+  "candidateId": "arxiv:0000.00001",
+  "issueId": "issue-2026-12-10-synthetic",
+  "kind": "build_bilingual",
+  "state": "ready",
+  "stage": "ready",
+  "progress": {"overall": 1, "done": 8, "total": 8, "unit": "sections"},
+  "attempt": 1,
+  "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+  "error": null,
+  "pendingWriteReason": null,
+  "artifacts": [
+    {
+      "artifactId": "artifact-original-ready",
+      "jobId": "job-ready-synthetic",
+      "role": "original_pdf",
+      "status": "ready",
+      "pathRef": "Synthetic/src/main.pdf",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 1024,
+      "pages": {"original": 8, "bilingual": null},
+      "attachmentId": 102,
+      "attachmentKey": "BBBBBBBB",
+      "parentItem": {"serverId": "synthetic-zotero-instance", "libraryId": 1, "itemId": 101, "itemKey": "ABCDEFGH", "itemType": "preprint", "title": "Synthetic Paper", "version": 7, "exists": true, "deleted": false},
+      "quality": null,
+      "provenance": {"arxivId": "0000.00001", "version": "v1"}
+    },
+    {
+      "artifactId": "artifact-bilingual-ready",
+      "jobId": "job-ready-synthetic",
+      "role": "bilingual_pdf",
+      "status": "ready",
+      "pathRef": "Synthetic/Synthetic_中英对照.pdf",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "bytes": 2048,
+      "pages": {"original": 8, "bilingual": 12},
+      "attachmentId": 103,
+      "attachmentKey": "CCCCCCCC",
+      "parentItem": {"serverId": "synthetic-zotero-instance", "libraryId": 1, "itemId": 101, "itemKey": "ABCDEFGH", "itemType": "preprint", "title": "Synthetic Paper", "version": 7, "exists": true, "deleted": false},
+      "quality": {"englishIntact": "8/8", "counts": {"figures": 2, "tables": 1, "equations": 4}, "captions": {"inserted": 3, "total": 3}, "checkerExitCodes": {"verify_counts": 0, "check_english_intact": 0}},
+      "provenance": {"arxivId": "0000.00001", "version": "v1", "pipelineVersion": "paper-bilingual-tex-v1", "compiler": "pdflatex+ctex"}
+    }
+  ],
+  "resultItem": {"serverId": "synthetic-zotero-instance", "libraryId": 1, "itemId": 101, "itemKey": "ABCDEFGH", "itemType": "preprint", "title": "Synthetic Paper", "version": 7, "exists": true, "deleted": false},
+  "cost": null,
+  "createdAt": "2026-12-10T08:05:00+08:00",
+  "updatedAt": "2026-12-10T08:30:00+08:00"
+}

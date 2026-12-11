@@ -1,0 +1,14 @@
+{
+  "status": "SIZE_UNCHANGED_REVIEW_TIMESTAMP",
+  "before": {
+    "Path": "C:\\Users\\35150\\Zotero\\zotero.sqlite",
+    "Length": 42762240,
+    "LastWriteTime": "2026-12-09T23:31:16.6822641+08:00"
+  },
+  "after": {
+    "Path": "C:\\Users\\35150\\Zotero\\zotero.sqlite",
+    "Length": 42762240,
+    "LastWriteTime": "2026-12-09T15:31:16.682264+00:00"
+  },
+  "note": "No M0 process was given the default data directory. Review both timestamps before final sign-off."
+}

@@ -1,0 +1,243 @@
+{
+  "contractVersion": "0.1",
+  "producer": "paperloop-worker/0.0.0-synthetic",
+  "occurredAt": "2026-12-10T08:30:00+08:00",
+  "seq": 2,
+  "issues": [
+    {
+      "issueId": "issue-2026-12-10-synthetic",
+      "localDate": "2026-12-10",
+      "timeZone": "Asia/Shanghai",
+      "profileId": "synthetic-profile",
+      "profileVersion": "profile-v1",
+      "generatedAt": "2026-12-10T08:00:00+08:00",
+      "generator": {
+        "name": "fake-worker",
+        "version": "0.0.0",
+        "model": null
+      },
+      "sources": [
+        {
+          "name": "arxiv",
+          "sourceId": "cs.AI",
+          "url": "https://arxiv.org/list/cs.AI/new",
+          "status": "degraded",
+          "warnings": [
+            "Synthetic partial-source fixture"
+          ]
+        }
+      ],
+      "candidates": [
+        {
+          "candidateId": "arxiv:0000.00001",
+          "issueId": "issue-2026-12-10-synthetic",
+          "identifiers": {
+            "doi": null,
+            "arxivId": "0000.00001",
+            "arxivVersion": "v1",
+            "pmid": null,
+            "openalexId": null
+          },
+          "source": {
+            "name": "arxiv",
+            "sourceId": "0000.00001",
+            "url": "https://arxiv.org/abs/0000.00001",
+            "status": "ok",
+            "warnings": []
+          },
+          "title": "Synthetic Paper: A Long English Title Used to Verify Candidate Layout and Traceable Recommendations",
+          "titleZh": "合成论文：用于验证候选布局与可溯源推荐的长标题",
+          "creators": [
+            "Alice Example",
+            "Bob Example"
+          ],
+          "creatorsTotal": 2,
+          "venue": "arXiv",
+          "publishedAt": "2026-12-09",
+          "abstractSnippet": "Synthetic abstract for UI and contract testing only.",
+          "evidenceLevel": "abstract",
+          "score": {
+            "total": 82,
+            "grade": "A",
+            "dimensions": {
+              "topic": 30,
+              "method": 16,
+              "source": 12,
+              "network": 8,
+              "application": 8,
+              "archive": 8
+            },
+            "weights": {
+              "topic": 35,
+              "method": 20,
+              "source": 15,
+              "network": 10,
+              "application": 10,
+              "archive": 10
+            },
+            "gatePassed": true,
+            "gateReason": null,
+            "scorerVersion": "six-dim-v1",
+            "computedAt": "2026-12-10T07:59:00+08:00"
+          },
+          "why": {
+            "oneLine": "Synthetic one-line recommendation reason.",
+            "method": "Synthetic method summary; not a real research claim.",
+            "result": "No real result is asserted by this fixture.",
+            "comment": "Used to verify recommendation explanation layout.",
+            "matchedProfile": [
+              "agents",
+              "memory"
+            ],
+            "matchedLibraryRefs": []
+          },
+          "texAvailability": "unknown",
+          "duplicate": {
+            "status": "none",
+            "matches": [],
+            "confidence": 0
+          },
+          "userState": {
+            "state": "new",
+            "updatedAt": "2026-12-10T08:00:00+08:00",
+            "jobId": null
+          },
+          "actions": [
+            "import_original",
+            "build_bilingual",
+            "ignore",
+            "later"
+          ],
+          "costEstimate": null
+        }
+      ],
+      "snapshotHash": "synthetic-today-v1",
+      "warnings": [
+        "Synthetic data; never import into a real library."
+      ],
+      "isStale": false
+    }
+  ],
+  "jobs": [
+    {
+      "jobId": "job-ready-synthetic",
+      "candidateId": "arxiv:0000.00001",
+      "issueId": "issue-2026-12-10-synthetic",
+      "kind": "build_bilingual",
+      "state": "ready",
+      "stage": "ready",
+      "progress": {
+        "overall": 1,
+        "done": 8,
+        "total": 8,
+        "unit": "sections"
+      },
+      "attempt": 1,
+      "idempotencyKey": "arxiv:0000.00001:v1:pipeline-v1",
+      "error": null,
+      "pendingWriteReason": null,
+      "artifacts": [
+        {
+          "artifactId": "artifact-original-ready",
+          "jobId": "job-ready-synthetic",
+          "role": "original_pdf",
+          "status": "ready",
+          "pathRef": "Synthetic/src/main.pdf",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 1024,
+          "pages": {
+            "original": 8,
+            "bilingual": null
+          },
+          "attachmentId": 102,
+          "attachmentKey": "BBBBBBBB",
+          "parentItem": {
+            "serverId": "synthetic-zotero-instance",
+            "libraryId": 1,
+            "itemId": 101,
+            "itemKey": "ABCDEFGH",
+            "itemType": "preprint",
+            "title": "Synthetic Paper",
+            "version": 7,
+            "exists": true,
+            "deleted": false
+          },
+          "quality": null,
+          "provenance": {
+            "arxivId": "0000.00001",
+            "version": "v1"
+          }
+        },
+        {
+          "artifactId": "artifact-bilingual-ready",
+          "jobId": "job-ready-synthetic",
+          "role": "bilingual_pdf",
+          "status": "ready",
+          "pathRef": "Synthetic/Synthetic_中英对照.pdf",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "bytes": 2048,
+          "pages": {
+            "original": 8,
+            "bilingual": 12
+          },
+          "attachmentId": 103,
+          "attachmentKey": "CCCCCCCC",
+          "parentItem": {
+            "serverId": "synthetic-zotero-instance",
+            "libraryId": 1,
+            "itemId": 101,
+            "itemKey": "ABCDEFGH",
+            "itemType": "preprint",
+            "title": "Synthetic Paper",
+            "version": 7,
+            "exists": true,
+            "deleted": false
+          },
+          "quality": {
+            "englishIntact": "8/8",
+            "counts": {
+              "figures": 2,
+              "tables": 1,
+              "equations": 4
+            },
+            "captions": {
+              "inserted": 3,
+              "total": 3
+            },
+            "checkerExitCodes": {
+              "verify_counts": 0,
+              "check_english_intact": 0
+            }
+          },
+          "provenance": {
+            "arxivId": "0000.00001",
+            "version": "v1",
+            "pipelineVersion": "paper-bilingual-tex-v1",
+            "compiler": "pdflatex+ctex"
+          }
+        }
+      ],
+      "resultItem": {
+        "serverId": "synthetic-zotero-instance",
+        "libraryId": 1,
+        "itemId": 101,
+        "itemKey": "ABCDEFGH",
+        "itemType": "preprint",
+        "title": "Synthetic Paper",
+        "version": 7,
+        "exists": true,
+        "deleted": false
+      },
+      "cost": null,
+      "createdAt": "2026-12-10T08:05:00+08:00",
+      "updatedAt": "2026-12-10T08:30:00+08:00"
+    }
+  ],
+  "health": {
+    "workerVersion": "0.0.0-synthetic",
+    "contractVersion": "0.1",
+    "zoteroReachable": true,
+    "authState": "authorized",
+    "serverId": "synthetic-zotero-instance"
+  }
+}

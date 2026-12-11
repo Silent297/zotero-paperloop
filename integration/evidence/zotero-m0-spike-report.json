@@ -1,0 +1,198 @@
+{
+  "startedAt": "2026-12-11T02:56:28.032Z",
+  "zoteroVersion": "10.0.10",
+  "reportPath": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\spike-report.json",
+  "allowLibraryWrites": true,
+  "api": {
+    "zoteroTabs": "object",
+    "zoteroTabsAdd": "function",
+    "menuManager": "function",
+    "itemPaneManager": "object",
+    "readerOpen": "function",
+    "attachmentsGetBestAttachment": "undefined",
+    "ioUtils": "function",
+    "hasUiReadyPromise": true
+  },
+  "tab": {
+    "attempts": [
+      {
+        "mode": "tab",
+        "ok": true,
+        "error": null
+      }
+    ],
+    "mode": "tab",
+    "tabId": "paperloop-ayat1DwO"
+  },
+  "tabDom": {
+    "found": true,
+    "panels": 3,
+    "candidateCards": 1,
+    "jobCards": 1,
+    "rootOverflowX": 0,
+    "longestTitleOverflow": 0,
+    "backgroundColor": "rgb(255, 255, 255)",
+    "color": "rgb(28, 30, 33)",
+    "darkTheme": false,
+    "titleSample": "Synthetic Paper: A Long English Title Used to Verify Candidate Layout and Traceable Recommendations"
+  },
+  "tabBar": {
+    "totalTabs": 2,
+    "paperloopTabs": 1,
+    "tabBarNodes": 3
+  },
+  "window": {
+    "attempts": [
+      {
+        "mode": "window",
+        "ok": true,
+        "error": null
+      }
+    ],
+    "mode": "window",
+    "windowOpened": true
+  },
+  "windowFacts": {
+    "closed": false,
+    "innerWidth": 1180,
+    "dom": {
+      "found": true,
+      "panels": 3,
+      "candidateCards": 1,
+      "jobCards": 1,
+      "rootOverflowX": 0,
+      "longestTitleOverflow": 0,
+      "backgroundColor": "rgb(255, 255, 255)",
+      "color": "rgb(28, 30, 33)",
+      "darkTheme": false,
+      "titleSample": "Synthetic Paper: A Long English Title Used to Verify Candidate Layout and Traceable Recommendations"
+    }
+  },
+  "reader": {
+    "parentItemId": 1,
+    "original": {
+      "id": 2,
+      "key": "E6JEAXYK",
+      "isPDF": true
+    },
+    "bilingual": {
+      "id": 3,
+      "key": "FD4MX3MN",
+      "isPDF": true
+    },
+    "openOriginal": {
+      "ok": true,
+      "role": "original_pdf",
+      "attachmentId": 2,
+      "attachmentKey": "E6JEAXYK",
+      "reason": null
+    },
+    "openBilingual": {
+      "ok": true,
+      "role": "bilingual_pdf",
+      "attachmentId": 3,
+      "attachmentKey": "FD4MX3MN",
+      "reason": null
+    },
+    "readerTabItemIds": [
+      2,
+      3
+    ],
+    "distinctAttachments": true,
+    "bothOpened": true,
+    "negative": {
+      "parentItemId": {
+        "ok": false,
+        "role": "original_pdf",
+        "attachmentId": 1,
+        "attachmentKey": null,
+        "reason": "not_pdf_attachment"
+      },
+      "missingId": {
+        "ok": false,
+        "role": "original_pdf",
+        "attachmentId": 99999999,
+        "attachmentKey": null,
+        "reason": "attachment_not_found"
+      },
+      "nullId": {
+        "ok": false,
+        "role": "original_pdf",
+        "attachmentId": null,
+        "attachmentKey": null,
+        "reason": "missing_attachment_id"
+      },
+      "roleMismatch": {
+        "ok": false,
+        "role": "bilingual_pdf",
+        "attachmentId": 2,
+        "attachmentKey": "E6JEAXYK",
+        "reason": "role_mismatch"
+      }
+    },
+    "adapterHasBestAttachmentMethod": false,
+    "zoteroExposesBestAttachment": false
+  },
+  "diagnosticsBeforeCleanup": {
+    "menuRegistration": {
+      "id": "paperloop\\@local-paperloop-menu-tools",
+      "via": "MenuManager"
+    },
+    "fallbackMenu": null,
+    "mainWindowLoads": 0,
+    "registeredWindows": 1,
+    "spikeStarted": true,
+    "lifecycle": [
+      "startup begin",
+      "startup complete",
+      "startup found an existing main window",
+      "register main window (source=startup)",
+      "spike armed (reportPath=C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\spike-report.json)"
+    ],
+    "hosts": [
+      {
+        "mode": "tab",
+        "tabId": "paperloop-ayat1DwO"
+      }
+    ],
+    "context": {
+      "id": "paperloop@local",
+      "version": "0.0.0"
+    }
+  },
+  "cleanup": {
+    "paperloopTabsAfter": 0,
+    "totalTabs": 3,
+    "windowClosed": true,
+    "diagnosticsAfterCleanup": {
+      "menuRegistration": {
+        "id": "paperloop\\@local-paperloop-menu-tools",
+        "via": "MenuManager"
+      },
+      "fallbackMenu": null,
+      "mainWindowLoads": 0,
+      "registeredWindows": 1,
+      "spikeStarted": true,
+      "lifecycle": [
+        "startup begin",
+        "startup complete",
+        "startup found an existing main window",
+        "register main window (source=startup)",
+        "spike armed (reportPath=C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\spike-report.json)"
+      ],
+      "hosts": [
+        {
+          "mode": "tab",
+          "tabId": "paperloop-ayat1DwO"
+        }
+      ],
+      "context": {
+        "id": "paperloop@local",
+        "version": "0.0.0"
+      }
+    }
+  },
+  "errors": [],
+  "notes": [],
+  "finishedAt": "2026-12-11T02:56:35.641Z"
+}

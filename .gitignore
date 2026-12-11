@@ -1,0 +1,40 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Node / plugin build
+plugin/node_modules/
+plugin/dist/
+plugin/.test-out/
+plugin/.evidence/
+
+# Runtime validation output (large TeX, PDFs, demo ledgers)
+worker/validation/
+
+# Isolated Zotero instances (contains per-profile prefs, SQLite, XPI, auth state)
+integration/zotero-m0/
+integration/zotero-m1/
+integration/runtime-probes/
+integration/bridge-smoke-run/
+integration/.out/
+integration/__pycache__/
+integration/zotero-environment.json
+integration/default-db-before.json
+integration/default-db-after.json
+
+# Local credentials and environment
+.env
+.env.*
+*.pem
+*.key
+*.p12

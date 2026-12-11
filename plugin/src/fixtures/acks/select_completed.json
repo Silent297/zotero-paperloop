@@ -1,0 +1,11 @@
+{
+  "contractVersion": "0.1",
+  "requestId": "req-select-0001",
+  "correlationId": "corr-select-0001",
+  "producer": "paperloop-worker/0.0.0",
+  "occurredAt": "2026-12-10T08:10:01+08:00",
+  "status": "completed",
+  "duplicate": false,
+  "payload": {"jobId": "job-ready-synthetic", "state": "queued"},
+  "error": null
+}

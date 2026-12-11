@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paperloop-worker"
+version = "0.1.0"
+description = "PaperLoop v0.1 headless Worker and file Bridge"
+requires-python = ">=3.11"
+dependencies = ["jsonschema>=4.18,<5"]
+
+[project.scripts]
+paperloop-worker = "paperloop_worker.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["paperloop_worker"]

@@ -1,0 +1,23 @@
+{
+  "name": "paperloop-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PaperLoop Zotero 10 plugin skeleton (M0): contract-validated fake workbench, FakeBridge/FileBridge, explicit-attachment ReaderAdapter.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "tsc -p tsconfig.test.json && node scripts/run-tests.mjs",
+    "test": "npm run typecheck && npm run test:unit",
+    "build": "node scripts/build.mjs",
+    "build:xpi": "node scripts/build.mjs --xpi",
+    "clean": "node scripts/clean.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2"
+  }
+}

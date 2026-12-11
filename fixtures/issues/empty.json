@@ -1,0 +1,14 @@
+{
+  "issueId": "issue-empty-2026-12-10",
+  "localDate": "2026-12-10",
+  "timeZone": "Asia/Shanghai",
+  "profileId": "synthetic-profile",
+  "profileVersion": "profile-v1",
+  "generatedAt": "2026-12-10T08:00:00+08:00",
+  "generator": {"name": "fake-worker", "version": "0.0.0", "model": null},
+  "sources": [{"name": "arxiv", "sourceId": "cs.AI", "url": "https://arxiv.org/list/cs.AI/new", "status": "ok", "warnings": []}],
+  "candidates": [],
+  "snapshotHash": "synthetic-empty",
+  "warnings": [],
+  "isStale": false
+}

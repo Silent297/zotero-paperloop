@@ -1,0 +1,249 @@
+"""Durable Worker state and its publication journal."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import uuid4
+
+from . import __version__
+from .contracts import Contract, ContractError, PRODUCER, VERSION, json_text
+
+_SCOPE = ("", "")
+_MIGRATION_1 = (
+    "CREATE TABLE issues (id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, data TEXT NOT NULL)",
+    """CREATE TABLE jobs (id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, server_id TEXT NOT NULL,
+        candidate_id TEXT NOT NULL, idem TEXT NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL,
+        UNIQUE (profile_id, server_id, candidate_id, idem))""",
+    """CREATE TABLE artifacts (id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id),
+        position INTEGER NOT NULL, data TEXT NOT NULL)""",
+    "CREATE INDEX artifacts_job ON artifacts (job_id, position)",
+    """CREATE TABLE feedback (profile_id TEXT NOT NULL, server_id TEXT NOT NULL, id TEXT NOT NULL,
+        idem TEXT NOT NULL, target_kind TEXT NOT NULL, target_id TEXT NOT NULL, client_time TEXT NOT NULL,
+        data TEXT NOT NULL, PRIMARY KEY (profile_id, server_id, id), UNIQUE (profile_id, server_id, idem))""",
+    "CREATE INDEX feedback_target ON feedback (profile_id, server_id, target_kind, target_id, client_time, id)",
+    """CREATE TABLE reading_state (profile_id TEXT NOT NULL, server_id TEXT NOT NULL,
+        target_kind TEXT NOT NULL, target_id TEXT NOT NULL, state TEXT NOT NULL,
+        PRIMARY KEY (profile_id, server_id, target_kind, target_id))""",
+    "CREATE TABLE requests (id TEXT PRIMARY KEY, ack TEXT NOT NULL, seen_again INTEGER NOT NULL DEFAULT 0)",
+    """CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL, occurred_at TEXT NOT NULL, payload TEXT NOT NULL)""",
+)
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+class Ledger:
+    def __init__(self, path: Path, contract: Contract):
+        self.contract = contract
+        self.db = sqlite3.connect(path, timeout=10, isolation_level=None)
+        try:
+            self.db.execute("PRAGMA foreign_keys = ON")
+            with self.transaction():
+                version = self.db.execute("PRAGMA user_version").fetchone()[0]
+                if version == 0:
+                    for statement in _MIGRATION_1:
+                        self.db.execute(statement)
+                    self.db.execute("PRAGMA user_version = 1")
+                elif version != 1:
+                    raise RuntimeError(f"Unsupported SQLite ledger version {version}")
+        except BaseException:
+            self.db.close()
+            raise
+
+    def __enter__(self) -> Ledger:
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.db.close()
+
+    @contextmanager
+    def transaction(self):
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self.db.commit()
+        except BaseException:
+            self.db.rollback()
+            raise
+
+    def seed_issue(self, issue: dict) -> None:
+        """Install an immutable DailyIssue from a trusted producer."""
+        self.contract.validate("DailyIssue", issue)
+        if any(candidate["issueId"] != issue["issueId"] for candidate in issue["candidates"]):
+            raise ContractError("Candidate issueId must match its DailyIssue")
+        data = json_text(issue)
+        with self.transaction():
+            row = self.db.execute("SELECT data FROM issues WHERE id = ?", (issue["issueId"],)).fetchone()
+            if row:
+                if row[0] != data:
+                    raise ContractError("DailyIssue already exists with different contents")
+                return
+            self.db.execute("INSERT INTO issues VALUES (?, ?, ?)", (issue["issueId"], issue["profileId"], data))
+            self.emit("issue.updated", {"issueId": issue["issueId"]})
+
+    def select_candidate(self, candidate_id: str, issue_id: str | None, profile_id: str) -> dict | None:
+        rows = self.db.execute("SELECT data FROM issues WHERE (? = '' OR profile_id = ?)", (profile_id, profile_id))
+        issues = [json.loads(row[0]) for row in rows]
+        for issue in sorted(issues, key=lambda item: (item["localDate"], item["issueId"]), reverse=True):
+            if issue_id is not None and issue_id != issue["issueId"]:
+                continue
+            for candidate in issue["candidates"]:
+                if candidate["candidateId"] == candidate_id:
+                    return candidate
+        return None
+
+    def find_job(self, scope: tuple[str, str], candidate_id: str, idem: str) -> dict | None:
+        row = self.db.execute("""SELECT id, data FROM jobs WHERE profile_id = ? AND server_id = ?
+                              AND candidate_id = ? AND idem = ?""", (*scope, candidate_id, idem)).fetchone()
+        return self._job(*row) if row else None
+
+    def get_job(self, job_id: str) -> dict | None:
+        row = self.db.execute("SELECT id, data FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        return self._job(*row) if row else None
+
+    def _job(self, job_id: str, encoded: str) -> dict:
+        job = json.loads(encoded)
+        job["artifacts"] = [json.loads(row[0]) for row in self.db.execute(
+            "SELECT data FROM artifacts WHERE job_id = ? ORDER BY position", (job_id,)
+        )]
+        return job
+
+    def insert_job(self, job: dict, scope: tuple[str, str]) -> None:
+        """Insert a validated Job and artifact records in the active transaction."""
+        self.contract.validate("Job", job)
+        artifacts = job["artifacts"]
+        if any(artifact["jobId"] != job["jobId"] for artifact in artifacts):
+            raise ContractError("Artifact jobId must match its Job")
+        if job["state"] == "pending_write" and (job["stage"] != "pending_write" or not job.get("pendingWriteReason")):
+            raise ContractError("A pending_write Job requires its stage and a pendingWriteReason")
+        if job["state"] == "ready":
+            result = job["resultItem"]
+            if (job["stage"] != "ready" or not result or not result["exists"] or result["deleted"]
+                    or result["itemId"] is None or not result["itemKey"]):
+                raise ContractError("A ready Job requires a live resultItem with its Zotero IDs")
+            if job["kind"] == "build_bilingual" and not any(
+                artifact["role"] == "bilingual_pdf" and artifact["status"] == "ready" and artifact.get("quality")
+                for artifact in artifacts
+            ):
+                raise ContractError("A ready bilingual Job requires a verified bilingual artifact")
+        data = {key: value for key, value in job.items() if key != "artifacts"}
+        self.db.execute("INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (job["jobId"], *scope, job["candidateId"], job["idempotencyKey"], job["state"], json_text(data)))
+        self.db.executemany("INSERT INTO artifacts VALUES (?, ?, ?, ?)", (
+            (artifact["artifactId"], job["jobId"], position, json_text(artifact))
+            for position, artifact in enumerate(artifacts)
+        ))
+
+    def seed_job(self, job: dict, scope: tuple[str, str] = _SCOPE) -> None:
+        """Restore a trusted checkpoint or seed a synthetic fixture for a headless test."""
+        with self.transaction():
+            existing = self.db.execute("SELECT profile_id, server_id FROM jobs WHERE id = ?", (job["jobId"],)).fetchone()
+            if existing:
+                if existing != scope or self.get_job(job["jobId"]) != job:
+                    raise ContractError("Job already exists with different contents or scope")
+                return
+            self.insert_job(job, scope)
+            self.emit("write.pending" if job["state"] == "pending_write" else "job.updated", self.job_payload(job))
+
+    @staticmethod
+    def job_payload(job: dict) -> dict:
+        return {"jobId": job["jobId"], "state": job["state"], "stage": job["stage"], "attempt": job["attempt"]}
+
+    def pending_jobs(self, scope: tuple[str, str], job_id: str | None = None) -> list[str]:
+        return [row[0] for row in self.db.execute(
+            """SELECT id FROM jobs WHERE state = 'pending_write'
+               AND (? = '' OR profile_id = ?) AND (? = '' OR server_id = ?)
+               AND (? IS NULL OR id = ?) ORDER BY id""",
+            (scope[0], scope[0], scope[1], scope[1], job_id, job_id),
+        )]
+
+    def record_feedback(self, feedback: dict, scope: tuple[str, str]) -> str:
+        self.contract.validate("Feedback", feedback)
+        target = feedback["target"]
+        if feedback["kind"] == "read_state" and not feedback.get("readState"):
+            raise ContractError("read_state feedback requires readState")
+        previous = self.db.execute(
+            "SELECT data FROM feedback WHERE profile_id = ? AND server_id = ? AND (id = ? OR idem = ?)",
+            (*scope, feedback["feedbackId"], feedback["idempotencyKey"]),
+        ).fetchall()
+        if previous:
+            prior = json.loads(previous[0][0])
+            compare = ("target", "kind", "readState", "rating", "reason")
+            if len(previous) != 1 or any(prior.get(field) != feedback.get(field) for field in compare):
+                raise ContractError("Feedback idempotency key was reused with different contents")
+            return prior["feedbackId"]
+        try:
+            client_time = datetime.fromisoformat(feedback["clientTime"].upper())
+            if client_time.utcoffset() is None:
+                raise ValueError("missing offset")
+            time = client_time.astimezone(timezone.utc).isoformat(timespec="microseconds")
+        except (ValueError, OverflowError) as exc:
+            raise ContractError("Feedback.clientTime must be a valid timestamp with offset") from exc
+        target_key = (*scope, target["kind"], target["id"])
+        self.db.execute("INSERT INTO feedback VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (*scope, feedback["feedbackId"], feedback["idempotencyKey"], *target_key[2:], time, json_text(feedback)))
+        if feedback["kind"] in {"open_original", "open_bilingual", "read_state"}:
+            state = "unread"
+            for (data,) in self.db.execute(
+                """SELECT data FROM feedback WHERE profile_id = ? AND server_id = ? AND target_kind = ?
+                   AND target_id = ? ORDER BY client_time, id""", target_key,
+            ):
+                entry = json.loads(data)
+                if entry["kind"] == "read_state":
+                    state = entry["readState"]
+                elif entry["kind"] in {"open_original", "open_bilingual"} and state == "unread":
+                    state = "opened"
+            self.db.execute("INSERT OR REPLACE INTO reading_state VALUES (?, ?, ?, ?, ?)", (*target_key, state))
+        return feedback["feedbackId"]
+
+    def reading_state(self, kind: str, target_id: str, scope: tuple[str, str] = _SCOPE) -> str:
+        row = self.db.execute("""SELECT state FROM reading_state WHERE profile_id = ? AND server_id = ?
+                              AND target_kind = ? AND target_id = ?""", (*scope, kind, target_id)).fetchone()
+        return row[0] if row else "unread"
+
+    def emit(self, name: str, payload: dict) -> None:
+        self.db.execute("INSERT INTO events (id, name, occurred_at, payload) VALUES (?, ?, ?, ?)",
+                        (f"evt-{uuid4().hex}", name, now(), json_text(payload)))
+
+    def events_since(self, since: int) -> list[dict]:
+        events = []
+        for seq, event_id, name, occurred_at, payload in self.db.execute(
+            "SELECT seq, id, name, occurred_at, payload FROM events WHERE seq > ? ORDER BY seq", (since,)
+        ):
+            event = {"contractVersion": VERSION, "eventId": event_id, "seq": seq, "producer": PRODUCER,
+                     "occurredAt": occurred_at, "name": name, "payload": json.loads(payload)}
+            self.contract.validate("Event", event)
+            events.append(event)
+        return events
+
+    def snapshot(self) -> dict:
+        seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0]
+        result = {
+            "contractVersion": VERSION, "producer": PRODUCER, "occurredAt": now(), "seq": seq,
+            "issues": [json.loads(row[0]) for row in self.db.execute("SELECT data FROM issues ORDER BY id")],
+            "jobs": [self._job(*row) for row in self.db.execute("SELECT id, data FROM jobs ORDER BY id")],
+            "health": {"workerVersion": __version__, "contractVersion": VERSION, "zoteroReachable": False,
+                       "authState": "unknown", "serverId": None},
+        }
+        self.contract.validate("Snapshot", result)
+        return result
+
+    def get_ack(self, request_id: str) -> dict | None:
+        row = self.db.execute("SELECT ack FROM requests WHERE id = ?", (request_id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_ack(self, request_id: str, ack: dict) -> None:
+        self.db.execute("INSERT INTO requests (id, ack) VALUES (?, ?)", (request_id, json_text(ack)))
+
+    def mark_duplicate(self, request_id: str) -> None:
+        self.db.execute("UPDATE requests SET seen_again = 1 WHERE id = ?", (request_id,))
+
+    def acks(self) -> list[dict]:
+        return [{**json.loads(ack), "duplicate": bool(seen_again)}
+                for ack, seen_again in self.db.execute("SELECT ack, seen_again FROM requests ORDER BY id")]
