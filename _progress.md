@@ -1,10 +1,10 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 18:53 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 19:39 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
 
 ## 目标
 
-形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0 已通过；M1 必要门禁（真实 local API 写回、Agent Runtime 串行、插件生命周期/多窗口）已全部取得真实证据，结论 Go。尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线与 M1 收尾提交。
+形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0 与 M1 门禁已通过；M2 自动化与故障恢复已启动，但 M1 的手动完整闭环（JobRunner/单一源/构建适配器）仍需在 M2-0 补齐。尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线与 M1 标签。
 
 ## 步骤
 
@@ -31,6 +31,13 @@
 - [x] C4 多窗口：窗口/注册 1→2→1，无重复注册，第二窗口正常关闭 — 2026-12-11 by qoder → `integration/evidence/lifecycle-multiwindow.json`
 - [x] D1/D2：汇总 M1_ACCEPTANCE / _progress / 台账 / 标签，M1 结论 Go；自动调度仍不启用 — 2026-12-11 by qoder → `integration/M1_ACCEPTANCE.md`、`docs/AGENT_RUNTIME_M1.md`
 
+## M2 自动化与故障恢复（T0251）
+
+- [x] M2-0.1 只读审计：确认 M1 手动闭环尚未实现；M2 不能直接开始每日调度 — 2026-12-11 by qoder → `integration/M2_READINESS.md`、`docs/M2_PLAN.md`
+- [x] M2-0.2a Job 控制原语：`claim_next_job` 单事务 claim、`update_job` 全量 artifact 替换、pending/ready 门禁；新增 6 项测试，Worker 67/67 — 2026-12-11 by qoder → `worker/paperloop_worker/ledger.py`、`worker/tests/test_job_control.py`
+- [ ] M2-0.2b 阶段循环 JobRunner：接源/构建/writer，处理取消、失败与 pending。
+- [ ] M2-0.3～M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -40,7 +47,7 @@
 
 ## 下一步
 
-M1 收尾完成，结论 Go；M0 隔离 profile 已恢复 active + `lifecycleAction=none`，默认库未变。按用户要求不再开子智能体。下一步若继续，需用户单独授权自动调度或 M2 范围；在此之前不启用每日推送、不写默认文库。
+M1 收尾完成，结论 Go；M2 已启动，M2-0.1 审计与 M2-0.2a Job 控制原语完成。下一步 M2-0.2b 阶段循环 JobRunner。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
 
 ## 已知坑
 

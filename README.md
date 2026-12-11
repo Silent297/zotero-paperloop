@@ -4,23 +4,26 @@ Zotero 10 内的论文闭环工作台：每日候选 → 用户选择 → `paper
 
 ## 当前状态
 
-**M0：契约与风险验证已完成。M1：门禁清障进行中，尚不可用于真实文库。**
+**M0 与 M1 门禁已完成；M2 自动化与故障恢复启动中。M1 的手动完整闭环尚未实现（JobRunner、单一源、真实构建适配器仍未接上），因此当前仍不可用于默认文库，也不启用每日定时。**
 
-已验证：契约 9/9、前端 116/116、Worker 57/57；真实 arXiv `2504.19413` 的 src/build 均编译为 23 页且零错误/缺字；插件 FileBridge 与 Python Worker 跨端联调通过；隔离 Zotero 10.0.10 中真实加载插件、打开 tab/独立窗口、按两个 attachment ID 打开双 PDF；Codex `exec` 的触发/resume/取消/恢复探针通过。M1 尚缺真实 local API 授权上传验证与插件停用/卸载验证。详见 [M0 验收](integration/M0_ACCEPTANCE.md) 与 [M1 门禁](integration/M1_ACCEPTANCE.md)。
+已验证：契约 9/9、插件 116/116、Worker 67/67；真实 arXiv `2504.19413` 的 src/build 均编译为 23 页且零错误/缺字；FileBridge 跨端联调通过；隔离 Zotero 10.0.10 中真实完成 local API 授权/父条目/双 PDF 上传/重放，以及插件停用、卸载和多窗口探针；Codex `exec` 的并发 resume 被 active-writer 拒绝，取消后可恢复。M2 先补 M1 手动闭环，详见 [M2 规划](docs/M2_PLAN.md) 与 [M2 就绪审计](integration/M2_READINESS.md)。
 
 - [调研报告](调研-Zotero每日论文推送插件.md)
 - [产品与技术构思](设计构思-Zotero一体化论文工作流.md)
 - [三 Agent 分工计划](分工计划-Zotero一体化论文工作流.md)
 - [共享契约](contracts/README.md)
 - [M0 验收记录](integration/M0_ACCEPTANCE.md)
+- [M1 门禁验收](integration/M1_ACCEPTANCE.md)
+- [M2 执行规划](docs/M2_PLAN.md)
+- [M2 就绪审计](integration/M2_READINESS.md)
 - [项目断点](_progress.md)
 
 ## 目录
 
 - `contracts/`：主 Agent 独占的共享规范；
 - `fixtures/`：跨端版本化测试样本；
-- `plugin/`：MiniMax M4 负责的 Zotero 插件；
-- `worker/`：M0 由 ChatGPT 6.2 Sol（High）交付；后续任何子智能体协作一律使用 MiniMax M4；
+- `plugin/`：Zotero 插件（主 Agent 串行维护，不使用子智能体）；
+- `worker/`：Python Worker（主 Agent 串行维护；历史交付署名保留在证据文件）；
 - `integration/`：主 Agent 负责的隔离联调与验收。
 
 ## 当前硬边界

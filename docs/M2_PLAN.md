@@ -1,0 +1,155 @@
+# PaperLoop · M2 执行规划
+
+> 制定：2026-12-11 ｜ 执行：主 Agent 串行，**不使用任何子智能体**
+> 基线：M1 门禁 `348f8f1` / tag `m1-2026-12-11`，Git clean
+> 范围：自动化与故障恢复；不启用默认文库写入，不启用每日调度直到 M2-0 门禁通过
+> **2026-12-11 19:37 状态：M2-0.1 审计完成；M2-0.2a Job 控制原语已落地（67/67 tests）。下一项 M2-0.2b 阶段循环 JobRunner。**
+
+## 1. 先校正事实：M2 不能直接建在空壳上
+
+M1 的门禁清障已经通过，但 **M1 的“手动触发完整闭环”还没有实现**。当前代码的真实能力是：
+
+| 能力 | 现状 | 证据 |
+|---|---|---|
+| 契约/fixtures | v0.1，9/9 | `contracts/`、`fixtures/` |
+| Worker ledger/Bridge | 有 issue/job/feedback/reading_state；可排队与重放 | `worker/paperloop_worker/ledger.py`、`bridge.py` |
+| Job 执行 | **没有** JobRunner；`select.submit` 只建 `queued/selected` | `worker/README.md` 第 44 行明确“Job 执行、取消和重试仍待接入” |
+| 真实来源 | **没有** arXiv 每日 issue 生成器 | 只有 fixtures |
+| TeX/双语构建 | 只有 M0 scaffold 验证脚本，没有可从 Job 调用的生产适配器 | `worker/validation/scaffold_baseline.py` |
+| 真实写库 | LibraryWriter/smoke 已有；尚未接 JobRunner | `zotero_local.py`、`zotero_smoke.py` |
+| 插件真实链路 | 工作台可用 FakeBridge/FileBridge；未接真实 Job 进度 | `plugin/src/content/plugin.ts` |
+| 取消/租约/预算/断点 | 未实现 | 本规划 M2-2 |
+
+因此 M2 分成两段：
+
+- **M2-0 前置闭环**：把 M1 的手动链路做成真的，否则“每日自动”只会自动制造空 Job。
+- **M2-1 以后**：在真实闭环上做自动化、恢复、来源扩展与反馈。
+
+## 2. 执行顺序与门禁
+
+```text
+M2-0  M1 手动闭环补齐
+  M2-0.1 基线审计与契约差异清单
+  M2-0.2 JobRunner：claim → 执行 → 阶段/错误 → 产物
+  M2-0.3 单一 arXiv 源 + 日报生成
+  M2-0.4 真实 TeX/双语构建适配器
+  M2-0.5 LibraryWriter 接入 + 重放
+  M2-0.6 插件真实触发/进度/双 PDF
+  M2-0.G 门禁：一篇真实论文隔离闭环
+
+M2-1  自动化核心
+  M2-1.1 每日定时与幂等 tick
+  M2-1.2 启动补偿与 pending_write flush
+  M2-1.3 后台循环/守护进程
+
+M2-2  故障恢复
+  M2-2.1 租约、心跳、崩溃回收
+  M2-2.2 取消、重试、断点、阶段 checkpoint
+  M2-2.3 费用/turn/时间上限
+
+M2-3  来源与版本
+  M2-3.1 多来源 adapter、跨源去重
+  M2-3.2 arXiv 新版本检测与 stale
+
+M2-4  历史与反馈
+  M2-4.1 历史日报、阅读队列
+  M2-4.2 显式反馈画像（只显式，不自动学习）
+
+M2-5  M2 验收
+```
+
+### 门禁规则
+
+1. **M2-0.G 未通过，不启用每日定时**。
+2. 任何真实写入只允许 `integration/zotero-m1`；默认 `C:/Users/35150/Zotero/zotero.sqlite` 不得连接。
+3. 真实论文只使用 arXiv e-print；先固定一篇合成/指定论文，不用随机推荐。
+4. 每个阶段必须同时有：代码、自动测试、真实或隔离证据、失败路径；只有 fake 证据不得标 PASS。
+5. 所有命令、报告、commit、tag 可回退；不 amend 已提交历史。
+6. 不开子智能体；`paper-bilingual-tex` 本体不修改，Worker 通过显式技能目录调用。
+
+## 3. M2-0 工作分解
+
+### M2-0.1 基线审计与契约差异（本次立即执行）
+
+产出 `integration/M2_READINESS.md`：
+
+- 逐项列出“已实现 / 只有 fake / 完全缺失”；
+- 列出 M2 需要的契约新增字段/命令；
+- 给出 M2-0.2 的第一条可执行任务；
+- 不改业务代码。
+
+### M2-0.2 JobRunner（a 控制原语 / b 阶段循环）
+
+- **M2-0.2a（完成）**：`claim_next_job()` / `update_job()` / 共用 `_validate_job()`；单事务 claim、artifact 全量替换、pending/ready 门禁；6 项新测试，全量 67/67。
+- **M2-0.2b（下一步）**：真正的阶段循环，调用源/构建/writer，处理取消、失败与 pending；不得把 0.2a 当成完整 Runner。
+
+最小接口：
+
+```text
+claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|cancelled
+```
+
+要求：
+
+- 单篇串行；同一 Job 不会被两个进程同时推进；
+- 每个阶段写 `Job.stage/state` 与结构化错误；
+- `queued → running → verifying → pending_write → writing → ready` 的正常路径；
+- 任意阶段失败保留 `attempt/stage/error`，不伪造 ready；
+- 取消请求在阶段边界生效；
+- 结果包交给 LibraryWriter，重放不重复建条目/附件。
+
+### M2-0.3 单一 arXiv 源 + 日报
+
+- 固定 arXiv API/列表源，保存源版本与抓取时间；
+- 同一 `localDate+timeZone+profileVersion` 只生成一个 issue；
+- 空日、源失败、部分候选可解释；
+- 先做单源，不做跨源去重（留给 M2-3）。
+
+### M2-0.4 真实构建适配器
+
+- 从 Job 调用 `paper-bilingual-tex`，输出到显式 `OutRoot`；
+- 保留 M0 已验证的 `pdflatex + ctex`、双 checker、英文 N/N、caption 数门禁；
+- 产物写 Artifact（sha256/bytes/pages/quality），不把 TeX 正文写入消息；
+- 单篇串行，不派子代理。
+
+### M2-0.5 LibraryWriter 接入
+
+- 真实 Job 的 Artifact 转 ResultPackage；
+- 父条目/导航/双 PDF 写回隔离库；
+- pending_write、授权、409/412、重放去重全部走既有 LibraryWriter；
+- 写后回读并生成 `resultItem`。
+
+### M2-0.6 插件真实链路
+
+- 插件从真实 FileBridge 读 issue/job/events；
+- 选择后轮询真实进度、显示阶段/错误/pending；
+- 按 attachmentId 打开原/双语 PDF；
+- 不使用 FakeBridge 冒充真实链路。
+
+### M2-0.G 门禁
+
+- 一篇真实论文：候选 → 选择 → 构建 → 写回 → 双 PDF 打开；
+- 默认库大小/mtime 不变；
+- 同一请求重放不重复建 Job/条目/附件；
+- 失败路径至少覆盖一个构建失败与一个授权/pending_write；
+- 全部证据写入 `integration/M2_ACCEPTANCE.md`（新建）。
+
+## 4. M2-1 至 M2-4 的验收要点
+
+| 阶段 | 必须证明 |
+|---|---|
+| M2-1 自动调度 | 同一日重复 tick 只生成一个 issue；启动补跑漏掉的 tick；pending_write 自动 flush 成功或保持可解释 |
+| M2-2 恢复 | 租约过期可回收；崩溃后从 checkpoint 继续；取消不留下 running Job；重试有上限；费用上限触发后停止 |
+| M2-3 来源 | 多源候选可追溯；跨源同一论文只保留一个候选；arXiv 新版本使旧构建 stale |
+| M2-4 历史/反馈 | 历史日报保留当时快照；阅读队列与机器队列分开；显式反馈不自动改画像 |
+| M2-5 | 全部必要门禁有真实或隔离证据；自动调度默认仍关闭，需用户显式启用 |
+
+## 5. 里程碑判定
+
+- **M2 Go**：M2-1 自动调度、M2-2 恢复、M2-3 来源/去重、M2-4 历史/反馈均有真实隔离证据，且 M2-0.G 通过。
+- **M2 No-Go**：M2-0.G 未通过，或自动调度只靠 fake，或默认文库被触碰。
+- 无论结论如何，默认不启用每日推送；启用需要用户单独授权。
+
+## 6. 本次立即执行
+
+从 **M2-0.1** 开始：审计当前 Worker/插件/契约，写 `integration/M2_READINESS.md`，只读代码与现有证据，不改业务逻辑。审计完成后再进入 M2-0.2。
