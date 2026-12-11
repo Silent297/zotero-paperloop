@@ -33,6 +33,7 @@
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
 - [x] 添加 `.gitignore` / `.gitattributes`，排除 node_modules、构建产物、validation、隔离 Zotero profile/data、runtime probe 与密钥 — 2026-12-11 by qoder。
 - [x] 首个基线提交 `fbba421`：120 files / 17,957 insertions；敏感模式扫描与 `git fsck` 通过 — 2026-12-11 by qoder → `.git`
+- [x] 记录提交 `45f23c7`，标签 `baseline-2026-12-11`；工作区干净、无远程、仓库约 287 KiB — 2026-12-11 by qoder。
 
 ## 下一步
 

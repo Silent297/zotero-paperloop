@@ -35,6 +35,8 @@
 | 仓库范围 | 仅 `zotero-daily-paper/`，父工作区保持非 Git |
 | 分支 | `main` |
 | 基线提交 | `fbba421` — `chore: establish PaperLoop M0/M1 baseline` |
+| 记录提交 | `45f23c7` — `docs: record git baseline and M1 runtime evidence` |
+| 标签 | `baseline-2026-12-11`（指向 `fbba421`） |
 | 文件规模 | 120 files / 17,957 insertions；约 686 KB |
 | 忽略范围 | `node_modules`、构建产物、`worker/validation`、隔离 Zotero profile/data、runtime probe、密钥文件 |
 | 审计 | 暂存敏感模式扫描为空；`git diff --cached --check`、`git fsck` 通过 |
