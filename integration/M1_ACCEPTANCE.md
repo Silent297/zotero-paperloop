@@ -24,8 +24,8 @@
 | M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | **通过**：`TUFHKCXU`（488 B / 1 页 / SHA256 `6a5be7…`）与 `ERG9BG25`（609 B / 2 页 / SHA256 `e8ad0a…`）分别上传；MD5、字节数、页数、父项、`imported_file` 与存储路径均回读一致 |
 | M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **真实重放通过**：同一 inputs/intent 再次 execute，两个附件均为 `action=reused` / `upload=exists`，库中仍为 4 个条目且 key/version 不变 → `integration/evidence/m1-write-replay.json`。上传中断、key 过期、409/412 仍由 61 项 fake-transport 单测覆盖，未做真实故障注入 |
 | M1-R01 | Agent Runtime | 可编程触发、串行、resume、取消、超时、退出码均有实测语义 | **通过（范围明确）**：触发/resume/工作区写入/禁子代理/显式 skill 路径/取消/取消后恢复均 PASS；活动 thread 的并发 resume 被 `active writer` 拒绝（1.3s，退出码 1）；无原生 timeout/cancel，适配器用墙钟 + `taskkill /T /F` 实测 → `integration/evidence/runtime-probe-report.json`、`integration/evidence/runtime-concurrency-report.json` |
-| M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **实现与单测通过**：116/116 tests 覆盖 self_shutdown、disable/uninstall planning、报告先落盘；真实 disable/uninstall 尚未在隔离实例执行 |
-| M1-P02 | 多窗口 | 第二主窗口不重复注册；无法安全验证则记录限制 | 待测 |
+| M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **通过（真实 M0 实例）**：`self_shutdown` 后 `context=null`、`hosts=[]`、`menuRegistration=null`、PaperLoop tabs=0、主窗口存活；`disable` 后 `isActive=false/userDisabled=true`，XPI 保留，重启不重跑；`uninstall` 后 XPI 与 `extensions.json` 条目均移除，重启无 startup；重装可恢复 active。FTL 无运行中撤销 API，记录为限制 → `integration/evidence/lifecycle-*.json` |
+| M1-P02 | 多窗口 | 第二主窗口不重复注册；无法安全验证则记录限制 | **通过**：`Zotero.openMainWindow` 可用；窗口 1→2→1，`registeredWindows` 1→2→1，`mainWindowLoads` 0→1→1，`duplicateRegistration=false`，第二窗口正常关闭 → `integration/evidence/lifecycle-multiwindow.json` |
 | M1-S01 | 默认文库保护 | 默认 `zotero.sqlite` 大小与修改时间不变 | **通过（真实写入与重放后复核）**：大小 `42,762,240` bytes，修改时间仍为 `2026-12-09T23:31:16.6822641+08:00` → `integration/evidence/default-db-after.json` |
 
 ## 真实写入与重放证据
@@ -38,6 +38,18 @@
 | 文件校验 | 存储文件实际 SHA256/MD5/字节/页数与 manifest 一致；两附件均为 `imported_file`，父项均为 `P9A72QMV` |
 | 默认库 | `C:\Users\35150\Zotero\zotero.sqlite` 大小与 mtime 未变 |
 | 报告 | [写入报告](evidence/m1-write-execute.json) · [重放报告](evidence/m1-write-replay.json) · [重放前条目](evidence/m1-items-before-replay.json) · [重放后条目](evidence/m1-items-after-replay.json) |
+
+## 插件生命周期证据（M0 隔离实例）
+
+| 动作 | 实测 |
+|---|---|
+| self_shutdown | 报告先落盘；`shutdown` 后 context/hosts/menu 清空，PaperLoop tab=0，主窗口存活；`errors=[]` |
+| disable | `addon.disable()` 执行；`isActive=false`、`userDisabled=true`，XPI 仍存在；重启后报告 mtime 不变，无 startup |
+| re-enable | 重装登记 `active=true/userDisabled=false`；重启后新报告产生，`lifecycleAction=none`，context 存在 |
+| uninstall | `addon.uninstall()` 执行；XPI 与 registry 条目均消失，post `addon.found=false`；重启后仍无 XPI/条目，报告不更新 |
+| multiWindow | `supported/attempted/verified=true`；窗口 1→2→1，注册 1→2→1，`mainWindowLoads` 0→1→1，无重复注册 |
+| FTL | `insertFTLIfNeeded` 没有对应的卸载 API；运行中无法撤销，重启后不再加载。报告如实保留该限制，不伪造“FTL 已移除” |
+| 菜单 DOM | `menuRegistration=null`；`MenuManager.unregisterMenu` 返回 `false`（已不存在）；DOM 计数本身不具结论性，故只把注册状态作为证据 |
 
 ## Git 基线
 
@@ -62,9 +74,9 @@
 
 ## 结论
 
-**M1 门禁仍未全部通过，但写入门禁 W01–W04 已真实通过。**
+**M1 必要门禁 W01–W04、R01、P01、P02、S01 均已取得通过证据；结论为 Go（范围限制见下），但自动调度仍未启用。**
 
 - 写授权、父条目/导航、双 PDF 上传、真实重放去重均已在隔离实例 `GQ8niRhtqV07` 完成，默认文库未变。
 - 真实重放只覆盖“已完成结果包”的幂等；上传中断、key 过期、409/412 的重试仍以 fake transport 单测为准，未做真实故障注入。
 - Agent Runtime 的触发/resume/写入/禁子代理/取消/取消后恢复已 PASS；并发 resume 已实测被 active-writer 拒绝；无原生 timeout，适配器以墙钟 + `taskkill` 归档语义 → [运行时结论](../docs/AGENT_RUNTIME_M1.md)。
-- 插件真实 disable/uninstall 与多窗口仍待执行；通过前不启用自动调度。
+- 插件 self_shutdown、disable、re-enable、uninstall 与多窗口均已真实通过；FTL 运行中不可撤销是已知限制；自动调度仍需用户单独授权，不在 M1 内启用。

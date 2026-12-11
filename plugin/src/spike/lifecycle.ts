@@ -470,6 +470,11 @@ export async function executeLifecycleAction(
     callResult = { ok: false, value: null, error: String(caught) };
   }
 
+  // `dialog.close()`, menu disposal and bootstrap shutdown complete asynchronously.
+  // Sampling immediately would report a closed window as still open and a removed host
+  // as still attached, so give the framework one short settle window first.
+  await new Promise<void>((resolve) => setTimeout(resolve, 500));
+
   const postAction = await collectPostState(deps, prepared);
   return {
     status,

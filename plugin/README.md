@@ -19,7 +19,7 @@ npm test          # = tsc --noEmit 类型检查 + 编译到 .test-out + node --t
 npm run test:unit # 只跑单测（仍会先编译）
 ```
 
-当前结果：**68 passed / 0 failed（11 个 suite）**，见 `M0_EVIDENCE.md`。
+当前结果：**116 passed / 0 failed（19 个 suite）**，`npm test` 于 2026-12-11 复跑通过。M0 历史输出见 `M0_EVIDENCE.md`；M1 生命周期真实验收见 `integration/M1_ACCEPTANCE.md`。
 
 单测覆盖：
 
@@ -40,7 +40,7 @@ npm run build      # 只打包到 dist/staging/
 npm run build:xpi  # 额外生成 XPI
 ```
 
-XPI 路径：`plugin/dist/paperloop-0.0.0.xpi`（当前 63,156 字节，7 个条目）。
+XPI 路径：`plugin/dist/paperloop-0.0.0.xpi`（当前 69,735 字节，7 个条目）。
 
 XPI 内容：
 
@@ -77,9 +77,9 @@ npm run build
 
 任务状态区还提供两个 fake 专用按钮：**推进 fake 任务一步 / 推进到终态**。
 
-## 5. 隔离 profile 安装与验证（**尚未在真实 Zotero 中跑通**）
+## 5. 隔离 profile 安装与验证（M1 已在隔离实例跑通）
 
-> M0 阶段**没有**在真实 Zotero 里成功加载过本插件。以下是给后续验证者的步骤，不是已通过的结论。
+> M1 已在 `integration/zotero-m0` 隔离实例完成加载、菜单/tab、self_shutdown、disable、重装恢复、uninstall 与多窗口探针。默认 profile 仍未触碰；以下步骤仍只允许在隔离 profile 执行。
 
 ### 5.1 之前被卸载的根因（只读核对 `C:\Program Files\Zotero\omni.ja`，Zotero 10.0.10 / Gecko 140.17.0）
 
@@ -134,26 +134,28 @@ M0 的 manifest 恰好缺 `update_url` → `manifestError` → `loadManifest()` 
    user_pref("extensions.zotero.paperloop.spike.reportPath", "C:\\path\\to\\paperloop-spike.json");
    user_pref("extensions.zotero.paperloop.spike.allowLibraryWrites", true); // 仅隔离 profile
    ```
-   重启后插件会把 tab / 独立窗口 / ReaderAdapter / 清理情况写成 JSON 报告。**该探针本次未运行。**
+   重启后插件会把 tab / 独立窗口 / ReaderAdapter / 清理情况写成 JSON 报告。M1 已用该探针在隔离实例完成 self_shutdown / disable / uninstall / 多窗口实测，证据见 `integration/evidence/lifecycle-*.json`。
 
-## 6. 未验证项（明确列出，不假装已测）
+## 6. 验证状态（M1 更新）
+
+> 下表保留 M0 时点的限制，并标出 M1 已关闭的项；当前权威结论以 [M1 验收](../integration/M1_ACCEPTANCE.md) 为准。
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 插件在真实 Zotero 10.0.10 中的加载 / 启用 / 停用 / 卸载 | **未实测** | 只做了 omni.ja 静态 API 核对 |
-| 官方 tab 注入是否可行 | **未实测** | 见下方「tab / window spike 结论」 |
-| 独立窗口回退（`chrome://paperloop/content/workbench.xhtml`） | **未实测** | 代码路径已实现，未运行 |
-| ReaderAdapter 在真实文库中按 attachmentId 打开两个 PDF | **未实测** | 仅 fake + 单测验证 |
-| 菜单项（MenuManager + FTL）注册与注销 | **未实测** | 失败时回退到 XUL `menuitem` |
+| 插件在真实 Zotero 10.0.10 中的加载 / 启用 / 停用 / 卸载 | **M1 已验证** | 隔离 M0 实例：加载、self_shutdown、disable、重装恢复、uninstall 均通过 |
+| 官方 tab 注入是否可行 | **M1 已验证** | `Zotero_Tabs.add` 真实打开 PaperLoop tab；D0/M1 报告保留 tab id |
+| 独立窗口回退（`chrome://paperloop/content/workbench.xhtml`） | **M1 已验证** | `openDialog` 返回窗口、DOM 3 panels；窗口 unload 后引用清理 |
+| ReaderAdapter 在真实文库中按 attachmentId 打开两个 PDF | **M0 已验证** | 原始/双语 attachment ID 2/3，两个 Reader tab |
+| 菜单项（MenuManager + FTL）注册与注销 | **部分验证** | 注册成功；shutdown 后注册状态 null，`unregisterMenu` 返回 false；FTL 无卸载 API，见下 |
 | 暗色主题 / 900px 窄窗 / 长标题不破版 | **未实测** | CSS 已按 `prefers-color-scheme` + `[data-pl-theme]` 写好，未截图验证 |
-| 多窗口不重复注册 | **未实测** | 代码里按插件级单例注册，未在多窗口下验证 |
-| FTL 无残留 | **未确认** | Zotero 未提供 FTL 卸载 API，停用后 FTL 可能仍留在窗口里 |
-| 真实 Worker / 文件 Bridge 端到端 | **未做** | M0 只实现并单测了 FileBridge 客户端 |
-| 真实 local API / PDF 编译 / 写库 | **不在范围内** | 前端不承担 |
+| 多窗口不重复注册 | **M1 已验证** | 窗口 1→2→1，注册 1→2→1，`duplicateRegistration=false` |
+| FTL 无残留 | **限制** | Zotero 未提供 FTL 卸载 API；运行中无法撤销，重启后不再加载。报告如实记录，不伪造“已移除” |
+| 真实 Worker / 文件 Bridge 端到端 | **M0 已验证** | 跨端提交/ACK/重放通过，见 `integration/results/bridge-smoke.json` |
+| 真实 local API / PDF 编译 / 写库 | **M1 已验证** | local API 写入/重放与真实 TeX 构建均有独立证据；前端不承担 |
 
 ## 7. tab / window spike 结论
 
-**结论：官方 tab 注入在 Zotero 10.0.10 中没有公开插件 API；实现上采用「优先 `Zotero_Tabs.add` 内部 API，失败则独立窗口」的双路径，但两条路径都未在真实 Zotero 中运行验证。**
+**结论：官方 tab 注入在 Zotero 10.0.10 中没有公开插件 API；实现上采用「优先 `Zotero_Tabs.add` 内部 API，失败则独立窗口」的双路径。M1 已在隔离实例真实打开 tab 与独立窗口，但 `Zotero_Tabs` 仍是内部 API，跨大版本需回归。**
 
 已核对的静态事实（读取本机 `C:\Program Files\Zotero\app\omni.ja`，Zotero 10.0.10 / BuildID 20261204171240）：
 

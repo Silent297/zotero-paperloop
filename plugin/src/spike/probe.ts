@@ -195,7 +195,9 @@ function residueFacts(
     menuDomCheckConclusive: false,
     menuUnregisterResult,
     hostOnWindow: (win.PaperLoopHost as { mode?: string } | undefined)?.mode ?? null,
-    windowHostClosed: handles.window?.window ? handles.window.window.closed === true : null,
+    windowHostClosed: handles.window
+      ? (handles.window.window ? handles.window.window.closed === true : true)
+      : null,
   };
 }
 
@@ -376,11 +378,21 @@ export async function runSpike(hooks: SpikeHooks): Promise<void> {
     if (opened.handle?.window) {
       const dialog = opened.handle.window;
       await delay(2500);
-      report.windowFacts = {
-        closed: dialog.closed === true,
-        innerWidth: (dialog as Window & { innerWidth?: number }).innerWidth ?? null,
-        dom: domFacts(dialog.document),
-      };
+      try {
+        report.windowFacts = {
+          closed: dialog.closed === true,
+          innerWidth: (dialog as Window & { innerWidth?: number }).innerWidth ?? null,
+          dom: domFacts(dialog.document),
+        };
+      } catch (error) {
+        // A chrome dialog can unload while the probe is sampling it; that is a
+        // closed window, not a probe failure.
+        report.windowFacts = {
+          closed: dialog.closed === true,
+          unavailable: true,
+          error: String(error),
+        };
+      }
     }
   } catch (error) {
     errors.push(`独立窗口 fallback 失败：${String(error)}`);

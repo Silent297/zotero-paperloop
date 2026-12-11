@@ -31,6 +31,8 @@ let fallbackMenu: { win: ZoteroWindow; node: Element } | null = null;
 let mainWindowLoads = 0;
 let spikeStarted = false;
 const hosts = new Map<ZoteroWindow, HostHandle>();
+/** Standalone workbench windows are not keyed by a Zotero main window; track them separately. */
+const windowHosts = new Set<HostHandle>();
 /** Windows already registered, so a late `onMainWindowLoad` can never register twice. */
 const registeredWindows = new Set<ZoteroWindow>();
 /** Ordered lifecycle log (startup → registration → onMainWindowLoad …), exposed by diagnostics(). */
@@ -169,6 +171,7 @@ export function diagnostics(): Record<string, unknown> {
     spikeStarted,
     lifecycle: [...lifecycle],
     hosts: [...hosts.values()].map((host) => ({ mode: host.mode, tabId: host.tabId })),
+    standaloneWindows: windowHosts.size,
     context: context ? { id: context.id, version: context.version } : null,
   };
 }
@@ -228,6 +231,7 @@ export async function startup(ctx: PluginContext): Promise<void> {
 }
 
 export function shutdown(): void {
+  note(`standaloneWindows before shutdown=${windowHosts.size}`);
   note('shutdown');
   for (const handle of hosts.values()) {
     try {
@@ -237,6 +241,14 @@ export function shutdown(): void {
     }
   }
   hosts.clear();
+  for (const handle of windowHosts) {
+    try {
+      handle.unmount();
+    } catch (error) {
+      zotero().logError(`PaperLoop: 关闭独立窗口失败 ${String(error)}`);
+    }
+  }
+  windowHosts.clear();
   unregisterMenu();
   registeredWindows.clear();
   context = null;
@@ -362,6 +374,26 @@ async function runSpikeSafely(win: ZoteroWindow, reportPath: string): Promise<vo
       },
       openWindow: () => {
         const opened = openWorkbenchWindow(win, hostOptions());
+        if (opened) {
+          windowHosts.add(opened);
+          note(`standalone window host added (count=${windowHosts.size})`);
+          try {
+            opened.window?.addEventListener(
+              'unload',
+              () => {
+                // The document is already unloading; calling close() again throws
+                // NS_ERROR_UNEXPECTED in Gecko. Drop the references instead.
+                if (win.PaperLoopHost === opened) delete win.PaperLoopHost;
+                opened.window = null;
+                windowHosts.delete(opened);
+                note(`standalone window unloaded (count=${windowHosts.size})`);
+              },
+              { once: true },
+            );
+          } catch {
+            /* the set is cleared by shutdown even if the unload hook cannot be attached */
+          }
+        }
         return {
           handle: opened,
           attempts: [

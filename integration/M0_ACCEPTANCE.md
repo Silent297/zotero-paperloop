@@ -20,7 +20,7 @@
 | ID | 验证 | 通过条件 | 状态/证据 |
 |---|---|---|---|
 | M0-C01 | 契约 fixtures | 所有 JSON 可解析并符合 v0.1；前后端消费一致 | **PASS**：主 Agent schema 9/9；前端 116/116、Worker 9/9；`integration/bridge_smoke.ts` 用真实插件 FileBridge + Python Worker 完成跨端提交/ACK/重放 |
-| M0-F01 | 插件构建 | 生成 XPI；构建命令可复现 | **PASS（主 Agent 复跑）**：116/116 tests + `npm run build:xpi`；`plugin/dist/paperloop-0.0.0.xpi`，69528B、7 条目；产物无 `structuredClone/globalThis` |
+| M0-F01 | 插件构建 | 生成 XPI；构建命令可复现 | **PASS（主 Agent 复跑）**：116/116 tests + `npm run build:xpi`；M0 时点 `paperloop-0.0.0.xpi` 69,528B、7 条目；M1 生命周期修复后重建为 69,735B（见 M1 验收）。产物无 `structuredClone/globalThis` |
 | M0-F02 | 插件生命周期 | 启用/停用/卸载无重复注册或残留 | **部分通过**：startup、主窗口单次注册、MenuManager、spike 清理均真实通过；手动停用/卸载/多窗口残留未测 |
 | M0-F03 | fake 工作台 | 空日报、候选详情、编译失败、pending_write、双 PDF 场景可演示 | **PASS**：真实 tab 与独立窗口均渲染 3 面板、1 候选、1 Job，横向溢出 0；dark theme 未截图 |
 | M0-F04 | ReaderAdapter | 两个明确 attachmentId 各开各 PDF，不用 bestAttachment | **PASS**：隔离库真实创建 attachmentId 2/3，两者均打开且 tab item IDs 为 `[2,3]`；4 个负向用例正确失败；adapter 无 bestAttachment 调用 |

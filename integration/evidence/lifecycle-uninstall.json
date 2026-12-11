@@ -1,0 +1,277 @@
+{
+  "startedAt": "2026-12-11T10:43:11.752Z",
+  "zoteroVersion": "10.0.10",
+  "reportPath": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\lifecycle-uninstall.json",
+  "allowLibraryWrites": false,
+  "api": {
+    "zoteroTabs": "object",
+    "zoteroTabsAdd": "function",
+    "menuManager": "function",
+    "itemPaneManager": "object",
+    "readerOpen": "function",
+    "attachmentsGetBestAttachment": "undefined",
+    "ioUtils": "function",
+    "hasUiReadyPromise": true
+  },
+  "tab": {
+    "attempts": [
+      {
+        "mode": "tab",
+        "ok": true,
+        "error": null
+      }
+    ],
+    "mode": "tab",
+    "tabId": "paperloop-cfuqeHk6"
+  },
+  "tabDom": {
+    "found": true,
+    "panels": 3,
+    "candidateCards": 1,
+    "jobCards": 1,
+    "rootOverflowX": 0,
+    "longestTitleOverflow": 0,
+    "backgroundColor": "rgb(255, 255, 255)",
+    "color": "rgb(28, 30, 33)",
+    "darkTheme": false,
+    "titleSample": "Synthetic Paper: A Long English Title Used to Verify Candidate Layout and Traceable Recommendations"
+  },
+  "tabBar": {
+    "totalTabs": 2,
+    "paperloopTabs": 1,
+    "tabBarNodes": 3
+  },
+  "window": {
+    "attempts": [
+      {
+        "mode": "window",
+        "ok": true,
+        "error": null
+      }
+    ],
+    "mode": "window",
+    "windowOpened": true
+  },
+  "windowFacts": {
+    "closed": false,
+    "innerWidth": 1180,
+    "dom": {
+      "found": true,
+      "panels": 3,
+      "candidateCards": 1,
+      "jobCards": 1,
+      "rootOverflowX": 0,
+      "longestTitleOverflow": 0,
+      "backgroundColor": "rgb(255, 255, 255)",
+      "color": "rgb(28, 30, 33)",
+      "darkTheme": false,
+      "titleSample": "Synthetic Paper: A Long English Title Used to Verify Candidate Layout and Traceable Recommendations"
+    }
+  },
+  "multiWindow": {
+    "supported": true,
+    "attempted": false,
+    "verified": false,
+    "reason": "paperloop.spike.multiWindow 不为 true；多窗口未验证。"
+  },
+  "lifecycle": {
+    "action": "uninstall",
+    "rawPref": "uninstall",
+    "prefValid": true,
+    "prefReason": null,
+    "pluginId": "paperloop@local",
+    "plan": {
+      "status": "planned",
+      "willExecute": true,
+      "reason": null,
+      "method": "addon.uninstall",
+      "addonManager": {
+        "available": true,
+        "via": "chromeutils.importESModule",
+        "moduleURI": "resource://gre/modules/AddonManager.sys.mjs",
+        "getAddonByID": "function",
+        "reason": null,
+        "error": null
+      },
+      "addon": {
+        "found": true,
+        "id": "paperloop@local",
+        "version": "0.0.0",
+        "type": "extension",
+        "isActive": true,
+        "isEnabled": null,
+        "userDisabled": false,
+        "appDisabled": false,
+        "methods": {
+          "disable": "function",
+          "enable": "function",
+          "uninstall": "function"
+        },
+        "error": null
+      }
+    },
+    "preAction": {
+      "at": "2026-12-11T10:43:15.803Z",
+      "diagnostics": {
+        "menuRegistration": {
+          "id": "paperloop\\@local-paperloop-menu-tools",
+          "via": "MenuManager"
+        },
+        "fallbackMenu": null,
+        "mainWindowLoads": 0,
+        "registeredWindows": 1,
+        "spikeStarted": true,
+        "lifecycle": [
+          "startup begin",
+          "startup complete",
+          "startup found an existing main window",
+          "register main window (source=startup)",
+          "spike armed (reportPath=C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\lifecycle-uninstall.json, lifecycleAction=uninstall)",
+          "standalone window host added (count=1)",
+          "standalone window unloaded (count=0)"
+        ],
+        "hosts": [
+          {
+            "mode": "tab",
+            "tabId": "paperloop-cfuqeHk6"
+          }
+        ],
+        "standaloneWindows": 0,
+        "context": {
+          "id": "paperloop@local",
+          "version": "0.0.0"
+        }
+      },
+      "residue": {
+        "mainWindowAlive": true,
+        "mainWindowClosed": false,
+        "paperloopTabs": 1,
+        "totalTabs": 2,
+        "menuNodesInDom": 0,
+        "menuDomCheckConclusive": false,
+        "menuUnregisterResult": false,
+        "hostOnWindow": null,
+        "windowHostClosed": true
+      },
+      "preReportPath": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\lifecycle-uninstall.json.pre"
+    },
+    "reportFlushedBeforeAction": {
+      "pre": true,
+      "main": true
+    },
+    "execution": {
+      "status": "executed",
+      "method": "addon.uninstall",
+      "calledAt": "2026-12-11T10:43:15.806Z",
+      "finishedAt": "2026-12-11T10:43:16.350Z",
+      "callResult": {
+        "ok": true,
+        "value": "undefined",
+        "error": null
+      },
+      "postAction": {
+        "at": "2026-12-11T10:43:16.349Z",
+        "diagnostics": {
+          "menuRegistration": null,
+          "fallbackMenu": null,
+          "mainWindowLoads": 0,
+          "registeredWindows": 0,
+          "spikeStarted": true,
+          "lifecycle": [
+            "startup begin",
+            "startup complete",
+            "startup found an existing main window",
+            "register main window (source=startup)",
+            "spike armed (reportPath=C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\lifecycle-uninstall.json, lifecycleAction=uninstall)",
+            "standalone window host added (count=1)",
+            "standalone window unloaded (count=0)",
+            "standaloneWindows before shutdown=0",
+            "shutdown"
+          ],
+          "hosts": [],
+          "standaloneWindows": 0,
+          "context": null
+        },
+        "residue": {
+          "mainWindowAlive": true,
+          "mainWindowClosed": false,
+          "paperloopTabs": 0,
+          "totalTabs": 1,
+          "menuNodesInDom": 0,
+          "menuDomCheckConclusive": false,
+          "menuUnregisterResult": false,
+          "hostOnWindow": null,
+          "windowHostClosed": true
+        },
+        "addon": {
+          "found": false,
+          "id": null,
+          "version": null,
+          "type": null,
+          "isActive": null,
+          "isEnabled": null,
+          "userDisabled": null,
+          "appDisabled": null,
+          "methods": {
+            "disable": "undefined",
+            "enable": "undefined",
+            "uninstall": "undefined"
+          },
+          "error": null
+        },
+        "pluginShutdownObserved": true
+      },
+      "error": null
+    }
+  },
+  "diagnosticsBeforeCleanup": {
+    "menuRegistration": {
+      "id": "paperloop\\@local-paperloop-menu-tools",
+      "via": "MenuManager"
+    },
+    "fallbackMenu": null,
+    "mainWindowLoads": 0,
+    "registeredWindows": 1,
+    "spikeStarted": true,
+    "lifecycle": [
+      "startup begin",
+      "startup complete",
+      "startup found an existing main window",
+      "register main window (source=startup)",
+      "spike armed (reportPath=C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m0\\lifecycle-uninstall.json, lifecycleAction=uninstall)",
+      "standalone window host added (count=1)",
+      "standalone window unloaded (count=0)"
+    ],
+    "hosts": [
+      {
+        "mode": "tab",
+        "tabId": "paperloop-cfuqeHk6"
+      }
+    ],
+    "standaloneWindows": 0,
+    "context": {
+      "id": "paperloop@local",
+      "version": "0.0.0"
+    }
+  },
+  "cleanup": {
+    "skipped": true,
+    "reason": "lifecycleAction 将由 shutdown 负责清理；此处不手动卸载，否则无法证明 shutdown 的清理能力。",
+    "residueBeforeShutdown": {
+      "mainWindowAlive": true,
+      "mainWindowClosed": false,
+      "paperloopTabs": 1,
+      "totalTabs": 2,
+      "menuNodesInDom": 0,
+      "menuDomCheckConclusive": false,
+      "menuUnregisterResult": true,
+      "hostOnWindow": null,
+      "windowHostClosed": true
+    }
+  },
+  "errors": [],
+  "notes": [
+    "未允许写库（paperloop.spike.allowLibraryWrites=false），跳过 ReaderAdapter 实测。"
+  ],
+  "finishedAt": "2026-12-11T10:43:16.350Z"
+}

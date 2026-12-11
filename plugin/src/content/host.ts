@@ -164,6 +164,7 @@ export function openWorkbenchWindow(win: ZoteroWindow, options: HostOptions): Ho
       } catch {
         /* already closed */
       }
+      if (win.PaperLoopHost === handle) delete win.PaperLoopHost;
     },
   };
   win.PaperLoopHost = handle;

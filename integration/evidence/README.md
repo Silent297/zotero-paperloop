@@ -11,5 +11,10 @@
 | `m1-write-execute.json` | `worker/validation/zotero/m1-smoke-execute.json` | 隔离实例真实授权、父条目/导航、双 PDF 上传与回读 |
 | `m1-write-replay.json` | `worker/validation/zotero/m1-smoke-replay.json` | 同一结果包重放，附件 `reused`/`exists`，未新增对象 |
 | `m1-items-before-replay.json` / `m1-items-after-replay.json` | 隔离 local API `items?limit=100` | 重放前后均为 4 个条目，key/version 不变 |
+| `lifecycle-self-shutdown.json` | `integration/zotero-m0/lifecycle-self-shutdown.json` | self_shutdown 后 context/menu/hosts/tab 清理，主窗口存活 |
+| `lifecycle-disable.json` | `integration/zotero-m0/lifecycle-disable.json` | disable 后 userDisabled=true、isActive=false，XPI 保留 |
+| `lifecycle-reenabled.json` | `integration/zotero-m0/lifecycle-reenabled.json` | 重装后 active=true，插件重新运行 |
+| `lifecycle-uninstall.json` | `integration/zotero-m0/lifecycle-uninstall.json` | uninstall 后 XPI 与 registry 条目移除，addon 不再存在 |
+| `lifecycle-multiwindow.json` | `integration/zotero-m0/lifecycle-multiwindow.json` | 第二主窗口 1→2→1，注册 1→2→1，无重复注册 |
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。
