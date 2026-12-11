@@ -114,8 +114,8 @@ class Ledger:
         )]
         return job
 
-    def insert_job(self, job: dict, scope: tuple[str, str]) -> None:
-        """Insert a validated Job and artifact records in the active transaction."""
+    def _validate_job(self, job: dict) -> None:
+        """Apply the contract and the cross-field invariants used by insert and update."""
         self.contract.validate("Job", job)
         artifacts = job["artifacts"]
         if any(artifact["jobId"] != job["jobId"] for artifact in artifacts):
@@ -132,13 +132,57 @@ class Ledger:
                 for artifact in artifacts
             ):
                 raise ContractError("A ready bilingual Job requires a verified bilingual artifact")
+
+    def _write_job(self, job: dict) -> None:
+        """Replace one Job row and its artifact set inside the active transaction."""
+        data = {key: value for key, value in job.items() if key != "artifacts"}
+        changed = self.db.execute("UPDATE jobs SET state = ?, data = ? WHERE id = ?",
+                                  (job["state"], json_text(data), job["jobId"]))
+        if changed.rowcount != 1:
+            raise RuntimeError(f"Job disappeared during update: {job['jobId']}")
+        self.db.execute("DELETE FROM artifacts WHERE job_id = ?", (job["jobId"],))
+        self.db.executemany("INSERT INTO artifacts VALUES (?, ?, ?, ?)", (
+            (artifact["artifactId"], job["jobId"], position, json_text(artifact))
+            for position, artifact in enumerate(job["artifacts"])
+        ))
+
+    def insert_job(self, job: dict, scope: tuple[str, str]) -> None:
+        """Insert a validated Job and artifact records in the active transaction."""
+        self._validate_job(job)
         data = {key: value for key, value in job.items() if key != "artifacts"}
         self.db.execute("INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (job["jobId"], *scope, job["candidateId"], job["idempotencyKey"], job["state"], json_text(data)))
         self.db.executemany("INSERT INTO artifacts VALUES (?, ?, ?, ?)", (
             (artifact["artifactId"], job["jobId"], position, json_text(artifact))
-            for position, artifact in enumerate(artifacts)
+            for position, artifact in enumerate(job["artifacts"])
         ))
+
+    def update_job(self, job: dict) -> None:
+        """Persist one Job transition and its artifacts, then emit the matching event."""
+        self._validate_job(job)
+        with self.transaction():
+            if self.get_job(job["jobId"]) is None:
+                raise RuntimeError(f"Job does not exist: {job['jobId']}")
+            self._write_job(job)
+            self.emit("write.pending" if job["state"] == "pending_write" else "job.updated",
+                      self.job_payload(job))
+
+    def claim_next_job(self, *, job_id: str | None = None, stage: str = "confirming_paper") -> dict | None:
+        """Atomically move one queued Job to running; returns the claimed Job or None."""
+        with self.transaction():
+            row = self.db.execute(
+                "SELECT id, data FROM jobs WHERE state = 'queued' AND (? IS NULL OR id = ?) "
+                "ORDER BY id LIMIT 1", (job_id, job_id),
+            ).fetchone()
+            if row is None:
+                return None
+            job = self._job(*row)
+            job.update(state="running", stage=stage, attempt=int(job["attempt"]) + 1,
+                       error=None, pendingWriteReason=None, updatedAt=now())
+            self._validate_job(job)
+            self._write_job(job)
+            self.emit("job.updated", self.job_payload(job))
+            return job
 
     def seed_job(self, job: dict, scope: tuple[str, str] = _SCOPE) -> None:
         """Restore a trusted checkpoint or seed a synthetic fixture for a headless test."""
