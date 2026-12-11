@@ -1,0 +1,129 @@
+"""Offline tests for the M2 arXiv source and immutable DailyIssue builder."""
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from worker.paperloop_worker.__main__ import main
+from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
+from worker.paperloop_worker.daily_issue import IssueProfile, build_issue, ensure_issue
+from worker.paperloop_worker.ledger import Ledger
+from worker.paperloop_worker.source_arxiv import parse_atom
+
+XML = Path(__file__).parent / "data/arxiv_sample.xml"
+
+
+def gate_score(entry, computed_at: str) -> dict:
+    return {
+        "total": 80,
+        "grade": "A",
+        "dimensions": {"topic": 30, "method": 15, "source": 15,
+                       "network": 5, "application": 8, "archive": 7},
+        "weights": {"topic": 35, "method": 20, "source": 15,
+                    "network": 10, "application": 10, "archive": 10},
+        "gatePassed": True,
+        "gateReason": None,
+        "scorerVersion": "test-gate-v1",
+        "computedAt": computed_at,
+    }
+
+
+class DailyIssueTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.contract = Contract(PROJECT_ROOT / "contracts")
+        self.ledger = self.enterContext(Ledger(self.root / "ledger.sqlite3", self.contract))
+        self.entries = parse_atom(XML.read_bytes(), source_id="cs.AI")
+
+    def profile(self) -> IssueProfile:
+        return IssueProfile(profile_id="synthetic-profile", profile_version="profile-v1",
+                            categories=("cs.AI",), max_candidates=20)
+
+    def test_parse_normalizes_atom_fields_and_versions(self):
+        self.assertEqual(len(self.entries), 2)
+        first = self.entries[0]
+        self.assertEqual((first.arxiv_id, first.version), ("2501.00001", "2"))
+        self.assertEqual(first.title, "A Test Paper with a Wrapped Title")
+        self.assertEqual(first.authors, ("Alice Example", "Bob Example"))
+        self.assertEqual(first.primary_category, "cs.AI")
+        self.assertEqual(first.doi, "10.1234/example.one")
+        self.assertEqual(first.published[:10], "2026-01-02")
+        self.assertTrue(first.pdf_url.endswith("2501.00001v2"))
+
+    def test_build_issue_is_contract_valid_and_gated_by_injected_scorer(self):
+        issue = build_issue(self.entries, local_date="2026-01-03", time_zone="Asia/Shanghai",
+                            profile=self.profile(), scorer=gate_score,
+                            now="2026-01-03T00:00:00+00:00")
+        self.contract.validate("DailyIssue", issue)
+        self.assertEqual(len(issue["candidates"]), 2)
+        candidate = issue["candidates"][0]
+        self.contract.validate("Candidate", candidate)
+        self.assertIn("build_bilingual", candidate["actions"])
+        self.assertEqual(candidate["score"]["scorerVersion"], "test-gate-v1")
+        self.assertEqual(candidate["candidateId"], "arxiv:2501.00001")
+        self.assertEqual(candidate["issueId"], issue["issueId"])
+
+    def test_source_only_scorer_never_claims_quality(self):
+        issue = build_issue(self.entries, local_date="2026-01-03", time_zone="Asia/Shanghai",
+                            profile=self.profile(), now="2026-01-03T00:00:00+00:00")
+        self.assertEqual(issue["candidates"][0]["actions"], ["ignore", "later"])
+        self.assertFalse(issue["candidates"][0]["score"]["gatePassed"])
+        self.assertEqual(issue["candidates"][0]["score"]["scorerVersion"], "source-only-v1")
+
+    def test_duplicate_arxiv_entries_are_collapsed(self):
+        issue = build_issue([*self.entries, self.entries[0]], local_date="2026-01-03",
+                            time_zone="Asia/Shanghai", profile=self.profile(), scorer=gate_score,
+                            now="2026-01-03T00:00:00+00:00")
+        self.assertEqual([candidate["candidateId"] for candidate in issue["candidates"]],
+                         ["arxiv:2501.00001", "arxiv:2501.00002"])
+
+    def test_empty_day_is_a_valid_issue(self):
+        issue = build_issue([], local_date="2026-01-04", time_zone="UTC",
+                            profile=self.profile(), now="2026-01-04T00:00:00+00:00")
+        self.contract.validate("DailyIssue", issue)
+        self.assertEqual(issue["candidates"], [])
+        self.assertEqual(issue["localDate"], "2026-01-04")
+
+    def test_failed_source_keeps_explicit_status_and_warning(self):
+        issue = build_issue([], local_date="2026-01-05", time_zone="UTC",
+                            profile=self.profile(), source_status="failed",
+                            warnings=["SOURCE_UNAVAILABLE"], now="2026-01-05T00:00:00+00:00")
+        self.assertEqual(issue["sources"][0]["status"], "failed")
+        self.assertEqual(issue["warnings"], ["SOURCE_UNAVAILABLE"])
+
+    def test_ensure_issue_is_idempotent_and_keeps_the_first_snapshot(self):
+        first = build_issue(self.entries, local_date="2026-01-03", time_zone="Asia/Shanghai",
+                            profile=self.profile(), scorer=gate_score,
+                            now="2026-01-03T00:00:00+00:00")
+        stored, created = ensure_issue(self.ledger, first)
+        self.assertTrue(created)
+        second = {**first, "generatedAt": "2026-01-03T01:00:00+00:00"}
+        stored_again, created_again = ensure_issue(self.ledger, second)
+        self.assertFalse(created_again)
+        self.assertEqual(stored_again["generatedAt"], "2026-01-03T00:00:00+00:00")
+        self.assertEqual(stored_again["issueId"], first["issueId"])
+        self.assertEqual(self.ledger.db.execute("SELECT COUNT(*) FROM issues").fetchone()[0], 1)
+        self.assertEqual(sum(event["name"] == "issue.updated" for event in self.ledger.events_since(0)), 1)
+
+    def test_cli_publishes_one_issue_and_replays_without_duplication(self):
+        args = ["daily-issue", "--root", str(self.root), "--xml", str(XML), "--date", "2026-01-03"]
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(args), 0)
+            self.assertEqual(main(args), 0)
+        snapshot = json.loads((self.root / "snapshots/latest.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(snapshot["issues"]), 1)
+        self.assertEqual(len(snapshot["issues"][0]["candidates"]), 2)
+
+    def test_malformed_xml_is_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_atom(b"<feed><entry></feed>")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <title>arXiv Query: cat:cs.AI</title>
+  <entry>
+    <id>http://arxiv.org/abs/2501.00001v2</id>
+    <updated>2026-01-02T12:00:00Z</updated>
+    <published>2026-01-02T12:00:00Z</published>
+    <title>  A Test Paper
+      with a Wrapped Title  </title>
+    <summary>  This is the abstract.
+      It has a second line.  </summary>
+    <author><name>Alice Example</name></author>
+    <author><name>Bob Example</name></author>
+    <link href="http://arxiv.org/abs/2501.00001v2" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2501.00001v2" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.AI"/>
+    <category term="cs.AI"/>
+    <category term="cs.LG"/>
+    <arxiv:doi>10.1234/example.one</arxiv:doi>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2501.00002v1</id>
+    <updated>2026-01-01T09:00:00Z</updated>
+    <published>2026-01-01T09:00:00Z</published>
+    <title>Second Synthetic Paper</title>
+    <summary>Second abstract.</summary>
+    <author><name>Carol Example</name></author>
+    <link href="http://arxiv.org/abs/2501.00002v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2501.00002v1" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.LG"/>
+    <category term="cs.LG"/>
+  </entry>
+</feed>

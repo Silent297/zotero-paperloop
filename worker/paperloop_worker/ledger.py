@@ -72,6 +72,10 @@ class Ledger:
             self.db.rollback()
             raise
 
+    def get_issue(self, issue_id: str) -> dict | None:
+        row = self.db.execute("SELECT data FROM issues WHERE id = ?", (issue_id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
     def seed_issue(self, issue: dict) -> None:
         """Install an immutable DailyIssue from a trusted producer."""
         self.contract.validate("DailyIssue", issue)
