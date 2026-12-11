@@ -21,5 +21,6 @@
 | `m2-live-profile-issue.json` | `worker/validation/m2-live-profile/snapshots/latest.json` | 真实 arXiv + `keyword-profile-v1` 生成 2 个可选 candidate（56/A）；重放不新增 |
 | `m2-profile-live.json` | `worker/validation/m2-profile.json` | 本次真实评分使用的 profile（无个人信息） |
 | `m2-live-selected-job.json` | `worker/validation/m2-live-profile/snapshots/latest.json` | 真实可选候选提交 `select.submit` 后生成 1 个 `queued` Job（未执行） |
+| `m2-tex-mini-result.json` | `worker/validation/m2-tex-mini/result.json` | 真实 pdflatex/ctex 迷你构建：源/双语均 1 页，双 checker 通过；translator 为测试替身，不代表真实论文翻译 |
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

@@ -3,7 +3,7 @@
 > 制定：2026-12-11 ｜ 执行：主 Agent 串行，**不使用任何子智能体**
 > 基线：M1 门禁 `348f8f1` / tag `m1-2026-12-11`，Git clean
 > 范围：自动化与故障恢复；不启用默认文库写入，不启用每日调度直到 M2-0 门禁通过
-> **2026-12-11 23:43 状态：M2-0.1 审计、M2-0.2a 控制原语、M2-0.2b Runner 骨架、M2-0.3a arXiv 源/日报、M2-0.3b 画像 scorer 已落地（86/86 tests）。下一项 M2-0.4 真实 TeX/双语构建适配器。**
+> **2026-12-12 00:08 状态：M2-0.1～0.3b 已落地，M2-0.4a TeX 适配器、caption 插入与真实迷你 pdflatex/ctex 双 checker 通过（89/89 tests）。下一项 M2-0.4b 真实 arXiv scaffold + Agent 翻译/caption。**
 
 ## 1. 先校正事实：M2 不能直接建在空壳上
 
@@ -107,8 +107,10 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - 空日、源失败、部分候选可解释；
 - 先做单源，不做跨源去重（留给 M2-3）。
 
-### M2-0.4 真实构建适配器
+### M2-0.4 真实构建适配器（a 适配器 / b 真实 Agent）
 
+- **M2-0.4a（完成）**：`paper_bilingual.py` 可注入 translator；支持本地 source_dir 与 arXiv scaffold 路径；真实 `patch→apply_zh2→latexmk→verify_counts→check_english_intact` 跑通迷你 1 页文档，源/双语均 1 页、双 checker 通过；caption 翻译可插入并编译；无 caption 时明确 `degraded`。证据 `integration/evidence/m2-tex-mini-result.json`。
+- **M2-0.4b（下一步）**：接真实 arXiv scaffold、真实 Agent 翻译与 caption 翻译；不能把测试 translator 当成真实论文翻译。
 - 从 Job 调用 `paper-bilingual-tex`，输出到显式 `OutRoot`；
 - 保留 M0 已验证的 `pdflatex + ctex`、双 checker、英文 N/N、caption 数门禁；
 - 产物写 Artifact（sha256/bytes/pages/quality），不把 TeX 正文写入消息；

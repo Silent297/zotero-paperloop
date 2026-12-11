@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 23:45 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 00:09 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
 
 ## 目标
 
@@ -38,7 +38,8 @@
 - [x] M2-0.2b 阶段循环骨架：`JobRunner` 支持注入阶段/writer、failed/pending/cancelled/ready 语义与 ready 门禁；7 项测试 — 2026-12-11 by qoder → `worker/paperloop_worker/job_runner.py`、`worker/tests/test_job_runner.py`
 - [x] M2-0.3a 单一 arXiv 源/日报：Atom 解析、稳定 candidateId、不可变 issue、重复 tick 不新增；离线与真实 arXiv 均跑通 — 2026-12-11 by qoder → `worker/paperloop_worker/source_arxiv.py`、`daily_issue.py`、`integration/evidence/m2-daily-issue.json`、`m2-live-daily-issue.json`
 - [x] M2-0.3b 画像 scorer：`keyword-profile-v1` 可复算评分；真实 arXiv + profile 生成 2 个 56/A 可选候选；Worker 86/86 — 2026-12-11 by qoder → `worker/paperloop_worker/scorer.py`、`integration/evidence/m2-live-profile-issue.json`
-- [ ] M2-0.4 真实 TeX/双语构建适配器；随后 M2-0.5 Writer、M2-0.6 插件真实链路。
+- [x] M2-0.4a TeX 适配器：可注入 translator；真实 `patch→apply_zh2→latexmk→双 checker` 迷你文档通过（源/双语 1 页）；caption 插入通过；无 caption 返回 degraded；Worker 89/89 — 2026-12-12 by qoder → `worker/paperloop_worker/paper_bilingual.py`、`integration/evidence/m2-tex-mini-result.json`
+- [ ] M2-0.4b 真实 arXiv scaffold + 真实 Agent 翻译/caption；随后 M2-0.5 Writer、M2-0.6 插件真实链路。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 
 ## Git 基线（T0250）
@@ -50,7 +51,7 @@
 
 ## 下一步
 
-M1 收尾完成，结论 Go；M2-0.1 审计、0.2a 控制原语、0.2b Runner 骨架、0.3a 源/日报、0.3b scorer 完成（86/86）。下一步 M2-0.4 真实 TeX/双语构建适配器，再接 Writer 与插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
+M1 收尾完成，结论 Go；M2-0.1～0.3b、0.4a TeX 适配器完成（89/89）。下一步 M2-0.4b 真实 arXiv scaffold + 真实 Agent 翻译/caption，再接 Writer 与插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
 
 ## 已知坑
 
