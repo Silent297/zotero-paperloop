@@ -1,0 +1,127 @@
+{
+  "startedAt": "2026-12-11T10:18:08.161074+00:00",
+  "codex": "C:\\Users\\35150\\AppData\\Local\\OpenAI\\Codex\\bin\\79f2a96ec42073e9\\codex.exe",
+  "model": "qoder-cn/mmodel_latest",
+  "runRoot": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\runtime-probes\\20261211T101808Z-concurrency",
+  "probe": {
+    "firstCommand": [
+      "C:\\Users\\35150\\AppData\\Local\\OpenAI\\Codex\\bin\\79f2a96ec42073e9\\codex.exe",
+      "exec",
+      "-m",
+      "qoder-cn/mmodel_latest",
+      "-c",
+      "agents.enabled=false",
+      "-c",
+      "approval_policy=\"never\"",
+      "--skip-git-repo-check",
+      "--json",
+      "-s",
+      "workspace-write",
+      "-C",
+      "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\runtime-probes\\20261211T101808Z-concurrency\\p8-concurrent-resume",
+      "-o",
+      "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\runtime-probes\\20261211T101808Z-concurrency\\p8-concurrent-resume\\first-last-message.txt",
+      "请在当前目录运行命令 powershell -NoProfile -Command \"Start-Sleep -Seconds 90\"，等待命令完成后只回复 SLEPT。不要调用子代理。"
+    ],
+    "firstThreadId": "01a2649c-359a-7312-a2fd-0d244a1cd0f6",
+    "firstInitialEventNames": [
+      "thread.started"
+    ],
+    "firstWasRunning": true,
+    "firstExitCode": 1,
+    "firstDurationSeconds": 18.394,
+    "firstEventNames": [
+      "thread.started",
+      "turn.started"
+    ],
+    "firstStderrTail": "Reading additional input from stdin...\n",
+    "concurrentResume": {
+      "name": "concurrent-resume",
+      "command": [
+        "C:\\Users\\35150\\AppData\\Local\\OpenAI\\Codex\\bin\\79f2a96ec42073e9\\codex.exe",
+        "exec",
+        "resume",
+        "01a2649c-359a-7312-a2fd-0d244a1cd0f6",
+        "-m",
+        "qoder-cn/mmodel_latest",
+        "-c",
+        "agents.enabled=false",
+        "-c",
+        "approval_policy=\"never\"",
+        "--skip-git-repo-check",
+        "--json",
+        "-c",
+        "sandbox_mode=\"workspace-write\"",
+        "-o",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\runtime-probes\\20261211T101808Z-concurrency\\p8-concurrent-resume\\concurrent-resume-last-message.txt",
+        "当前会话正在执行另一个 turn。请只回复 CONCURRENT_OK，不要调用任何工具。"
+      ],
+      "exitCode": 1,
+      "timedOut": false,
+      "durationSeconds": 1.333,
+      "eventNames": [],
+      "threadId": null,
+      "usage": null,
+      "lastMessage": "",
+      "stderrTail": "2026-12-11T10:18:13.001543Z ERROR codex_core::session::session: failed to initialize thread persistence: thread-store conflict: thread 01a2649c-359a-7312-a2fd-0d244a1cd0f6 already has an active writer\n2026-12-11T10:18:13.002061Z ERROR codex_core::session: Failed to create session: thread-store conflict: thread 01a2649c-359a-7312-a2fd-0d244a1cd0f6 already has an active writer\nError: thread/resume: thread/resume failed: thread 01a2649c-359a-7312-a2fd-0d244a1cd0f6 already has an active writer (code -32600)\n",
+      "stdoutTail": ""
+    },
+    "killResult": {
+      "exitCode": 0,
+      "stdout": "�ɹ�: ����ֹ PID 13812 (���� PID 27080 �ӽ���)�Ľ��̡�\n�ɹ�: ����ֹ PID 27080 (���� PID 23692 �ӽ���)�Ľ��̡�\n�ɹ�: ����ֹ PID 23692 (���� PID 5404 �ӽ���)�Ľ��̡�\n",
+      "stderr": ""
+    },
+    "resumeAfterCancel": {
+      "name": "resume-after-cancel",
+      "command": [
+        "C:\\Users\\35150\\AppData\\Local\\OpenAI\\Codex\\bin\\79f2a96ec42073e9\\codex.exe",
+        "exec",
+        "resume",
+        "01a2649c-359a-7312-a2fd-0d244a1cd0f6",
+        "-m",
+        "qoder-cn/mmodel_latest",
+        "-c",
+        "agents.enabled=false",
+        "-c",
+        "approval_policy=\"never\"",
+        "--skip-git-repo-check",
+        "--json",
+        "-c",
+        "sandbox_mode=\"workspace-write\"",
+        "-o",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\runtime-probes\\20261211T101808Z-concurrency\\p8-concurrent-resume\\resume-after-cancel-last-message.txt",
+        "上一轮已被主控取消。请只回复 RESUMED_OK，不要调用任何工具。"
+      ],
+      "exitCode": 0,
+      "timedOut": false,
+      "durationSeconds": 12.104,
+      "eventNames": [
+        "thread.started",
+        "turn.started",
+        "item.completed",
+        "item.completed",
+        "turn.completed"
+      ],
+      "threadId": "01a2649c-359a-7312-a2fd-0d244a1cd0f6",
+      "usage": {
+        "input_tokens": 15720,
+        "cached_input_tokens": 4528,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 30,
+        "reasoning_output_tokens": 26
+      },
+      "lastMessage": "RESUMED_OK",
+      "stderrTail": "",
+      "stdoutTail": "{\"type\":\"thread.started\",\"thread_id\":\"01a2649c-359a-7312-a2fd-0d244a1cd0f6\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"reasoning\",\"text\":\"The user asks: previous turn was cancelled by the orchestrator. Reply only \\\"RESUMED_OK\\\", no tools.\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"RESUMED_OK\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":15720,\"cached_input_tokens\":4528,\"cache_write_input_tokens\":0,\"output_tokens\":30,\"reasoning_output_tokens\":26}}\n"
+    }
+  },
+  "checks": {
+    "threadStarted": true,
+    "firstTurnRunningAtConcurrentStart": true,
+    "concurrentResumeRejected": true,
+    "resumedAfterCancel": true
+  },
+  "finding": "runtime rejects a concurrent resume of a running thread",
+  "status": "PASS",
+  "finishedAt": "2026-12-11T10:18:26.565671+00:00"
+}

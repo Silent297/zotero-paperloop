@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 15:58 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 18:20 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250
 
 ## 目标
 
@@ -22,9 +22,9 @@
 
 ## M1 门禁清障（T0249）
 
-- [x] MiniMax M4 实现 LibraryWriter HTTP client/CLI 与 45 项故障测试；主 Agent 复跑 57/57、9/9 fixtures 与隔离 dry-run 通过 — 2026-12-11 by qoder → `worker/M1_LIBRARY_WRITER_EVIDENCE.md`
-- [ ] 主 Agent 在隔离 Zotero 验证授权、父条目/导航/双 PDF 上传、Server-ID/CAS 与重放去重。首次 execute 因授权等待窗口过短超时，库仍为 0 条；待修复后可配置授权超时后重跑。
-- [x] MiniMax M4 完成 Agent Runtime 取证；主 Agent 实跑 Codex exec 触发、resume、工作区写入、禁子代理、取消与取消后恢复 — 2026-12-11 by qoder → `integration/runtime-probes/20261211T045724Z/report.json`
+- [x] LibraryWriter HTTP client/CLI 与 61 项故障测试；主 Agent 复跑 61/61、9/9 fixtures 与隔离 dry-run 通过 — 2026-12-11 by qoder → `worker/M1_LIBRARY_WRITER_EVIDENCE.md`
+- [x] A4/A5：隔离实例 `GQ8niRhtqV07` 真实 Always Allow、父条目/导航/双 PDF 上传、独立回读、同包重放去重均通过；默认库大小与 mtime 未变 — 2026-12-11 by qoder → `integration/evidence/m1-write-execute.json`、`m1-write-replay.json`
+- [x] Agent Runtime：7 项基础探针 + 并发 resume 探针通过；活动 thread 被 `active writer` 拒绝，取消后可恢复；Adapter 结论已归档 — 2026-12-11 by qoder → `integration/evidence/runtime-concurrency-report.json`、`docs/AGENT_RUNTIME_M1.md`
 - [ ] 主 Agent 验证插件停用/卸载无菜单、tab、window、host 残留，并记录多窗口限制。
 - [ ] 更新 M1 门禁结论；未通过前不启用自动调度、不写真实文库。
 
@@ -37,7 +37,7 @@
 
 ## 下一步
 
-Git 已落基线。恢复 M1 时先让 MiniMax M4 修复 LibraryWriter 的可配置授权等待窗口（独立于普通 HTTP timeout），再在 `zotero-m1` 隔离实例重跑真实写入与重放；随后验证插件停用/卸载。所有后续子智能体一律使用 MiniMax M4。
+写入门禁与 Agent Runtime 已完成。下一步进入 C：在 `integration/zotero-m0` 依次执行 self_shutdown、disable、uninstall、重装与多窗口探针，再进入 D 汇总 M1 结论。按用户要求不再开子智能体，主 Agent 串行执行。
 
 ## 已知坑
 
