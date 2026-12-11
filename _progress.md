@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 19:47 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 19:55 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
 
 ## 目标
 
@@ -35,8 +35,9 @@
 
 - [x] M2-0.1 只读审计：确认 M1 手动闭环尚未实现；M2 不能直接开始每日调度 — 2026-12-11 by qoder → `integration/M2_READINESS.md`、`docs/M2_PLAN.md`
 - [x] M2-0.2a Job 控制原语：`claim_next_job` 单事务 claim、`update_job` 全量 artifact 替换、pending/ready 门禁；新增 6 项测试 — 2026-12-11 by qoder → `worker/paperloop_worker/ledger.py`、`worker/tests/test_job_control.py`
-- [x] M2-0.2b 阶段循环骨架：`JobRunner` 支持注入阶段/writer、failed/pending/cancelled/ready 语义与 ready 门禁；7 项测试，Worker 74/74 — 2026-12-11 by qoder → `worker/paperloop_worker/job_runner.py`、`worker/tests/test_job_runner.py`
-- [ ] M2-0.3 单一 arXiv 源 + 日报生成；随后接真实构建与 Writer。
+- [x] M2-0.2b 阶段循环骨架：`JobRunner` 支持注入阶段/writer、failed/pending/cancelled/ready 语义与 ready 门禁；7 项测试 — 2026-12-11 by qoder → `worker/paperloop_worker/job_runner.py`、`worker/tests/test_job_runner.py`
+- [x] M2-0.3a 单一 arXiv 源/日报：Atom 解析、稳定 candidateId、不可变 issue、重复 tick 不新增；离线 CLI 生成 1 issue/2 candidates；Worker 83/83 — 2026-12-11 by qoder → `worker/paperloop_worker/source_arxiv.py`、`daily_issue.py`、`integration/evidence/m2-daily-issue.json`
+- [ ] M2-0.3b 真实画像 scorer，使候选可被选择；随后 M2-0.4 接真实构建与 Writer。
 - [ ] M2-0.3～M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 
 ## Git 基线（T0250）
@@ -48,7 +49,7 @@
 
 ## 下一步
 
-M1 收尾完成，结论 Go；M2-0.1 审计、M2-0.2a 控制原语与 M2-0.2b Runner 骨架完成（74/74）。下一步 M2-0.3 单一 arXiv 源与日报，再接真实构建/Writer。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
+M1 收尾完成，结论 Go；M2-0.1 审计、0.2a 控制原语、0.2b Runner 骨架、0.3a arXiv 源/日报完成（83/83）。下一步 M2-0.3b 真实画像 scorer，再接真实构建/Writer。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
 
 ## 已知坑
 
