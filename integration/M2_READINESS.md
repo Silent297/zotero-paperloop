@@ -91,4 +91,6 @@ M2 不需要立刻改公共 schema；优先把控制面放进 Worker 私有表�
 
 测试：`worker/tests/test_job_control.py` 6 项；全量 **67/67**。覆盖单次 claim、重启持久化、非 queued 不抢、pending 事件、artifact 全量替换、ready 缺 resultItem 拒绝、未知 Job 拒绝。
 
-**仍未完成**：M2-0.2b 真正的阶段循环 JobRunner（调用源/构建/writer）、取消/租约/预算；不得把 `claim_next_job` 当成完整 JobRunner。
+**M2-0.2b 骨架已落地（2026-12-11）**：新增 [job_runner.py](../worker/paperloop_worker/job_runner.py)，支持可注入阶段处理器与 writer、`running/writing/ready/failed/pending_write/cancelled` 语义、阶段边界取消、错误码和 ready 门禁；`test_job_runner.py` 7 项，全量 **74/74**。
+
+**仍未完成**：真正的 arXiv 源、TeX/双语构建适配器、真实 LibraryWriter 注入、租约/预算/断点；不得把骨架当成可运行的生产 JobRunner。
