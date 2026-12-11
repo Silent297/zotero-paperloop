@@ -14,6 +14,7 @@ from .contracts import PROJECT_ROOT, Contract, ContractError, read_json, validat
 from .daily_issue import IssueProfile, build_issue, ensure_issue
 from .ledger import Ledger
 from .preflight import check_environment
+from .scorer import load_profile, profile_scorer
 from .source_arxiv import fetch_entries, parse_atom
 from . import zotero_smoke
 from .zotero_local import ZoteroFailure
@@ -56,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     daily.add_argument("--root", required=True, type=Path)
     daily.add_argument("--xml", type=Path, help="Offline arXiv Atom fixture; omit to fetch arXiv")
     daily.add_argument("--category", default="cs.AI")
+    daily.add_argument("--profile", type=Path, help="JSON profile for keyword-profile-v1 scoring")
     daily.add_argument("--date", dest="local_date", required=True,
                        help="YYYY-MM-DD local date (explicit to avoid host timezone ambiguity)")
     daily.add_argument("--time-zone", default="Asia/Shanghai")
@@ -109,12 +111,19 @@ def main(argv: list[str] | None = None) -> int:
             db_path.parent.mkdir(parents=True, exist_ok=True)
             entries = (parse_atom(args.xml.read_bytes(), source_id=args.category)
                        if args.xml else fetch_entries(args.category, max_results=args.max_candidates))
+            profile = load_profile(args.profile) if args.profile else None
+            issue_profile = IssueProfile(
+                profile_id=profile.profile_id if profile else args.profile_id,
+                profile_version=profile.profile_version if profile else args.profile_version,
+                categories=profile.categories if profile else (args.category,),
+                max_candidates=args.max_candidates,
+            )
             issue = build_issue(
                 entries,
                 local_date=args.local_date,
                 time_zone=args.time_zone,
-                profile=IssueProfile(profile_id=args.profile_id, profile_version=args.profile_version,
-                                     categories=(args.category,), max_candidates=args.max_candidates),
+                profile=issue_profile,
+                scorer=profile_scorer(profile) if profile else None,
             )
             with Ledger(db_path, contract) as ledger:
                 bridge = Bridge(args.root, ledger)
