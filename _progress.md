@@ -1,10 +1,10 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 18:48 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 18:53 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250
 
 ## 目标
 
-形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0 已通过；当前执行 M1 门禁清障（真实 local API 写回、Agent Runtime、插件生命周期），尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线。
+形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0 已通过；M1 必要门禁（真实 local API 写回、Agent Runtime 串行、插件生命周期/多窗口）已全部取得真实证据，结论 Go。尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线与 M1 收尾提交。
 
 ## 步骤
 
@@ -29,7 +29,7 @@
 - [x] C2 disable：`isActive=false/userDisabled=true`，XPI 保留；重启不重跑；重装恢复 active — 2026-12-11 by qoder → `integration/evidence/lifecycle-disable.json`、`lifecycle-reenabled.json`
 - [x] C3 uninstall：XPI 与 registry 条目移除，addon 不存在；重启无 startup；已重装恢复 — 2026-12-11 by qoder → `integration/evidence/lifecycle-uninstall.json`
 - [x] C4 多窗口：窗口/注册 1→2→1，无重复注册，第二窗口正常关闭 — 2026-12-11 by qoder → `integration/evidence/lifecycle-multiwindow.json`
-- [ ] D1/D2：汇总 M1_ACCEPTANCE / _progress / 台账 / 标签，给出 go/no-go；自动调度仍不启用。
+- [x] D1/D2：汇总 M1_ACCEPTANCE / _progress / 台账 / 标签，M1 结论 Go；自动调度仍不启用 — 2026-12-11 by qoder → `integration/M1_ACCEPTANCE.md`、`docs/AGENT_RUNTIME_M1.md`
 
 ## Git 基线（T0250）
 
@@ -40,7 +40,7 @@
 
 ## 下一步
 
-C 阶段插件生命周期与多窗口已完成，M0 隔离 profile 已恢复 active + `lifecycleAction=none`。下一步 D：更新验收表/Git 基线，跑最终回归，提交并给出 M1 Go/No-Go。按用户要求不再开子智能体，主 Agent 串行执行；自动调度仍不启用。
+M1 收尾完成，结论 Go；M0 隔离 profile 已恢复 active + `lifecycleAction=none`，默认库未变。按用户要求不再开子智能体。下一步若继续，需用户单独授权自动调度或 M2 范围；在此之前不启用每日推送、不写默认文库。
 
 ## 已知坑
 

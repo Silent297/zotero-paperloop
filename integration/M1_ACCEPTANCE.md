@@ -22,7 +22,7 @@
 | M1-W01 | local API 写授权 | 隔离实例可 Allow/Always Allow/Deny；Server-ID 必填；key 不出现在日志/报告 | **通过**：隔离实例出现 `PaperLoop Worker` 授权框，用户选择 Always Allow；`POST /api/local/authorize` 返回 200，Server-ID 为 `GQ8niRhtqV07`；重跑报告无 key/uploadKey。首次失败原因是授权等待窗口过短，已改为独立 300s deadline 后重跑成功 → `integration/evidence/m1-write-execute.json` |
 | M1-W02 | 父条目与导航 | 合成父条目、导航 note、集合归属写入并回读；CAS/冲突分类正确 | **通过**：创建父条目 `P9A72QMV` 与导航 note `2TND967K`，同一有序请求提交；独立回读父项 version 1、子项 3 个，note 内容正确；集合为空（本轮未指定） |
 | M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | **通过**：`TUFHKCXU`（488 B / 1 页 / SHA256 `6a5be7…`）与 `ERG9BG25`（609 B / 2 页 / SHA256 `e8ad0a…`）分别上传；MD5、字节数、页数、父项、`imported_file` 与存储路径均回读一致 |
-| M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **真实重放通过**：同一 inputs/intent 再次 execute，两个附件均为 `action=reused` / `upload=exists`，库中仍为 4 个条目且 key/version 不变 → `integration/evidence/m1-write-replay.json`。上传中断、key 过期、409/412 仍由 61 项 fake-transport 单测覆盖，未做真实故障注入 |
+| M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **真实重放通过**：同一 inputs/intent 再次 execute，两个附件均为 `action=reused` / `upload=exists`，库中仍为 4 个条目且 key/version 不变 → `integration/evidence/m1-write-replay.json`。上传中断、key 过期、409/412 仍由 fake-transport 单测覆盖，未做真实故障注入 |
 | M1-R01 | Agent Runtime | 可编程触发、串行、resume、取消、超时、退出码均有实测语义 | **通过（范围明确）**：触发/resume/工作区写入/禁子代理/显式 skill 路径/取消/取消后恢复均 PASS；活动 thread 的并发 resume 被 `active writer` 拒绝（1.3s，退出码 1）；无原生 timeout/cancel，适配器用墙钟 + `taskkill /T /F` 实测 → `integration/evidence/runtime-probe-report.json`、`integration/evidence/runtime-concurrency-report.json` |
 | M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **通过（真实 M0 实例）**：`self_shutdown` 后 `context=null`、`hosts=[]`、`menuRegistration=null`、PaperLoop tabs=0、主窗口存活；`disable` 后 `isActive=false/userDisabled=true`，XPI 保留，重启不重跑；`uninstall` 后 XPI 与 `extensions.json` 条目均移除，重启无 startup；重装可恢复 active。FTL 无运行中撤销 API，记录为限制 → `integration/evidence/lifecycle-*.json` |
 | M1-P02 | 多窗口 | 第二主窗口不重复注册；无法安全验证则记录限制 | **通过**：`Zotero.openMainWindow` 可用；窗口 1→2→1，`registeredWindows` 1→2→1，`mainWindowLoads` 0→1→1，`duplicateRegistration=false`，第二窗口正常关闭 → `integration/evidence/lifecycle-multiwindow.json` |
@@ -59,7 +59,8 @@
 | 分支 | `main` |
 | 基线提交 | `fbba421` — `chore: establish PaperLoop M0/M1 baseline` |
 | 记录提交 | `45f23c7` — `docs: record git baseline and M1 runtime evidence` |
-| 标签 | `baseline-2026-12-11`（指向 `fbba421`） |
+| M1 追加提交 | `87f24bd` checkpoint；`87a2048` 授权等待窗口；`1e61a9e` 真实写入/重放证据；`326e5a1` Runtime 并发/Adapter；`dc3bcd2` 插件生命周期 |
+| 标签 | `baseline-2026-12-11`（指向 `fbba421`）；M1 标签在 D2 收尾提交上创建 |
 | 文件规模 | 120 files / 17,957 insertions；约 686 KB |
 | 忽略范围 | `node_modules`、构建产物、`worker/validation`、隔离 Zotero profile/data、runtime probe、密钥文件 |
 | 审计 | 暂存敏感模式扫描为空；`git diff --cached --check`、`git fsck` 通过 |
@@ -70,7 +71,7 @@
 - LibraryWriter 只写 `integration/zotero-m1/data`；
 - 首次授权必须由用户在隔离 Zotero 窗口确认；
 - 不直写 `zotero.sqlite`，不把 key/uploadKey 写入报告；
-- 未通过全部必要门禁前，不启用自动调度。
+- M1 必要门禁已通过，但自动调度仍需用户单独授权；本阶段不启用。
 
 ## 结论
 
