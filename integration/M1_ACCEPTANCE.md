@@ -19,14 +19,26 @@
 
 | ID | 门禁 | 通过条件 | 状态/证据 |
 |---|---|---|---|
-| M1-W01 | local API 写授权 | 隔离实例可 Allow/Always Allow/Deny；Server-ID 必填；key 不出现在日志/报告 | 待测 |
-| M1-W02 | 父条目与导航 | 合成父条目、导航 note、集合归属写入并回读；CAS/冲突分类正确 | 待测 |
-| M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | 待测 |
-| M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | 待测 |
-| M1-R01 | Agent Runtime | 可编程触发、串行、resume、取消、超时、退出码均有实测语义 | 调研中 |
-| M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | 探针实现中 |
+| M1-W01 | local API 写授权 | 隔离实例可 Allow/Always Allow/Deny；Server-ID 必填；key 不出现在日志/报告 | **部分通过**：隔离实例出现 `PaperLoop Worker` 授权框，用户选择 Always Allow；但客户端授权等待窗口约 47s，用户在约 4 分钟后点击，POST 已超时并重试 3 次，未取得 key、未写入条目 |
+| M1-W02 | 父条目与导航 | 合成父条目、导航 note、集合归属写入并回读；CAS/冲突分类正确 | **阻塞**：授权超时；隔离库仍为 0 条 |
+| M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | **阻塞**：授权超时；未发起上传 |
+| M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **阻塞**：fake transport 覆盖通过，真实重放待授权修复 |
+| M1-R01 | Agent Runtime | 可编程触发、串行、resume、取消、超时、退出码均有实测语义 | **部分通过**：Codex exec 的触发/resume/工作区写入/禁子代理/显式 skill 路径/取消/取消后恢复均 PASS；并发 resume 与原生超时未实测（取消由适配器 taskkill 强制） → `integration/evidence/runtime-probe-report.json` |
+| M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **探针代码已入库，真实 disable/uninstall 未测** |
 | M1-P02 | 多窗口 | 第二主窗口不重复注册；无法安全验证则记录限制 | 待测 |
-| M1-S01 | 默认文库保护 | 默认 `zotero.sqlite` 大小与修改时间不变 | 待最终复核 |
+| M1-S01 | 默认文库保护 | 默认 `zotero.sqlite` 大小与修改时间不变 | **通过（截至最近检查）**：`integration/evidence/default-db-after.json` |
+
+## Git 基线
+
+| 项 | 结果 |
+|---|---|
+| 仓库范围 | 仅 `zotero-daily-paper/`，父工作区保持非 Git |
+| 分支 | `main` |
+| 基线提交 | `fbba421` — `chore: establish PaperLoop M0/M1 baseline` |
+| 文件规模 | 120 files / 17,957 insertions；约 686 KB |
+| 忽略范围 | `node_modules`、构建产物、`worker/validation`、隔离 Zotero profile/data、runtime probe、密钥文件 |
+| 审计 | 暂存敏感模式扫描为空；`git diff --cached --check`、`git fsck` 通过 |
+| 证据 | `integration/evidence/`、`worker/evidence/` 快照 |
 
 ## 约束
 
@@ -37,4 +49,4 @@
 
 ## 结论
 
-待主 Agent 填写。
+**M1 门禁仍未全部通过。** Git 基线已建立。当前首要缺陷是 LibraryWriter 的授权等待窗口必须独立可配置；修复后重跑真实授权/上传/重放。Agent Runtime 已具备可用的 Codex exec 路径，但需补并发串行实测。插件停用/卸载仍待真实探针。

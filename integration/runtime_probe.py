@@ -91,6 +91,18 @@ def common_options() -> list[str]:
     ]
 
 
+def subagent_markers(events: list[dict]) -> list[str]:
+    markers = []
+    for event in events:
+        item = event.get("item")
+        if not isinstance(item, dict):
+            continue
+        item_type = str(item.get("type") or "")
+        if re.search(r"subagent|agent_task|collab|spawn_agent", item_type, re.IGNORECASE):
+            markers.append(item_type)
+    return markers
+
+
 def run_turn(name: str, prompt: str, *, resume: str | None = None, add_dir: Path | None = None,
              timeout_seconds: int = 240) -> dict:
     probe_dir = RUN_ROOT / name
@@ -142,10 +154,7 @@ def run_turn(name: str, prompt: str, *, resume: str | None = None, add_dir: Path
         "usage": usage(events),
         "lastMessage": last_message.read_text(encoding="utf-8", errors="replace") if last_message.exists() else None,
         "stderr": redact(stderr)[-4000:],
-        "subagentMarkers": [
-            event_name(event) for event in events
-            if re.search(r"subagent|agent", json.dumps(event, ensure_ascii=False), re.IGNORECASE)
-        ],
+        "subagentMarkers": subagent_markers(events),
     }
 
 
@@ -201,7 +210,7 @@ def run_cancel_probe(name: str, prompt: str, kill_after_seconds: int = 25) -> di
             "stdout": redact(kill_result.stdout)[-2000:],
             "stderr": redact(kill_result.stderr)[-2000:],
         },
-        "subagentMarkers": [],
+        "subagentMarkers": subagent_markers(events),
     }
 
 
@@ -271,7 +280,7 @@ def main() -> int:
     checks = {
         "trigger": p1["exitCode"] == 0 and "turn.completed" in p1["eventNames"],
         "resume": p2["exitCode"] == 0 and "turn.completed" in p2["eventNames"],
-        "workspaceWrite": p3["exitCode"] == 0 and p3.get("writeFileContent") == "M1_WRITE_OK",
+        "workspaceWrite": p3["exitCode"] == 0 and (p3.get("writeFileContent") or "").strip() == "M1_WRITE_OK",
         "subagentDisabled": p4["exitCode"] == 0 and not p4["subagentMarkers"],
         "explicitSkillPath": p5["exitCode"] == 0 and (p5.get("lastMessage") or "").strip() == "paper-bilingual-tex",
         "cancel": p6["timedOut"] and p6["exitCode"] not in (0, None),

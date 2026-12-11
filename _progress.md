@@ -1,10 +1,10 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 12:40 by qoder ｜ 台账：T0247 · T0248 · T0249
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-11 15:58 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250
 
 ## 目标
 
-形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。用户已于 2026-12-10 授权开始推进；当前仅执行 M0 契约、骨架与隔离环境风险验证，不进入 M1 自动调度，不修改真实文库。
+形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0 已通过；当前执行 M1 门禁清障（真实 local API 写回、Agent Runtime、插件生命周期），尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线。
 
 ## 步骤
 
@@ -22,15 +22,21 @@
 
 ## M1 门禁清障（T0249）
 
-- [ ] MiniMax M4 实现 LibraryWriter HTTP client/CLI 与故障测试。
-- [ ] 主 Agent 在隔离 Zotero 验证授权、父条目/导航/双 PDF 上传、Server-ID/CAS 与重放去重。
-- [ ] MiniMax M4 调研生产 Agent Runtime 的可编程触发、串行恢复与超时语义。
+- [x] MiniMax M4 实现 LibraryWriter HTTP client/CLI 与 45 项故障测试；主 Agent 复跑 57/57、9/9 fixtures 与隔离 dry-run 通过 — 2026-12-11 by qoder → `worker/M1_LIBRARY_WRITER_EVIDENCE.md`
+- [ ] 主 Agent 在隔离 Zotero 验证授权、父条目/导航/双 PDF 上传、Server-ID/CAS 与重放去重。首次 execute 因授权等待窗口过短超时，库仍为 0 条；待修复后可配置授权超时后重跑。
+- [x] MiniMax M4 完成 Agent Runtime 取证；主 Agent 实跑 Codex exec 触发、resume、工作区写入、禁子代理、取消与取消后恢复 — 2026-12-11 by qoder → `integration/runtime-probes/20261211T045724Z/report.json`
 - [ ] 主 Agent 验证插件停用/卸载无菜单、tab、window、host 残留，并记录多窗口限制。
 - [ ] 更新 M1 门禁结论；未通过前不启用自动调度、不写真实文库。
 
+## Git 基线（T0250）
+
+- [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
+- [x] 添加 `.gitignore` / `.gitattributes`，排除 node_modules、构建产物、validation、隔离 Zotero profile/data、runtime probe 与密钥 — 2026-12-11 by qoder。
+- [x] 首个基线提交 `fbba421`：120 files / 17,957 insertions；敏感模式扫描与 `git fsck` 通过 — 2026-12-11 by qoder → `.git`
+
 ## 下一步
 
-两个 MiniMax M4 子任务并行：LibraryWriter 实现（worker/**）与 Agent Runtime 只读调研；主 Agent 准备隔离 Zotero 和插件生命周期验证。所有后续子智能体一律使用 MiniMax M4。
+Git 已落基线。恢复 M1 时先让 MiniMax M4 修复 LibraryWriter 的可配置授权等待窗口（独立于普通 HTTP timeout），再在 `zotero-m1` 隔离实例重跑真实写入与重放；随后验证插件停用/卸载。所有后续子智能体一律使用 MiniMax M4。
 
 ## 已知坑
 

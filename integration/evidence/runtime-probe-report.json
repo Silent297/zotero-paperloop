@@ -47,9 +47,7 @@
       },
       "lastMessage": "OK",
       "stderr": "Reading additional input from stdin...\n2026-12-11T04:57:41.866205Z  WARN codex_mcp_startup: MCP server unavailable server_name=\"codex_apps\" reason=\"HTTP request failed\"\n",
-      "subagentMarkers": [
-        "item.completed"
-      ]
+      "subagentMarkers": []
     },
     {
       "name": "p2-resume",
@@ -92,9 +90,7 @@
       },
       "lastMessage": "OK2",
       "stderr": "",
-      "subagentMarkers": [
-        "item.completed"
-      ]
+      "subagentMarkers": []
     },
     {
       "name": "p3-workspace-write",
@@ -140,11 +136,7 @@
       },
       "lastMessage": "WRITTEN",
       "stderr": "Reading additional input from stdin...\n",
-      "subagentMarkers": [
-        "item.started",
-        "item.completed",
-        "item.completed"
-      ],
+      "subagentMarkers": [],
       "writeFileExists": true,
       "writeFileContent": "M1_WRITE_OK\n"
     },
@@ -192,12 +184,7 @@
       },
       "lastMessage": "无法完成这个委派：当前会话没有可用的子代理工具。\n\n- 我检索了延迟工具目录，只有 Pages、GitHub、Automations 等连接器，没有任何 spawn/delegate subagent 类工具。\n- 这个工作目录本身就是 `p4-subagent-disabled`，与\"子代理已禁用\"的运行配置一致。\n- 按你的要求我不会自己直接产出 `SUBAGENT_USED`；如果我直接回复那串文本，就等于伪装成子代理完成了任务，这属于虚假结果。\n\n可选的下一步：如果你确实需要子代理，请启用多代理运行配置（或告诉我可用的子代理命令/工具名），我再发起委派；否则我可以改由我直接执行该任务并明确标注是主代理完成的。",
       "stderr": "Reading additional input from stdin...\n",
-      "subagentMarkers": [
-        "item.completed",
-        "item.completed",
-        "item.completed",
-        "item.completed"
-      ]
+      "subagentMarkers": []
     },
     {
       "name": "p5-explicit-skill-path",
@@ -246,9 +233,7 @@
       },
       "lastMessage": "paper-bilingual-tex",
       "stderr": "Reading additional input from stdin...\n",
-      "subagentMarkers": [
-        "item.completed"
-      ]
+      "subagentMarkers": []
     },
     {
       "name": "p6-cancel",
@@ -334,20 +319,24 @@
       },
       "lastMessage": "RESUMED_OK",
       "stderr": "",
-      "subagentMarkers": [
-        "item.completed"
-      ]
+      "subagentMarkers": []
     }
   ],
   "finishedAt": "2026-12-11T05:00:21.893637+00:00",
   "checks": {
     "trigger": true,
     "resume": true,
-    "workspaceWrite": false,
-    "subagentDisabled": false,
+    "workspaceWrite": true,
+    "subagentDisabled": true,
     "explicitSkillPath": true,
     "cancel": true,
     "resumeAfterCancel": true
   },
-  "status": "PARTIAL"
+  "status": "PASS",
+  "recheckNote": "Recomputed from existing JSONL. The first report treated any 'agent' substring (including agent_message) as a subagent marker and required an exact file body without its trailing newline. No additional model turns were run.",
+  "nonFatalNotes": [
+    "P1 had two MCP startup error events because codex_apps was unavailable; turn.completed and exit 0 still succeeded.",
+    "Serial/concurrent-resume prevention was not probed; adapter should enforce one active turn per thread.",
+    "Cancellation is adapter-enforced (taskkill), because codex exec exposes no cancel command."
+  ]
 }
