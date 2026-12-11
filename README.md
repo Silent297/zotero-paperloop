@@ -6,7 +6,7 @@ Zotero 10 内的论文闭环工作台：每日候选 → 用户选择 → `paper
 
 **M0：契约与风险验证已完成。M1：门禁清障进行中，尚不可用于真实文库。**
 
-已验证：契约 9/9、前端 85/85、Worker 57/57；真实 arXiv `2504.19413` 的 src/build 均编译为 23 页且零错误/缺字；插件 FileBridge 与 Python Worker 跨端联调通过；隔离 Zotero 10.0.10 中真实加载插件、打开 tab/独立窗口、按两个 attachment ID 打开双 PDF；Codex `exec` 的触发/resume/取消/恢复探针通过。M1 尚缺真实 local API 授权上传验证与插件停用/卸载验证。详见 [M0 验收](integration/M0_ACCEPTANCE.md) 与 [M1 门禁](integration/M1_ACCEPTANCE.md)。
+已验证：契约 9/9、前端 116/116、Worker 57/57；真实 arXiv `2504.19413` 的 src/build 均编译为 23 页且零错误/缺字；插件 FileBridge 与 Python Worker 跨端联调通过；隔离 Zotero 10.0.10 中真实加载插件、打开 tab/独立窗口、按两个 attachment ID 打开双 PDF；Codex `exec` 的触发/resume/取消/恢复探针通过。M1 尚缺真实 local API 授权上传验证与插件停用/卸载验证。详见 [M0 验收](integration/M0_ACCEPTANCE.md) 与 [M1 门禁](integration/M1_ACCEPTANCE.md)。
 
 - [调研报告](调研-Zotero每日论文推送插件.md)
 - [产品与技术构思](设计构思-Zotero一体化论文工作流.md)

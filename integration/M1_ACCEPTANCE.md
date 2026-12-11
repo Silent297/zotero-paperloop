@@ -24,7 +24,7 @@
 | M1-W03 | 双 PDF 上传 | 原/双语 PDF 三阶段上传、独立 key/MD5/路径、角色与父项回读正确 | **阻塞**：授权超时；未发起上传 |
 | M1-W04 | 重放与恢复 | 同一结果包重放不重复建条目/附件；上传中断、key 过期、409/412 可恢复 | **阻塞**：fake transport 覆盖通过，真实重放待授权修复 |
 | M1-R01 | Agent Runtime | 可编程触发、串行、resume、取消、超时、退出码均有实测语义 | **部分通过**：Codex exec 的触发/resume/工作区写入/禁子代理/显式 skill 路径/取消/取消后恢复均 PASS；并发 resume 与原生超时未实测（取消由适配器 taskkill 强制） → `integration/evidence/runtime-probe-report.json` |
-| M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **探针代码已入库，真实 disable/uninstall 未测** |
+| M1-P01 | 插件停用/卸载 | 无菜单、tab、window、host 残留；FTL 残留如实记录 | **实现与单测通过**：116/116 tests 覆盖 self_shutdown、disable/uninstall planning、报告先落盘；真实 disable/uninstall 尚未在隔离实例执行 |
 | M1-P02 | 多窗口 | 第二主窗口不重复注册；无法安全验证则记录限制 | 待测 |
 | M1-S01 | 默认文库保护 | 默认 `zotero.sqlite` 大小与修改时间不变 | **通过（截至最近检查）**：`integration/evidence/default-db-after.json` |
 

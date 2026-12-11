@@ -14,7 +14,7 @@
 - [x] 用户确认开始推进，按推荐默认值进入 M0；真实文库写入和 M1 自动调度仍未授权 — 2026-12-10 by qoder。
 - [x] M0：主 Agent 发布契约 v0.1、9 个 fixtures 和隔离验收模板，schema 验证全通过 — 2026-12-11 by qoder → `contracts/` `fixtures/` `integration/M0_ACCEPTANCE.md`
 - [x] M0-T02：真实 arXiv 2504.19413 e-print、src 基线与 patched build 均通过，双方 23 页且零错误/缺字 — 2026-12-11 by qoder → `worker/validation/tex/mem0-kufxn2rc/result.json`
-- [x] M0：MiniMax M4 交付插件骨架与 fake 工作台；主 Agent 复跑 85/85 tests 与 XPI 构建通过 — 2026-12-11 by qoder → `plugin/M0_EVIDENCE.md`
+- [x] M0：MiniMax M4 交付插件骨架与 fake 工作台；主 Agent 复跑当前 116/116 tests 与 XPI 构建通过 — 2026-12-11 by qoder → `plugin/M0_EVIDENCE.md`
 - [x] M0：真实插件 FileBridge + Python Worker 跨端提交/ACK/重放通过，只生成一个 Job — 2026-12-11 by qoder → `integration/results/bridge-smoke.json`
 - [x] M0：ChatGPT 6.2 Sol（High）交付 Worker/文件 Bridge 与 TeX 基线；主 Agent 复跑 12/12 单测、9/9 fixtures 和幂等 demo 均通过 — 2026-12-11 by qoder → `worker/M0_EVIDENCE.md`
 - [x] M0：隔离 Zotero 10.0.10 真实加载插件，tab/独立窗口、双 PDF attachment ID、清理 spike 均通过 — 2026-12-11 by qoder → `integration/zotero-m0/spike-report.json`
