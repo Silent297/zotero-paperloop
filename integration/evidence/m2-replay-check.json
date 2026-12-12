@@ -1,0 +1,58 @@
+{
+  "jobId": "job-01c584d7cefc44f091875fe53551a278",
+  "parentKey": "I66KY99J",
+  "serverId": "GQ8niRhtqV07",
+  "childrenBefore": [
+    "8VRN3PPT",
+    "QI3K8R9B",
+    "QQ9CVS8I"
+  ],
+  "childrenAfter": [
+    "8VRN3PPT",
+    "QI3K8R9B",
+    "QQ9CVS8I"
+  ],
+  "createdAny": [],
+  "outcomes": [
+    {
+      "status": "ready",
+      "attachments": [
+        [
+          "original_pdf",
+          "QI3K8R9B",
+          "reused",
+          "exists"
+        ],
+        [
+          "bilingual_pdf",
+          "QQ9CVS8I",
+          "reused",
+          "exists"
+        ]
+      ],
+      "noteKey": "8VRN3PPT"
+    },
+    {
+      "status": "ready",
+      "attachments": [
+        [
+          "original_pdf",
+          "QI3K8R9B",
+          "reused",
+          "exists"
+        ],
+        [
+          "bilingual_pdf",
+          "QQ9CVS8I",
+          "reused",
+          "exists"
+        ]
+      ],
+      "noteKey": "8VRN3PPT"
+    }
+  ],
+  "packageSha256": {
+    "original_pdf": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7",
+    "bilingual_pdf": "e7ed6ee747b1f696a2dea6c08803ba4023b742029cd9363d06d9df0577fdc8e4"
+  }
+}

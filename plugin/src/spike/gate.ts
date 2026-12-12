@@ -23,6 +23,7 @@ export interface GateOptions {
   bridgeRoot: string;
   jobId: string;
   reportPath: string;
+  configPath?: string;
 }
 
 const ROLES = ['original_pdf', 'bilingual_pdf'] as const;
@@ -34,12 +35,49 @@ export async function runGate(options: GateOptions): Promise<Record<string, unkn
     expectedJobId: options.jobId,
     roles: [...ROLES],
   };
+  let bridgeRoot = options.bridgeRoot;
+  if (options.configPath) {
+    // Read the bridge root from a small JSON file: a pref edited while Zotero is
+    // shutting down can be overwritten by its own prefs.js flush.
+    try {
+      const raw = await ioUtils().readUTF8(options.configPath);
+      const config = JSON.parse(raw) as { bridgeRoot?: string; jobId?: string };
+      if (typeof config.bridgeRoot === 'string' && config.bridgeRoot) bridgeRoot = config.bridgeRoot;
+      if (typeof config.jobId === 'string' && config.jobId) options = { ...options, jobId: config.jobId };
+      report.configPath = options.configPath;
+    } catch (error) {
+      report.configError = String(error);
+    }
+  }
+  report.bridgeRoot = bridgeRoot;
+  const bridge = new FileBridge(bridgeRoot, new ZoteroFs());
+  let mark = async (suffix: string, text: string): Promise<void> => {
+    try {
+      await ioUtils().writeUTF8(`${options.reportPath}${suffix}`, text);
+    } catch {
+      /* markers are best effort */
+    }
+  };
+  await mark('.started', new Date().toISOString());
   const controller = new WorkbenchController({
-    bridge: new FileBridge(options.bridgeRoot, new ZoteroFs()),
+    bridge,
     reader: new ExplicitAttachmentReader(new ZoteroReaderAdapter(options.zotero)),
   });
   try {
+    // Record the raw bridge verdict first: the controller folds "missing file",
+    // "io error" and "schema mismatch" into one status, which is useless alone.
+    const snapshot = await bridge.readSnapshot();
+    const events = await bridge.pollEvents(0);
+    report.bridgeSnapshot = snapshot.ok
+      ? { ok: true, jobs: snapshot.value.jobs.length }
+      : { ok: false, issues: snapshot.issues };
+    report.bridgeEvents = events.ok
+      ? { ok: true, events: events.value.events.length, skipped: events.value.skipped }
+      : { ok: false, issues: events.issues };
     await controller.start();
+    report.contractDetail = controller.state.contractDetail;
+    await mark('.snapshot', JSON.stringify({ status: controller.state.status,
+      bridgeKind: controller.state.bridgeKind, jobs: controller.state.jobs.length }));
     const state = controller.state;
     const job = state.jobs.find((entry) => entry.jobId === options.jobId) ?? null;
     report.bridgeKind = state.bridgeKind;
@@ -61,13 +99,19 @@ export async function runGate(options: GateOptions): Promise<Record<string, unkn
     const reads: Record<string, unknown> = {};
     for (const role of ROLES) {
       const before = controller.state.openedKeys.length;
-      await controller.openPdf(options.jobId, role);
-      const opened = controller.state.openedKeys.slice(before);
+      await mark(`.open-${role}`, new Date().toISOString());
+      // `Zotero.Reader.open` can wait on a reader UI that never settles; a timeout
+      // keeps the report honest ("opened" vs "timed out") instead of hanging.
+      const timeout = new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 20000));
+      const opened = await Promise.race([controller.openPdf(options.jobId, role).then(() => 'ok' as const), timeout]);
+      const keys = controller.state.openedKeys.slice(before);
       const notice = controller.state.notice;
       reads[role] = {
-        openedKeys: opened,
+        settled: opened,
+        openedKeys: keys,
         notice: notice ? { kind: notice.kind, text: notice.text } : null,
       };
+      await mark(`.done-${role}`, JSON.stringify(reads[role]));
     }
     report.reads = reads;
     report.readerTabs = await readerTabItemIds(options.zotero);

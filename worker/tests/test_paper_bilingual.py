@@ -236,6 +236,42 @@ class PaperBilingualTests(unittest.TestCase):
         self.assertIn("\\zh{这是中文译文。}",
                       (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
 
+    def test_preamble_runs_are_skipped_so_the_document_still_compiles(self):
+        source = self.root / "preamble"
+        (source / "sections").mkdir(parents=True)
+        (source / "main.tex").write_text(
+            "\\documentclass{article}\n\\usepackage{xcolor}\n"
+            "\\title{A deliberately long title that the run detector would treat as prose}\n"
+            "\\begin{document}\n\\maketitle\n\\input{sections/intro}\n\\end{document}\n",
+            encoding="utf-8")
+        (source / "sections/intro.tex").write_text(
+            "\\section{Introduction}\nThis is the first synthetic paragraph with enough words to be "
+            "recognized as prose by the line-level detector.\n", encoding="utf-8")
+        spec = BuildSpec(name="preamble", out_root=self.root, skill_root=SKILL, source_dir=source,
+                         main_tex="main.tex", extra_prose_files=("main.tex",))
+        result = PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(result.status, "built")
+        main = (result.build / "main.tex").read_text(encoding="utf-8")
+        self.assertNotIn("\\zh{", main.split("\\begin{document}")[0])
+        self.assertIn("\\zh{这是中文译文。}", (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
+
+    def test_caption_translations_are_cached_by_caption_text(self):
+        calls: list[str] = []
+
+        def captions(items: list[str], relative: str) -> list[str]:
+            calls.append(relative)
+            return ["这是测试标题。" for _ in items]
+
+        source = self._caption_source()
+        spec = BuildSpec(name="caption-cache", out_root=self.root, skill_root=SKILL,
+                         source_dir=source, main_tex="main.tex", translation_cache=True,
+                         caption_translator=captions)
+        PaperBilingualBuilder(spec, fake_translator).run()
+        result = PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result.captions["cache"], {"hit": 1, "miss": 0})
+        self.assertEqual(result.status, "built")
+
     def test_section_subset_without_match_fails(self):
         spec = BuildSpec(name="subset-miss", out_root=self.root, skill_root=SKILL,
                          source_dir=self._two_section_source(), main_tex="main.tex",

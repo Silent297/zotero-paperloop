@@ -107,4 +107,8 @@ M2 不需要立刻改公共 schema；优先把控制面放进 Worker 私有表�
 
 **M2-0.4b-3 整篇完成**：真实 arXiv `2612.17347` 整篇 `built`——13 个正文文件、`\zh` 83 段、13/13 跨行/单行图表标题 `\zhcap`、21→30 页、双 checker 通过、无占位泄漏。正文 70,909 token + 标题 12,317 token，构建 856 秒。证据 [整篇结果](evidence/m2-arxiv-full-result.json)。跨行标题不再 `unsupported`：`scan_captions` 改为按字符偏移解析平衡花括号，插入时保留原英文换行。
 
-**仍未完成**：真实 Job→LibraryWriter 注入（M2-0.5）、插件真实链路（M2-0.6）、租约/预算/断点；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
+**M2-0.5 隔离写回（完成）**：[pipeline.py](../worker/paperloop_worker/pipeline.py) 把 Job 串成 `selected→confirming_paper→scaffolding→translating_sections→verifying→writing`，artifact 携带 checker 质量，`writer` 回读真实 `resultItem`；Zotero 10 的 local API 不返回数字 ID，改由隔离库只读回读补齐（`claim_pending_write` 只续写、不重建）。实测：Job `ready`、`I66KY99J`（itemId 5）、双 PDF + 导航 note、重放两次零新增。证据 [写入](evidence/m2-pipeline-result.json) · [重放](evidence/m2-replay-check.json)。
+
+**M2-0.6 探针（部分验证）**：插件支持真实 FileBridge/reader 与一次性 gate 探针（`plugin/src/spike/gate.ts`），隔离实例已加载并启动，报告 `bridgeKind=file`；探针在读取快照前被 Zotero 的路径 API 阻塞，`jobFound` 证据待补。
+
+**仍未完成**：插件真实链路（M2-0.6）、M2-0.G 双 PDF 打开、租约/预算/断点；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from .codex_translator import TranslationError
 from .job_runner import PendingWrite, StageFailure, StageHandler, StageOutput, Writer
 from .paper_bilingual import (
     BuildFailure,
@@ -61,6 +62,7 @@ class PipelineConfig:
     meta: PaperMeta
     translator: Translator
     caption_translator: CaptionTranslator | None = None
+    note_path_ref: str | None = None
 
     @property
     def artifact_root(self) -> Path:
@@ -121,6 +123,10 @@ def make_build_handler(config: PipelineConfig) -> StageHandler:
         except BuildFailure as exc:
             raise StageFailure(exc.code, exc.message,
                                retryable=exc.code not in {"PAPER_MISMATCH", "ENV_DEPENDENCY_MISSING"}) from exc
+        except TranslationError as exc:
+            # A gateway timeout or bad payload is transient; it must not become a
+            # permanent INTERNAL_ERROR that the runner refuses to retry.
+            raise StageFailure(exc.code, exc.message, retryable=True) from exc
         artifacts = artifacts_from_build(job["jobId"], result, config.artifact_root)
         if len(artifacts) != 2:
             raise StageFailure("VERIFY_COUNTS_FAILED", "build did not produce both PDFs")
@@ -201,7 +207,8 @@ def package_from_job(config: PipelineConfig, job: dict) -> ResultPackage:
         job_id=job["jobId"], canonical_id=meta.canonical_id, title=meta.title,
         artifact_root=config.artifact_root, creators=meta.creators,
         arxiv_id=meta.arxiv_id, venue=meta.venue, date=meta.date,
-        collections=meta.collections, tags=meta.tags, attachments=tuple(specs),
+        collections=meta.collections, tags=meta.tags, note_path_ref=config.note_path_ref,
+        attachments=tuple(specs),
     )
 
 
@@ -210,7 +217,8 @@ WriterFactory = Callable[[], LibraryWriter]
 
 def make_writer(config: PipelineConfig, client, intent_path: Path, target: ExpectedTarget,
                 *, writer_factory: WriterFactory | None = None,
-                allow_authorization_prompt: bool = False) -> Writer:
+                allow_authorization_prompt: bool = False,
+                resolve_item_id: Callable[[str], int | None] | None = None) -> Writer:
     """Commit the package and hand the live LibraryItemRef back to the Job.
 
     ``allow_authorization_prompt`` must be True for a first write: Zotero only
@@ -233,18 +241,28 @@ def make_writer(config: PipelineConfig, client, intent_path: Path, target: Expec
             raise StageFailure(error.get("code") or "WRITE_FAILED",
                                error.get("message") or f"write finished as {outcome.status}",
                                retryable=bool(error.get("retryable")))
-        receipts = {entry.get("role"): entry for entry in outcome.attachments}
-        for artifact in job["artifacts"]:
-            receipt = receipts.get(artifact["role"])
-            if receipt:
-                artifact["attachmentKey"] = receipt.get("attachmentKey")
-                artifact["attachmentId"] = receipt.get("attachmentId")
+        def item_id(key: str | None, value: int | None) -> int | None:
+            if type(value) is int and value > 0:
+                return value
+            return resolve_item_id(key) if key and resolve_item_id else None
+
         parent = outcome.parent or {}
-        if parent.get("itemId") is None or not parent.get("itemKey"):
-            raise StageFailure("INTERNAL_ERROR", "writer returned no parent item", retryable=False)
+        parent_key = parent.get("itemKey")
+        parent_id = item_id(parent_key, parent.get("itemId"))
+        receipts = {entry.get("role"): entry for entry in outcome.attachments}
+        resolved = {}
+        for role in PDF_ROLES:
+            receipt = receipts.get(role) or {}
+            key = receipt.get("attachmentKey")
+            resolved[role] = (key, item_id(key, receipt.get("attachmentId")))
+        if not parent_key or not parent_id or any(not key or not numeric for key, numeric in resolved.values()):
+            raise PendingWrite("other", "Zotero committed the package but local numeric IDs need reconciliation")
+        for artifact in job["artifacts"]:
+            if artifact["role"] in resolved:
+                artifact["attachmentKey"], artifact["attachmentId"] = resolved[artifact["role"]]
         return {
             "serverId": target.server_id, "libraryId": target.library_id,
-            "itemId": parent.get("itemId"), "itemKey": parent.get("itemKey"),
+            "itemId": parent_id, "itemKey": parent_key,
             "itemType": parent.get("itemType"), "title": parent.get("title"),
             "version": parent.get("version"), "exists": True, "deleted": False,
         }

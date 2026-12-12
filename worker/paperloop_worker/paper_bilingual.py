@@ -248,6 +248,7 @@ class PaperBilingualBuilder:
         self.sections: list[dict] = []
         self.caption_rows: list[tuple[str, str, str]] = []
         self.caption_inserted = 0
+        self.caption_cache = {"hit": 0, "miss": 0}
 
     def run(self) -> BuildResult:
         started = time.monotonic()
@@ -279,7 +280,8 @@ class PaperBilingualBuilder:
             sections=self.sections, checks=checks,
             captions={"required": scan.total, "insertable": len(scan.matches),
                       "provided": len(self.caption_rows), "inserted": self.caption_inserted,
-                      "translated": captions_ok, "unsupported": scan.unsupported[:20]},
+                      "translated": captions_ok, "unsupported": scan.unsupported[:20],
+                      "cache": self.caption_cache},
             translator_usage=self._translator_usage(),
             elapsed_seconds=round(time.monotonic() - started, 2),
             logs=self.logs,
@@ -374,7 +376,8 @@ class PaperBilingualBuilder:
                     and stamp.read_text(encoding="utf-8").strip() == digest):
                 cached_lines = [line for line in cached.read_text(encoding="utf-8").splitlines() if line.strip()]
                 if len(cached_lines) == count:
-                    translated, cache_hit, elapsed, delta = cached_lines, True, 0.0, None
+                    translated = self._skip_preamble_runs(path, relative, cached_lines)
+                    cache_hit, elapsed, delta = True, 0.0, None
             if not cache_hit:
                 before = self._translator_usage()
                 started = time.monotonic()
@@ -382,6 +385,7 @@ class PaperBilingualBuilder:
                 elapsed = time.monotonic() - started
                 after = self._translator_usage()
                 delta = self._usage_delta(before, after)
+                translated = self._skip_preamble_runs(path, relative, translated)
                 if len(translated) != count or any(not line.strip() or "\n" in line for line in translated):
                     raise BuildFailure("TRANSLATION_COUNT_MISMATCH", "translating_sections",
                                        f"{relative}: expected {count} single-line translations, got {len(translated)}")
@@ -407,6 +411,31 @@ class PaperBilingualBuilder:
     @staticmethod
     def _normalize_rel(value: str) -> str:
         return str(value).replace("\\", "/").strip("/")
+
+    def _skip_preamble_runs(self, path: Path, relative: str, translated: list[str]) -> list[str]:
+        """Never insert ``\\zh`` before ``\\begin{document}`` (e.g. ``\\title{}``).
+
+        The skill's run detector counts a long title line as prose; inserting a
+        paragraph macro there would break the preamble. Runs are identified by the
+        dump's ``### [n] Ls-e`` markers, which are line numbers of this file.
+        """
+        source = path.read_bytes().decode("utf-8", errors="replace")
+        lines = source.splitlines()
+        begin = next((index + 1 for index, line in enumerate(lines) if "\\begin{document}" in line), 0)
+        if not begin:
+            return translated
+        dump = self.work / Path(relative).parent / f"{Path(relative).stem}.dump.txt"
+        if not dump.is_file():
+            return translated
+        spans = [tuple(map(int, match.groups())) for match in
+                 re.finditer(r"^### \[\d+\] L(\d+)-(\d+)", dump.read_text(encoding="utf-8"), re.MULTILINE)]
+        if len(spans) != len(translated):
+            return translated
+        guarded = list(translated)
+        for index, (_first, last) in enumerate(spans):
+            if last < begin:
+                guarded[index] = "-"
+        return guarded
 
     def _translator_usage(self) -> dict | None:
         getter = getattr(self.translator, "usage", None)
@@ -464,20 +493,39 @@ class PaperBilingualBuilder:
         for item in current.matches:
             grouped.setdefault(item.path, []).append(item)
         self.work.mkdir(parents=True, exist_ok=True)
+        cache_dir = self.work / "captions"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        self.caption_cache = {"hit": 0, "miss": 0}
         with tempfile.TemporaryDirectory(prefix="captions-", dir=self.work) as temp:
             root = Path(temp)
             rows = []
             caption_blocks = {}
             for relative, group in grouped.items():
-                translations = self.spec.caption_translator([item.text for item in group], relative)
-                if len(translations) != len(group) or any(not isinstance(line, str) for line in translations):
-                    raise BuildFailure("CAPTION_TRANSLATION_FAILED", "translating_captions",
-                                       f"{relative}: expected {len(group)} caption translations")
+                key = hashlib.sha256("\n".join(item.text for item in group).encode("utf-8")).hexdigest()
+                base = cache_dir / relative
+                zh_file = base.with_suffix(".zh.txt")
+                stamp = base.with_suffix(".sha256")
+                lines = None
+                hit = False
+                if (self.spec.translation_cache and stamp.is_file() and zh_file.is_file()
+                        and stamp.read_text(encoding="utf-8").strip() == key):
+                    cached = [line.strip() for line in zh_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+                    if len(cached) == len(group):
+                        lines, hit = cached, True
+                if lines is None:
+                    translations = self.spec.caption_translator([item.text for item in group], relative)
+                    if len(translations) != len(group) or any(not isinstance(line, str) for line in translations):
+                        raise BuildFailure("CAPTION_TRANSLATION_FAILED", "translating_captions",
+                                           f"{relative}: expected {len(group)} caption translations")
+                    lines = [line.strip() for line in translations]
+                    zh_file.parent.mkdir(parents=True, exist_ok=True)
+                    zh_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                    stamp.write_text(key + "\n", encoding="utf-8")
+                self.caption_cache["hit" if hit else "miss"] += 1
                 headings = [f"\\caption{{PaperLoopCaption-{i:08d}-end}}" for i in range(len(group))]
                 staged = root / relative
                 staged.parent.mkdir(parents=True, exist_ok=True)
                 staged.write_text("\n\n".join(headings) + "\n", encoding="utf-8")
-                lines = [line.strip() for line in translations]
                 rows.extend((relative, heading, line) for heading, line in zip(headings, lines))
                 caption_blocks[relative] = [f"\\zhcap{{{line}}}" for line in lines]
 

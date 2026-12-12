@@ -316,15 +316,17 @@ function maybeRunGate(): void {
   if (pref('gate.enabled') !== true) return;
   const reportPath = pref('gate.reportPath');
   const jobId = pref('gate.jobId');
+  const configPath = pref('gate.configPath');
   const bridgeRoot = pref('bridge.root');
   if (typeof reportPath !== 'string' || !reportPath) return;
   if (typeof jobId !== 'string' || !jobId) return;
   if (typeof bridgeRoot !== 'string' || !bridgeRoot) return;
   gateStarted = true;
+  const config = typeof configPath === 'string' && configPath ? configPath : undefined;
   note(`M2 gate probe armed (jobId=${jobId}, bridgeRoot=${bridgeRoot})`);
   setTimeout(() => {
     void runGate({ zotero: zotero(), rootURI: context?.rootURI ?? '', bridgeRoot,
-                   jobId, reportPath }).catch((error) => {
+                   jobId, reportPath, configPath: config }).catch((error) => {
       try {
         zotero().logError(`PaperLoop M2 gate 兜底失败：${String(error)}`);
       } catch {

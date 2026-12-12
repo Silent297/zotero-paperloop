@@ -1,0 +1,75 @@
+{
+  "task": "M2-0.5/M2-0.G",
+  "jobId": "job-16d3ba0cd95a44a5b679c6f519e3e4ad",
+  "candidateId": "arxiv:2612.17347",
+  "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+  "serverId": "GQ8niRhtqV07",
+  "execute": true,
+  "jobBefore": {
+    "attempt": 0,
+    "candidateId": "arxiv:2612.17347",
+    "cost": null,
+    "createdAt": "2026-12-12T03:36:32.784670+00:00",
+    "error": null,
+    "idempotencyKey": "m2-pipeline-arxiv:2612.17347",
+    "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+    "jobId": "job-16d3ba0cd95a44a5b679c6f519e3e4ad",
+    "kind": "build_bilingual",
+    "pendingWriteReason": null,
+    "progress": null,
+    "resultItem": null,
+    "stage": "selected",
+    "state": "queued",
+    "updatedAt": "2026-12-12T03:36:32.784670+00:00",
+    "artifacts": []
+  },
+  "intentPath": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-pipeline\\intent-job-16d3ba0cd95a44a5b679c6f519e3e4ad.json",
+  "buildRoot": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-arxiv-full\\arxiv2612-full",
+  "runStatus": "failed",
+  "runError": {
+    "code": "INTERNAL_ERROR",
+    "message": "translator request failed: timed out",
+    "retryable": false,
+    "stage": "translating_sections",
+    "correlationId": "m2-pipeline"
+  },
+  "jobAfter": {
+    "attempt": 1,
+    "candidateId": "arxiv:2612.17347",
+    "cost": null,
+    "createdAt": "2026-12-12T03:36:32.784670+00:00",
+    "error": {
+      "code": "INTERNAL_ERROR",
+      "correlationId": "m2-pipeline",
+      "message": "translator request failed: timed out",
+      "retryable": false,
+      "stage": "translating_sections"
+    },
+    "idempotencyKey": "m2-pipeline-arxiv:2612.17347",
+    "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+    "jobId": "job-16d3ba0cd95a44a5b679c6f519e3e4ad",
+    "kind": "build_bilingual",
+    "pendingWriteReason": null,
+    "progress": null,
+    "resultItem": null,
+    "stage": "translating_sections",
+    "state": "failed",
+    "updatedAt": "2026-12-12T03:47:41.843192+00:00",
+    "artifacts": []
+  },
+  "elapsedSeconds": 669.05,
+  "proseUsage": {
+    "calls": 0,
+    "promptTokens": 0,
+    "completionTokens": 0,
+    "totalTokens": 0,
+    "seconds": 0.0
+  },
+  "captionUsage": {
+    "calls": 5,
+    "promptTokens": 1161,
+    "completionTokens": 4471,
+    "totalTokens": 5632,
+    "seconds": 65.11
+  }
+}

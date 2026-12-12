@@ -1,0 +1,483 @@
+{
+  "task": "M2-0.5/M2-0.G",
+  "jobId": "job-01c584d7cefc44f091875fe53551a278",
+  "candidateId": "arxiv:2612.17347",
+  "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+  "serverId": "GQ8niRhtqV07",
+  "execute": true,
+  "jobBefore": {
+    "attempt": 1,
+    "candidateId": "arxiv:2612.17347",
+    "cost": null,
+    "createdAt": "2026-12-12T03:58:44.304826+00:00",
+    "error": {
+      "code": "INTERNAL_ERROR",
+      "correlationId": "m2-pipeline",
+      "message": "writer returned no parent item",
+      "retryable": false,
+      "stage": "writing"
+    },
+    "idempotencyKey": "m2-pipeline-arxiv:2612.17347",
+    "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+    "jobId": "job-01c584d7cefc44f091875fe53551a278",
+    "kind": "build_bilingual",
+    "pendingWriteReason": null,
+    "progress": null,
+    "resultItem": null,
+    "stage": "writing",
+    "state": "failed",
+    "updatedAt": "2026-12-12T04:00:16.003757+00:00",
+    "artifacts": [
+      {
+        "artifactId": "artifact-b4743595a6231a3b",
+        "attachmentId": null,
+        "attachmentKey": "QI3K8R9B",
+        "bytes": 7274673,
+        "jobId": "job-01c584d7cefc44f091875fe53551a278",
+        "pages": {
+          "bilingual": null,
+          "original": 21
+        },
+        "pathRef": "src/main.pdf",
+        "quality": {
+          "pagesSource": 21
+        },
+        "role": "original_pdf",
+        "sha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7",
+        "status": "ready"
+      },
+      {
+        "artifactId": "artifact-7f92d7795436e17d",
+        "attachmentId": null,
+        "attachmentKey": "QQ9CVS8I",
+        "bytes": 8063587,
+        "jobId": "job-01c584d7cefc44f091875fe53551a278",
+        "pages": {
+          "bilingual": 30,
+          "original": null
+        },
+        "pathRef": "build/main.pdf",
+        "quality": {
+          "captions": {
+            "cache": {
+              "hit": 11,
+              "miss": 0
+            },
+            "insertable": 13,
+            "inserted": 13,
+            "provided": 13,
+            "required": 13,
+            "translated": true,
+            "unsupported": []
+          },
+          "counts": true,
+          "elapsedSeconds": 48.29,
+          "englishIntact": true,
+          "pagesBilingual": 30,
+          "pagesSource": 21,
+          "sections": [
+            {
+              "path": "sections/1_introduction.tex",
+              "runs": 7,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 7,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/4_proposed.tex",
+              "runs": 27,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 27,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/5_experiments.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/6_results.tex",
+              "runs": 10,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 10,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/7_conclusion.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "main.tex",
+              "runs": 5,
+              "seconds": 0.0,
+              "skippedRuns": 2,
+              "translated": 3,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/appendix.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/benchmark_construction.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/benchmark_statistics.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/implementation.tex",
+              "runs": 19,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 19,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/llm_usage.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/prompts.tex",
+              "runs": 6,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 6,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/results.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            }
+          ],
+          "status": "built",
+          "translatorUsage": {
+            "calls": 0,
+            "completionTokens": 0,
+            "promptTokens": 0,
+            "seconds": 0.0,
+            "totalTokens": 0
+          }
+        },
+        "role": "bilingual_pdf",
+        "sha256": "e7ed6ee747b1f696a2dea6c08803ba4023b742029cd9363d06d9df0577fdc8e4",
+        "status": "ready"
+      }
+    ]
+  },
+  "intentPath": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-pipeline\\intent-job-01c584d7cefc44f091875fe53551a278.json",
+  "buildRoot": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-arxiv-full\\arxiv2612-full",
+  "runStatus": "ready",
+  "runError": null,
+  "jobAfter": {
+    "attempt": 1,
+    "candidateId": "arxiv:2612.17347",
+    "cost": null,
+    "createdAt": "2026-12-12T03:58:44.304826+00:00",
+    "error": null,
+    "idempotencyKey": "m2-pipeline-arxiv:2612.17347",
+    "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+    "jobId": "job-01c584d7cefc44f091875fe53551a278",
+    "kind": "build_bilingual",
+    "pendingWriteReason": null,
+    "progress": null,
+    "resultItem": {
+      "deleted": false,
+      "exists": true,
+      "itemId": 5,
+      "itemKey": "I66KY99J",
+      "itemType": "journalArticle",
+      "libraryId": 0,
+      "serverId": "GQ8niRhtqV07",
+      "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+      "version": 7
+    },
+    "stage": "ready",
+    "state": "ready",
+    "updatedAt": "2026-12-12T04:15:39.533377+00:00",
+    "artifacts": [
+      {
+        "artifactId": "artifact-b4743595a6231a3b",
+        "attachmentId": 6,
+        "attachmentKey": "QI3K8R9B",
+        "bytes": 7274673,
+        "jobId": "job-01c584d7cefc44f091875fe53551a278",
+        "pages": {
+          "bilingual": null,
+          "original": 21
+        },
+        "pathRef": "src/main.pdf",
+        "quality": {
+          "pagesSource": 21
+        },
+        "role": "original_pdf",
+        "sha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7",
+        "status": "ready"
+      },
+      {
+        "artifactId": "artifact-7f92d7795436e17d",
+        "attachmentId": 7,
+        "attachmentKey": "QQ9CVS8I",
+        "bytes": 8063587,
+        "jobId": "job-01c584d7cefc44f091875fe53551a278",
+        "pages": {
+          "bilingual": 30,
+          "original": null
+        },
+        "pathRef": "build/main.pdf",
+        "quality": {
+          "captions": {
+            "cache": {
+              "hit": 11,
+              "miss": 0
+            },
+            "insertable": 13,
+            "inserted": 13,
+            "provided": 13,
+            "required": 13,
+            "translated": true,
+            "unsupported": []
+          },
+          "counts": true,
+          "elapsedSeconds": 48.29,
+          "englishIntact": true,
+          "pagesBilingual": 30,
+          "pagesSource": 21,
+          "sections": [
+            {
+              "path": "sections/1_introduction.tex",
+              "runs": 7,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 7,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/4_proposed.tex",
+              "runs": 27,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 27,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/5_experiments.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/6_results.tex",
+              "runs": 10,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 10,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/7_conclusion.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "main.tex",
+              "runs": 5,
+              "seconds": 0.0,
+              "skippedRuns": 2,
+              "translated": 3,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/appendix.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/benchmark_construction.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/benchmark_statistics.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/implementation.tex",
+              "runs": 19,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 19,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/llm_usage.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/prompts.tex",
+              "runs": 6,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 6,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/results.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            }
+          ],
+          "status": "built",
+          "translatorUsage": {
+            "calls": 0,
+            "completionTokens": 0,
+            "promptTokens": 0,
+            "seconds": 0.0,
+            "totalTokens": 0
+          }
+        },
+        "role": "bilingual_pdf",
+        "sha256": "e7ed6ee747b1f696a2dea6c08803ba4023b742029cd9363d06d9df0577fdc8e4",
+        "status": "ready"
+      }
+    ]
+  },
+  "elapsedSeconds": 144.3,
+  "proseUsage": null,
+  "captionUsage": null,
+  "resumedWrite": true,
+  "package": {
+    "jobId": "job-01c584d7cefc44f091875fe53551a278",
+    "canonicalId": "arxiv:2612.17347",
+    "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+    "itemType": "journalArticle",
+    "doi": null,
+    "arxivId": "2612.17347",
+    "collections": [],
+    "tags": [
+      "paperloop",
+      "m2-gate"
+    ],
+    "notePathRef": "reading-navigation.html",
+    "attachments": [
+      {
+        "role": "original_pdf",
+        "pathRef": "src/main.pdf",
+        "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search (original_pdf)",
+        "expectedPages": 21
+      },
+      {
+        "role": "bilingual_pdf",
+        "pathRef": "build/main.pdf",
+        "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search (bilingual_pdf)",
+        "expectedPages": 30
+      }
+    ]
+  },
+  "replay": {
+    "status": "ready",
+    "attachments": [
+      {
+        "role": "original_pdf",
+        "attachmentKey": "QI3K8R9B",
+        "attachmentId": null,
+        "parentItem": "I66KY99J",
+        "sha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7",
+        "md5": "e54c6570b042ebb12089465a05d4119b",
+        "bytes": 7274673,
+        "pages": null,
+        "action": "reused",
+        "upload": "exists"
+      },
+      {
+        "role": "bilingual_pdf",
+        "attachmentKey": "QQ9CVS8I",
+        "attachmentId": null,
+        "parentItem": "I66KY99J",
+        "sha256": "e7ed6ee747b1f696a2dea6c08803ba4023b742029cd9363d06d9df0577fdc8e4",
+        "md5": "c5e5f2583082324c3859689c26d7e2b5",
+        "bytes": 8063587,
+        "pages": null,
+        "action": "reused",
+        "upload": "exists"
+      }
+    ],
+    "parent": {
+      "serverId": "GQ8niRhtqV07",
+      "libraryId": 0,
+      "itemId": null,
+      "itemKey": "I66KY99J",
+      "itemType": "journalArticle",
+      "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+      "version": 7,
+      "exists": true,
+      "deleted": false
+    }
+  },
+  "readback": {
+    "parentKey": "I66KY99J",
+    "children": 3,
+    "childTypes": [
+      "attachment",
+      "note"
+    ],
+    "attachmentKeys": [
+      "8VRN3PPT",
+      "QI3K8R9B",
+      "QQ9CVS8I"
+    ]
+  }
+}

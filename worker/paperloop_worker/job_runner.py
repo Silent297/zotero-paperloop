@@ -75,6 +75,14 @@ class JobRunner:
             return {"status": "idle", "job": None}
         return self._run(job)
 
+    def resume_write(self, job_id: str, scope: tuple[str, str], *, retry_failed: bool = False) -> dict:
+        job = self.ledger.claim_pending_write(job_id, scope, retry_failed=retry_failed)
+        if job is None:
+            return {"status": "idle", "job": None}
+        if self.cancel_requested and self.cancel_requested(job_id):
+            return self._cancel(job)
+        return self._write(job)
+
     def _run(self, job: dict) -> dict:
         for _ in range(self.max_steps):
             if self.cancel_requested and self.cancel_requested(job["jobId"]):

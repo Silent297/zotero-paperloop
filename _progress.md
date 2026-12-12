@@ -43,7 +43,10 @@
 - [ ] M2-0.4b 真实翻译通道：Codex CLI 不可用（MCP error/超时），改用 OpenAI-compatible 本地网关真实翻译迷你文档，1→1 页、双 checker 通过；真实 arXiv scaffold 未翻译；Worker 98/98；真实 arXiv 2612.17347 scaffold 21→22 页、双 checker（skip_translation）— 2026-12-12 by qoder → `worker/paperloop_worker/http_translator.py`、`integration/evidence/m2-tex-real-llm-result.json`、`m2-arxiv-scaffold-result.json`
 - [x] M2-0.4b-2 真实引言翻译，7/7 段，7,081 token，翻译 63.04 秒，21→22 页且双 checker 通过，单节产物为 `degraded`。Worker 105/105。2026-12-12 by dsh:lead → [单节证据](integration/evidence/m2-arxiv-section-result.json)
 - [x] M2-0.4b-3 真实整篇：13 个正文文件、`\zh` 83、`\zhcap` 13/13（含跨行标题）、21→30 页、双 checker 通过；正文 70,909 token + 标题 12,317 token — 2026-12-12 by dsh:lead → `integration/evidence/m2-arxiv-full-result.json`
-- [ ] M2-0.5 真实 Job→LibraryWriter→隔离库写回与重放，然后 M2-0.6 插件真实链路与 M2-0.G。
+- [x] M2-0.5 适配层：`pipeline.py` 把 Job 串成 `selected→confirming_paper→scaffolding→translating_sections→verifying→writing`，artifact 带 checker 质量、writer 返回真实 resultItem；真实 Job 构建已完成（13/13 译文缓存命中、`built`、30 页、双 checker）— 2026-12-12 by dsh:lead → `worker/paperloop_worker/pipeline.py`
+- [x] M2-0.5 写回：真实 Job → 隔离库 `I66KY99J`（itemId 5），双 PDF + 导航 note，Job `ready`；同一结果包重放两次零新增，回读 3 子项 — 2026-12-12 by dsh:lead → `integration/evidence/m2-pipeline-result.json`、`m2-replay-check.json`
+- [ ] M2-0.6 插件真实链路：新 XPI（含 gate 探针）已在隔离实例加载，报告 `bridgeKind=file`；探针被 Zotero 路径 API 阻塞，`jobFound` 证据待补
+- [ ] M2-0.G 双 PDF 打开与最终验收，然后 M2-1～M2-5。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 

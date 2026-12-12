@@ -188,6 +188,27 @@ class Ledger:
             self.emit("job.updated", self.job_payload(job))
             return job
 
+    def claim_pending_write(self, job_id: str, scope: tuple[str, str], *, retry_failed: bool = False) -> dict | None:
+        """Claim a write without resetting its original build or widening its scope."""
+        with self.transaction():
+            row = self.db.execute(
+                "SELECT id, data FROM jobs WHERE id = ? AND profile_id = ? AND server_id = ?",
+                (job_id, *scope),
+            ).fetchone()
+            if row is None:
+                return None
+            job = self._job(*row)
+            if job["state"] != "pending_write" and not (
+                retry_failed and job["state"] == "failed" and job["stage"] == "writing"
+            ):
+                return None
+            job.update(state="writing", stage="writing", error=None,
+                       pendingWriteReason=None, updatedAt=now())
+            self._validate_job(job)
+            self._write_job(job)
+            self.emit("job.updated", self.job_payload(job))
+            return job
+
     def seed_job(self, job: dict, scope: tuple[str, str] = _SCOPE) -> None:
         """Restore a trusted checkpoint or seed a synthetic fixture for a headless test."""
         with self.transaction():

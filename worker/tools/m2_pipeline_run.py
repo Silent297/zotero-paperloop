@@ -25,7 +25,8 @@ sys.path.insert(0, str(next(
 from worker.paperloop_worker.bridge import Bridge
 from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
 from worker.paperloop_worker.http_translator import OpenAIChatCaptionTranslator, OpenAIChatTranslator
-from worker.paperloop_worker.job_runner import JobRunner, PendingWrite
+from worker.paperloop_worker.job_runner import JobRunner, PendingWrite, StageFailure
+from worker.paperloop_worker.zotero_smoke import check_isolated_profile
 from worker.paperloop_worker.ledger import Ledger, now
 from worker.paperloop_worker.paper_bilingual import BuildSpec
 from worker.paperloop_worker.pipeline import (
@@ -79,7 +80,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--candidate-id", default="arxiv:2612.17347")
     parser.add_argument("--profile-id", default="live-demo")
-    parser.add_argument("--server-id", default="GQ8niRhtqV07")
+    parser.add_argument("--server-id", choices=["GQ8niRhtqV07"], default="GQ8niRhtqV07")
+    parser.add_argument("--resume-write", type=Path, metavar="ISOLATED_IDS_JSON")
     parser.add_argument("--collection-key", action="append", default=[])
     parser.add_argument("--authorization-timeout", type=float, default=240.0)
     parser.add_argument("--execute", action="store_true",
@@ -91,11 +93,30 @@ def main() -> int:
     bridge = Bridge(OUT / "bridge", ledger)
     issue = json.loads(ISSUE_SOURCE.read_text(encoding="utf-8"))["issues"][0]
     ledger.seed_issue(issue)
-    job_id = select_job(bridge, ledger, issue, args.candidate_id, args.profile_id, args.server_id)
+    scope = (args.profile_id, args.server_id)
+    if args.execute:
+        instance = PROJECT_ROOT / "integration/zotero-m1"
+        profile = check_isolated_profile(instance / "profile")
+        if Path(profile["dataDir"]).resolve() != (instance / "data").resolve():
+            parser.error("wrong isolated Zotero data directory")
+    ids = None
+    if args.resume_write:
+        if not args.execute:
+            parser.error("--resume-write requires --execute")
+        ids = json.loads(args.resume_write.read_text(encoding="utf-8"))
+        existing = ledger.find_job(scope, args.candidate_id, f"m2-pipeline-{args.candidate_id}")
+        if (not existing or ids["serverId"] != args.server_id or ids["jobId"] != existing["jobId"]):
+            parser.error("isolated ID readback does not match the existing job and server")
+        job_id = existing["jobId"]
+    else:
+        job_id = select_job(bridge, ledger, issue, args.candidate_id, *scope)
     before = ledger.get_job(job_id)
 
-    translator = OpenAIChatTranslator.from_env()
-    captions = OpenAIChatCaptionTranslator.from_env()
+    def no_translation(dump: str, relative: str) -> list[str]:
+        raise StageFailure("INTERNAL_ERROR", "resume-write cannot start a translation")
+
+    translator = no_translation if ids else OpenAIChatTranslator.from_env()
+    captions = None if ids else OpenAIChatCaptionTranslator.from_env()
     config = PipelineConfig(
         spec=BuildSpec(name="arxiv2612-full", out_root=BUILD_ROOT, skill_root=SKILL,
                        source_dir=SCAFFOLD, main_tex="main.tex",
@@ -105,7 +126,13 @@ def main() -> int:
             title="MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
             canonical_id=args.candidate_id, arxiv_id="2612.17347", venue="arXiv",
             tags=("paperloop", "m2-gate"), collections=tuple(args.collection_key)),
-        translator=translator, caption_translator=captions)
+        translator=translator, caption_translator=captions,
+        note_path_ref="reading-navigation.html")
+    config.artifact_root.mkdir(parents=True, exist_ok=True)
+    (config.artifact_root / config.note_path_ref).write_text(
+        '<h2>阅读导航</h2><p>本文有原文和中英对照两份 PDF 附件。'
+        '对照版保留英文正文，在段落和图表标题后添加中文。</p>'
+        '<p><a href="https://arxiv.org/abs/2612.17347">arXiv 2612.17347</a></p>', encoding="utf-8")
 
     target = ExpectedTarget(server_id=args.server_id, library_id=0,
                             collection_keys=tuple(args.collection_key))
@@ -121,22 +148,35 @@ def main() -> int:
     }
 
     if args.execute:
-        writer = make_writer(config, client, intent_path, target, allow_authorization_prompt=True)
+        write_package = make_writer(config, client, intent_path, target, allow_authorization_prompt=True,
+                                    resolve_item_id=ids["itemIds"].get if ids else None)
+
+        def writer(job: dict) -> dict:
+            stage_handlers(config)["verifying"](job)
+            for artifact in job["artifacts"]:
+                path = (config.artifact_root / artifact["pathRef"]).resolve(strict=True)
+                if (not path.is_relative_to(config.artifact_root) or
+                        hashlib.sha256(path.read_bytes()).hexdigest() != artifact["sha256"]):
+                    raise StageFailure("PAPER_MISMATCH", "verified PDF changed before write", retryable=False)
+            return write_package(job)
     else:
         def writer(job: dict) -> dict:
-            raise PendingWrite("not_executed", "local verification only; no Zotero write")
+            raise PendingWrite("other", "local verification only")
 
     runner = JobRunner(ledger, stage_handlers(config), writer,
                        correlation_id="m2-pipeline", max_steps=8)
-    run = runner.run_next(job_id=job_id)
+    run = (runner.resume_write(job_id, scope, retry_failed=True) if ids
+           else runner.run_next(job_id=job_id))
+    bridge.publish()
     evidence["runStatus"] = run.get("status")
     evidence["runError"] = run.get("error")
 
     after = ledger.get_job(job_id)
     evidence["jobAfter"] = after
     evidence["elapsedSeconds"] = round(time.monotonic() - started, 2)
-    evidence["proseUsage"] = translator.usage()
-    evidence["captionUsage"] = captions.usage()
+    evidence["proseUsage"] = translator.usage() if not ids else None
+    evidence["captionUsage"] = captions.usage() if captions else None
+    evidence["resumedWrite"] = ids is not None
 
     if after and after["state"] == "ready":
         package = package_from_job(config, after)

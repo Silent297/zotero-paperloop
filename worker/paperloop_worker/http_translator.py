@@ -30,15 +30,18 @@ def split_dump(dump_text: str) -> list[str]:
 class OpenAIChatTranslator:
     def __init__(self, *, base_url: str, model: str, api_key: str | None = None,
                  timeout_seconds: int = 600, temperature: float = 0.0,
-                 chunk_size: int = 8):
+                 chunk_size: int = 8, attempts: int = 2):
         if chunk_size < 1:
             raise ValueError("chunk_size must be positive")
+        if attempts < 1:
+            raise ValueError("attempts must be positive")
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.timeout_seconds = timeout_seconds
         self.temperature = temperature
         self.chunk_size = chunk_size
+        self.attempts = attempts
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -87,11 +90,22 @@ class OpenAIChatTranslator:
             method="POST",
         )
         started = time.monotonic()
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
-                body = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
-            raise TranslationError("TRANSLATION_FAILED", f"translator request failed: {exc}") from exc
+        body = None
+        last_error: Exception | None = None
+        for attempt in range(self.attempts):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+                    body = json.loads(response.read().decode("utf-8"))
+                break
+            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
+                last_error = exc
+                if isinstance(exc, urllib.error.HTTPError) and exc.code < 500:
+                    break  # a rejected request will not become valid on retry
+                if attempt + 1 < self.attempts:
+                    time.sleep(min(2.0 * (attempt + 1), 5.0))
+        if body is None:
+            raise TranslationError("TRANSLATION_FAILED",
+                                   f"translator request failed: {last_error}") from last_error
         self.calls += 1
         self.seconds += time.monotonic() - started
         usage = body.get("usage") if isinstance(body, dict) else None

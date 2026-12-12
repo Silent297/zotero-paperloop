@@ -200,12 +200,33 @@ class WriterTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "AUTH_REQUIRED")
         self.assertTrue(caught.exception.retryable)
 
-    def test_writer_without_parent_fails_loudly(self):
+    def test_unresolvable_numeric_ids_keep_the_job_pending(self):
         outcome = SimpleNamespace(status="ready", pending_write_reason=None, error=None,
-                                  parent={"itemId": None, "itemKey": None}, attachments=[])
-        with self.assertRaises(StageFailure) as caught:
+                                  parent={"itemId": None, "itemKey": "ABCD2345"},
+                                  attachments=[{"role": "original_pdf", "attachmentKey": "ORIG2345",
+                                                "attachmentId": None},
+                                               {"role": "bilingual_pdf", "attachmentKey": "BILI2345",
+                                                "attachmentId": None}])
+        with self.assertRaises(PendingWrite) as caught:
             self._writer(outcome)(job())
-        self.assertEqual(caught.exception.code, "INTERNAL_ERROR")
+        self.assertEqual(caught.exception.reason, "other")
+
+    def test_writer_resolves_numeric_ids_from_the_isolated_library(self):
+        outcome = SimpleNamespace(
+            status="ready", pending_write_reason=None, error=None,
+            parent={"itemId": None, "itemKey": "ABCD2345", "itemType": "journalArticle",
+                    "title": "A paper", "version": 7},
+            attachments=[{"role": "original_pdf", "attachmentKey": "ORIG2345", "attachmentId": None},
+                         {"role": "bilingual_pdf", "attachmentKey": "BILI2345", "attachmentId": None}])
+        resolved = {"ABCD2345": 5, "ORIG2345": 6, "BILI2345": 7}
+        current = job()
+        writer = make_writer(self.config, client=None, intent_path=self.root / "i.json",
+                             target=self.target, writer_factory=lambda: SimpleNamespace(
+                                 flush_pending=lambda *args: outcome),
+                             resolve_item_id=resolved.get)
+        item = writer(current)
+        self.assertEqual((item["itemId"], item["itemKey"]), (5, "ABCD2345"))
+        self.assertEqual([a["attachmentId"] for a in current["artifacts"]], [6, 7])
 
 
 @unittest.skipUnless(SKILL.is_dir() and shutil.which("latexmk") and shutil.which("pdflatex"),

@@ -33,4 +33,11 @@
 | `m2-arxiv-full-result.json` | `worker/validation/m2-arxiv-full/result.json`（复现脚本 [m2_full_paper_evidence.py](../../worker/tools/m2_full_paper_evidence.py)） | 整篇真实翻译：13 个正文文件、`\zh` 83、`\zhcap` 13/13、21→30 页、双 checker 通过；正文 70,909 token + 标题 12,317 token |
 | `m2-arxiv-full-page3.png` | 同上双语 PDF 第 3 页 | 目视证据：表格英文标题下方有中文，正文段落逐段追加中文 |
 
+| `m2-pipeline-result.json` | `worker/validation/m2-pipeline/result.json` | 真实 Job 写回隔离库：`ready`、父条目 `I66KY99J`（itemId 5）、双 PDF + 导航 note、重放 `reused/exists`、回读 3 个子项 |
+| `m2-replay-check.json` | `worker/validation/m2-pipeline/replay-check.json` | 同一结果包再重放两次：子项 3→3、零新增，附件 `reused/exists` |
+| `m2-pipeline-pending-write.json` | 首次写入尝试 | 失败路径：`pending_write / not_authorized`（写授权未给） |
+| `m2-pipeline-timeout-failed.json` | 第二次写入尝试 | 失败路径：标题翻译网关超时，Job `failed/translating_sections`（可重试） |
+| `m2-pipeline-zotero-stopped.json` | 第三次写入尝试 | 失败路径：`pending_write / zotero_not_running` |
+| `plugin-gate-report-blocked.json` | `worker/validation/m2-pipeline/gate-report.json` | 插件真实链路：`bridgeKind=file`，但 Zotero 路径 API 阻塞，`jobFound=false`（未标 PASS） |
+
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。
