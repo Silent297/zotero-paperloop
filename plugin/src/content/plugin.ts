@@ -9,6 +9,7 @@
 import { t } from '../i18n/zh-CN';
 import type { ScenarioId } from '../fixtures';
 import { runSpike } from '../spike/probe';
+import { runGate } from '../spike/gate';
 import { parseLifecycleAction } from '../spike/lifecycle';
 import { openWorkbench, openWorkbenchTab, openWorkbenchWindow } from './host';
 import type { HostHandle, HostOptions, OpenAttempt } from './host';
@@ -30,6 +31,7 @@ let menuRegistration: { id: string; via: 'MenuManager' } | null = null;
 let fallbackMenu: { win: ZoteroWindow; node: Element } | null = null;
 let mainWindowLoads = 0;
 let spikeStarted = false;
+let gateStarted = false;
 const hosts = new Map<ZoteroWindow, HostHandle>();
 /** Standalone workbench windows are not keyed by a Zotero main window; track them separately. */
 const windowHosts = new Set<HostHandle>();
@@ -194,6 +196,7 @@ function registerMainWindow(win: ZoteroWindow, source: RegisterSource): void {
     injectFtl(win);
     ensureMenu(win);
     maybeRunSpike(win);
+    maybeRunGate();
   } catch (error) {
     note(`main window registration failed (source=${source}): ${String(error)}`);
     try {
@@ -300,6 +303,35 @@ function maybeRunSpike(win: ZoteroWindow): void {
       }
     });
   }, 4000);
+}
+
+/**
+ * Opt-in M2 gate probe; runs only with `paperloop.gate.enabled` and a report path.
+ *
+ * It exercises the real FileBridge snapshot and the real reader, so a failure is
+ * reported as a failure instead of silently falling back to the fake bridge.
+ */
+function maybeRunGate(): void {
+  if (gateStarted) return;
+  if (pref('gate.enabled') !== true) return;
+  const reportPath = pref('gate.reportPath');
+  const jobId = pref('gate.jobId');
+  const bridgeRoot = pref('bridge.root');
+  if (typeof reportPath !== 'string' || !reportPath) return;
+  if (typeof jobId !== 'string' || !jobId) return;
+  if (typeof bridgeRoot !== 'string' || !bridgeRoot) return;
+  gateStarted = true;
+  note(`M2 gate probe armed (jobId=${jobId}, bridgeRoot=${bridgeRoot})`);
+  setTimeout(() => {
+    void runGate({ zotero: zotero(), rootURI: context?.rootURI ?? '', bridgeRoot,
+                   jobId, reportPath }).catch((error) => {
+      try {
+        zotero().logError(`PaperLoop M2 gate 兜底失败：${String(error)}`);
+      } catch {
+        /* nothing left to log with */
+      }
+    });
+  }, 6000);
 }
 
 /**

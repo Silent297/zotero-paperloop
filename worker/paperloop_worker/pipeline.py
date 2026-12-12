@@ -209,13 +209,21 @@ WriterFactory = Callable[[], LibraryWriter]
 
 
 def make_writer(config: PipelineConfig, client, intent_path: Path, target: ExpectedTarget,
-                *, writer_factory: WriterFactory | None = None) -> Writer:
-    """Commit the package and hand the live LibraryItemRef back to the Job."""
+                *, writer_factory: WriterFactory | None = None,
+                allow_authorization_prompt: bool = False) -> Writer:
+    """Commit the package and hand the live LibraryItemRef back to the Job.
+
+    ``allow_authorization_prompt`` must be True for a first write: Zotero only
+    issues a local write key after its own dialog is shown. Without it the writer
+    has no key and the Job correctly stays ``pending_write``.
+    """
 
     def write(job: dict) -> dict:
         package = package_from_job(config, job)
         writer = writer_factory() if writer_factory else LibraryWriter(
-            client, IntentStore(intent_path), correlation_id="paperloop-pipeline")
+            client, IntentStore(intent_path),
+            allow_authorization_prompt=allow_authorization_prompt,
+            correlation_id="paperloop-pipeline")
         outcome = writer.flush_pending(job["jobId"], package, target)
         if outcome.status == "pending_write":
             raise PendingWrite(outcome.pending_write_reason or "other",

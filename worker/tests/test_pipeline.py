@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
 from worker.paperloop_worker.job_runner import PendingWrite, StageFailure
@@ -155,6 +156,17 @@ class WriterTests(unittest.TestCase):
         stub = SimpleNamespace(flush_pending=lambda *args: outcome)
         return make_writer(self.config, client=None, intent_path=self.root / "intent.json",
                            target=self.target, writer_factory=lambda: stub)
+
+    def test_real_writer_gets_the_authorization_prompt_flag(self):
+        pending = SimpleNamespace(status="pending_write", pending_write_reason="not_authorized",
+                                  error=None, parent=None, attachments=[])
+        with patch("worker.paperloop_worker.pipeline.LibraryWriter") as factory:
+            factory.return_value.flush_pending.return_value = pending
+            writer = make_writer(self.config, client=None, intent_path=self.root / "i.json",
+                                 target=self.target, allow_authorization_prompt=True)
+            with self.assertRaises(PendingWrite):
+                writer(job())
+        self.assertIs(factory.call_args.kwargs["allow_authorization_prompt"], True)
 
     def test_ready_outcome_returns_live_item_and_fills_attachment_keys(self):
         outcome = SimpleNamespace(

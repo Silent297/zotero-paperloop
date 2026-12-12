@@ -121,7 +121,7 @@ def main() -> int:
     }
 
     if args.execute:
-        writer = make_writer(config, client, intent_path, target)
+        writer = make_writer(config, client, intent_path, target, allow_authorization_prompt=True)
     else:
         def writer(job: dict) -> dict:
             raise PendingWrite("not_executed", "local verification only; no Zotero write")

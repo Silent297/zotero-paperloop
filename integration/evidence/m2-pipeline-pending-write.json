@@ -1,0 +1,226 @@
+{
+  "task": "M2-0.5/M2-0.G",
+  "jobId": "job-4dd4ca7488a840a29f32e8bbe664e4a8",
+  "candidateId": "arxiv:2612.17347",
+  "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+  "serverId": "GQ8niRhtqV07",
+  "execute": true,
+  "jobBefore": {
+    "attempt": 0,
+    "candidateId": "arxiv:2612.17347",
+    "cost": null,
+    "createdAt": "2026-12-12T03:23:59.202191+00:00",
+    "error": null,
+    "idempotencyKey": "m2-pipeline-arxiv:2612.17347",
+    "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+    "jobId": "job-4dd4ca7488a840a29f32e8bbe664e4a8",
+    "kind": "build_bilingual",
+    "pendingWriteReason": null,
+    "progress": null,
+    "resultItem": null,
+    "stage": "selected",
+    "state": "queued",
+    "updatedAt": "2026-12-12T03:23:59.202191+00:00",
+    "artifacts": []
+  },
+  "intentPath": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-pipeline\\intent-job-4dd4ca7488a840a29f32e8bbe664e4a8.json",
+  "buildRoot": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-arxiv-full\\arxiv2612-full",
+  "runStatus": "pending_write",
+  "runError": null,
+  "jobAfter": {
+    "attempt": 1,
+    "candidateId": "arxiv:2612.17347",
+    "cost": null,
+    "createdAt": "2026-12-12T03:23:59.202191+00:00",
+    "error": null,
+    "idempotencyKey": "m2-pipeline-arxiv:2612.17347",
+    "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+    "jobId": "job-4dd4ca7488a840a29f32e8bbe664e4a8",
+    "kind": "build_bilingual",
+    "pendingWriteReason": "not_authorized",
+    "progress": null,
+    "resultItem": null,
+    "stage": "pending_write",
+    "state": "pending_write",
+    "updatedAt": "2026-12-12T03:27:14.845556+00:00",
+    "artifacts": [
+      {
+        "artifactId": "artifact-c474f19302e35351",
+        "attachmentId": null,
+        "attachmentKey": null,
+        "bytes": 7274673,
+        "jobId": "job-4dd4ca7488a840a29f32e8bbe664e4a8",
+        "pages": {
+          "bilingual": null,
+          "original": 21
+        },
+        "pathRef": "src/main.pdf",
+        "quality": {
+          "pagesSource": 21
+        },
+        "role": "original_pdf",
+        "sha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7",
+        "status": "ready"
+      },
+      {
+        "artifactId": "artifact-cb6920dc7445d79f",
+        "attachmentId": null,
+        "attachmentKey": null,
+        "bytes": 8063788,
+        "jobId": "job-4dd4ca7488a840a29f32e8bbe664e4a8",
+        "pages": {
+          "bilingual": 30,
+          "original": null
+        },
+        "pathRef": "build/main.pdf",
+        "quality": {
+          "captions": {
+            "insertable": 13,
+            "inserted": 13,
+            "provided": 13,
+            "required": 13,
+            "translated": true,
+            "unsupported": []
+          },
+          "counts": true,
+          "elapsedSeconds": 193.8,
+          "englishIntact": true,
+          "pagesBilingual": 30,
+          "pagesSource": 21,
+          "sections": [
+            {
+              "path": "sections/1_introduction.tex",
+              "runs": 7,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 7,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/4_proposed.tex",
+              "runs": 27,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 27,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/5_experiments.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/6_results.tex",
+              "runs": 10,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 10,
+              "translationCache": "hit"
+            },
+            {
+              "path": "sections/7_conclusion.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "main.tex",
+              "runs": 5,
+              "seconds": 0.0,
+              "skippedRuns": 2,
+              "translated": 3,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/appendix.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/benchmark_construction.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/benchmark_statistics.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/implementation.tex",
+              "runs": 19,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 19,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/llm_usage.tex",
+              "runs": 1,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 1,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/prompts.tex",
+              "runs": 6,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 6,
+              "translationCache": "hit"
+            },
+            {
+              "path": "appendix/results.tex",
+              "runs": 2,
+              "seconds": 0.0,
+              "skippedRuns": 0,
+              "translated": 2,
+              "translationCache": "hit"
+            }
+          ],
+          "status": "built",
+          "translatorUsage": {
+            "calls": 0,
+            "completionTokens": 0,
+            "promptTokens": 0,
+            "seconds": 0.0,
+            "totalTokens": 0
+          }
+        },
+        "role": "bilingual_pdf",
+        "sha256": "e17c4e22b6c4e4cf2d71a133e04a2900fd4285c014e23e0e2f88951d3341f1c8",
+        "status": "ready"
+      }
+    ]
+  },
+  "elapsedSeconds": 195.64,
+  "proseUsage": {
+    "calls": 0,
+    "promptTokens": 0,
+    "completionTokens": 0,
+    "totalTokens": 0,
+    "seconds": 0.0
+  },
+  "captionUsage": {
+    "calls": 11,
+    "promptTokens": 2685,
+    "completionTokens": 10048,
+    "totalTokens": 12733,
+    "seconds": 166.04
+  }
+}
