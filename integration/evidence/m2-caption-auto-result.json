@@ -1,0 +1,75 @@
+{
+  "task": "M2-0.4b-1",
+  "generatedAt": "2026-12-12T10:25:00.473015+08:00",
+  "skillRoot": "C:\\Users\\35150\\Desktop\\Research\\.dsh\\skills\\paper-bilingual-tex",
+  "sourceDir": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-caption\\work\\src_caption",
+  "translator": "deterministic fake (not a real LLM); prose and caption both fake",
+  "scan": {
+    "total": 1,
+    "matches": [
+      {
+        "path": "sections/intro.tex",
+        "line": 7,
+        "text": "A synthetic caption for testing.",
+        "fragment": "\\caption{A synthetic caption for testing.}"
+      }
+    ],
+    "unsupported": []
+  },
+  "built": {
+    "status": "built",
+    "pagesSource": 1,
+    "pagesBilingual": 1,
+    "checks": {
+      "counts": true,
+      "english": true
+    },
+    "captions": {
+      "required": 1,
+      "insertable": 1,
+      "provided": 1,
+      "inserted": 1,
+      "translated": true,
+      "unsupported": []
+    },
+    "zhcapInSectionTex": true,
+    "zhcapCountInBuild": 1,
+    "cjkFontSpansSource": 0,
+    "cjkFontSpansBilingual": 4,
+    "cjkFontsBilingual": [
+      "SimSun"
+    ],
+    "cjkCharsInBilingualPdf": 22,
+    "captionChineseRendered": true,
+    "pageImage": {
+      "rendered": true,
+      "path": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-caption\\bilingual-page1.png",
+      "sha256": "f8b68e0f7888fdfd5e0611f0653859846a9a05e66a67543ab49e05355ac9e79d"
+    },
+    "bilingualPdf": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-caption\\work\\caption-auto\\build\\main.pdf",
+    "addCaptionsLog": "[captions] exit=0 cmd=['C:\\\\Python314\\\\python.exe', '-B', 'C:\\\\Users\\\\35150\\\\Desktop\\\\Research\\\\.dsh\\\\skills\\\\paper-bilingual-tex\\\\scripts\\\\add_captions.py', 'C:\\\\Users\\\\35150\\\\Desktop\\\\Agentic Coding\\\\zotero-daily-paper\\\\worker\\\\validation\\\\m2-caption\\\\work\\\\caption-auto\\\\_work\\\\captions.tsv', '--root', 'C:\\\\Users\\\\35150\\\\Desktop\\\\Agentic Coding\\\\zotero-daily-paper\\\\worker\\\\validation\\\\m2-caption\\\\work\\\\caption-auto\\\\build'] stdout='插入 1/1 个文件内的标题组\\n' stderr=''"
+  },
+  "degradedWithoutCaptionTranslator": {
+    "status": "degraded",
+    "captions": {
+      "required": 1,
+      "insertable": 1,
+      "provided": 0,
+      "inserted": 0,
+      "translated": false,
+      "unsupported": []
+    },
+    "zhcapCountInBuild": 0
+  },
+  "miss": {
+    "raised": true,
+    "code": "CAPTION_INCOMPLETE",
+    "stage": "translating_captions",
+    "message": "caption insertion mismatch 插入 0/1 for 1 row(s): 插入 0/1 个文件内的标题组\n  未命中: sections/intro.tex | A fragment that is not in any caption\n"
+  },
+  "realGatewayCaptionTranslation": {
+    "attempted": false,
+    "reason": "PAPERLOOP_TRANSLATOR_URL not set in this shell"
+  },
+  "pdfTextLayerNote": "pypdf/pymupdf decode the SimSun runs as mojibake because the ctex PDF has no CJK ToUnicode map; captionChineseRendered is derived from CJK font runs (source 0 -> bilingual > 0) plus the rendered page image, which was inspected visually."
+}

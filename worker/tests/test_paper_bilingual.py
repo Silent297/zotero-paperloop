@@ -3,6 +3,8 @@
 The translator is deterministic and fake, but scaffold/build/patch/compile/checkers
 are the real skill scripts and real pdflatex. This proves the orchestration without
 claiming that a real paper's translation quality was evaluated.
+
+Caption extraction runs without TeX: it only reads ``src/**/*.tex``.
 """
 from __future__ import annotations
 
@@ -12,7 +14,12 @@ import unittest
 from pathlib import Path
 
 from worker.paperloop_worker.contracts import PROJECT_ROOT
-from worker.paperloop_worker.paper_bilingual import BuildSpec, PaperBilingualBuilder
+from worker.paperloop_worker.paper_bilingual import (
+    BuildFailure,
+    BuildSpec,
+    PaperBilingualBuilder,
+    scan_captions,
+)
 
 SKILL = Path(r"C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex")
 MINI = Path(__file__).parent / "data/tex_mini"
@@ -21,6 +28,52 @@ MINI = Path(__file__).parent / "data/tex_mini"
 def fake_translator(dump: str, relative: str) -> list[str]:
     count = dump.count("### [")
     return ["这是中文译文。"] * count
+
+
+def fake_caption_translator(captions: list[str], relative: str) -> list[str]:
+    return ["这是测试标题。" for _ in captions]
+
+
+class CaptionExtractionTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def _write(self, relative: str, text: str) -> Path:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_nested_braces_comments_and_caption_variants(self):
+        self._write("sections/a.tex", "\n".join([
+            r"\caption{A \textbf{nested} caption with \{braces\}.}",
+            r"% \caption{A commented caption that must be skipped.}",
+            r"\captionof{table}{A table caption.}",
+            r"\caption[short]{A long caption.}",
+        ]))
+        scan = scan_captions(self.root)
+        self.assertEqual(len(scan.matches), 3)
+        self.assertEqual(scan.matches[0].text, r"A \textbf{nested} caption with \{braces\}.")
+        self.assertEqual(scan.matches[0].fragment,
+                         r"\caption{A \textbf{nested} caption with \{braces\}.}")
+        self.assertEqual(scan.matches[1].text, "A table caption.")
+        self.assertEqual(scan.matches[2].text, "A long caption.")
+        self.assertFalse(any("commented" in item.text for item in scan.matches))
+
+    def test_unnumbered_and_multiline_captions_are_unsupported_not_guessed(self):
+        self._write("main.tex", "\n".join([
+            r"\caption*{Unnumbered.}",
+            r"\caption{A caption that",
+            r"continues on the next line.}",
+        ]))
+        scan = scan_captions(self.root)
+        self.assertEqual(len(scan.matches), 0)
+        reasons = [item["reason"] for item in scan.unsupported]
+        self.assertIn("unnumbered", reasons)
+        self.assertIn("multi-line", reasons)
+        self.assertEqual(scan.total, 2)
 
 
 @unittest.skipUnless(SKILL.is_dir() and shutil.which("latexmk") and shutil.which("pdflatex"),
@@ -74,7 +127,8 @@ class PaperBilingualTests(unittest.TestCase):
                          source_dir=self._caption_source(), main_tex="main.tex")
         result = PaperBilingualBuilder(spec, fake_translator).run()
         self.assertEqual(result.status, "degraded")
-        self.assertGreater(result.captions["required"], 0)
+        self.assertEqual(result.captions["required"], 1)
+        self.assertEqual(result.captions["inserted"], 0)
         self.assertFalse(result.captions["translated"])
 
     def test_translated_caption_is_inserted_and_ready(self):
@@ -87,6 +141,36 @@ class PaperBilingualTests(unittest.TestCase):
         self.assertEqual(result.status, "built")
         self.assertTrue(result.captions["translated"])
         self.assertIn("\\zhcap{这是测试标题。}", (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
+
+    def test_auto_caption_translation_builds_and_inserts_zhcap(self):
+        source = self._caption_source()
+        scan = scan_captions(source)
+        self.assertEqual(len(scan.matches), 1)
+        self.assertEqual(scan.matches[0].path, "sections/intro.tex")
+        self.assertEqual(scan.matches[0].text, "A synthetic caption for testing.")
+        spec = BuildSpec(name="caption-auto", out_root=self.root, skill_root=SKILL,
+                         source_dir=source, main_tex="main.tex",
+                         caption_translator=fake_caption_translator)
+        result = PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(result.status, "built")
+        self.assertEqual(result.captions["required"], 1)
+        self.assertEqual(result.captions["insertable"], 1)
+        self.assertEqual(result.captions["provided"], 1)
+        self.assertEqual(result.captions["inserted"], 1)
+        self.assertTrue(result.captions["translated"])
+        self.assertEqual(result.captions["unsupported"], [])
+        self.assertIn("\\zhcap{这是测试标题。}", (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
+
+    def test_caption_insertion_miss_fails_with_caption_incomplete(self):
+        spec = BuildSpec(
+            name="caption-miss", out_root=self.root, skill_root=SKILL,
+            source_dir=self._caption_source(), main_tex="main.tex",
+            captions=(("sections/intro.tex", "A fragment that is not in any caption", "中文"),),
+        )
+        with self.assertRaises(BuildFailure) as caught:
+            PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(caught.exception.code, "CAPTION_INCOMPLETE")
+        self.assertEqual(caught.exception.stage, "translating_captions")
 
 
 if __name__ == "__main__":

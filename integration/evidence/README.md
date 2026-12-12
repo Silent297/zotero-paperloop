@@ -25,5 +25,7 @@
 | `m2-codex-translator-attempt.json` | 2026-12-12 真实 Codex 调用记录 | 适配器单测通过；真实 Codex 调用 MCP error/超时，未产出译文 |
 | `m2-tex-real-llm-result.json` | `worker/validation/m2-tex-real-llm/result.json` | 真实 OpenAI-compatible 本地网关翻译迷你文档：1→1 页，双 checker 通过；仍非真实论文 |
 | `m2-arxiv-scaffold-result.json` | `worker/validation/m2-arxiv-scaffold/arxiv2612/result.json` | 真实 arXiv `2612.17347` scaffold/build/双 checker：21→22 页；`skip_translation`，无中文内容 |
+| `m2-caption-auto-result.json` | `worker/validation/m2-caption/result.json`（复现脚本 [worker/tools/m2_caption_evidence.py](../../worker/tools/m2_caption_evidence.py)） | M2-0.4b-1 caption 自动链路：1 个 caption 提取→fake 翻译→`插入 1/1`→`\zhcap`→`built`，1→1 页双 checker；缺翻译 `degraded`；错误 fragment 抛 `CAPTION_INCOMPLETE`。翻译为确定性 fake，非真实 LLM |
+| `m2-caption-page1.png` | 同上双语 PDF 第 1 页（150dpi 渲染） | 目视证据：英文 caption 下方有中文「图 1：…」。PDF 文本层是 ctex 缺 CJK ToUnicode 的乱码，只能靠字形/渲染确认 |
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。
