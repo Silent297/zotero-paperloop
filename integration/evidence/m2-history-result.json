@@ -1,0 +1,201 @@
+{
+  "task": "M2-4",
+  "snapshotCheck": {
+    "pipeline": {
+      "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+      "hashMatchesRow": true,
+      "candidates": 2
+    },
+    "scheduler": {
+      "issueId": "issue-2026-12-12-m2-scheduler-evidence-490ba192",
+      "hashMatchesRow": true,
+      "candidates": 1
+    }
+  },
+  "history": [
+    {
+      "ledger": "pipeline",
+      "issues": [
+        {
+          "issueId": "issue-2026-12-11-live-demo-9121fcf9",
+          "localDate": "2026-12-11",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "live-demo",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-11T12:02:47+00:00",
+          "snapshotHash": "9121fcf9450549edbb62b5594736309a8863f70e2effe700c5f5b322d9baa3e8",
+          "isStale": false,
+          "candidateCount": 2,
+          "gatePassedCount": 2
+        }
+      ]
+    },
+    {
+      "ledger": "scheduler",
+      "issues": [
+        {
+          "issueId": "issue-2026-12-12-m2-scheduler-evidence-490ba192",
+          "localDate": "2026-12-12",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-evidence",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-12T02:00:00+00:00",
+          "snapshotHash": "490ba1929784a5e41142e8a4a6db601dfbf9ab00deb9ddb940cf6204b86608b3",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        },
+        {
+          "issueId": "issue-2026-12-12-m2-scheduler-bounded-c01594af",
+          "localDate": "2026-12-12",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-bounded",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-12T02:00:00+00:00",
+          "snapshotHash": "c01594afd0285e455c3f14b46bd691bdddaf1bb468461c02f5badc78741d57d3",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        },
+        {
+          "issueId": "issue-2026-12-11-m2-scheduler-evidence-0b606fa3",
+          "localDate": "2026-12-11",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-evidence",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-12T02:00:00+00:00",
+          "snapshotHash": "0b606fa324f3cbbb15329f877297da7dc64f5162fce5158dd55ebfa6028fba6f",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        },
+        {
+          "issueId": "issue-2026-12-11-m2-scheduler-bounded-bace4652",
+          "localDate": "2026-12-11",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-bounded",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-12T02:00:00+00:00",
+          "snapshotHash": "bace4652c6fd4eed4f2d1c545d798e7c3bc70a8603adf14221281af0958070a2",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        },
+        {
+          "issueId": "issue-2026-12-10-m2-scheduler-evidence-4700baa1",
+          "localDate": "2026-12-10",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-evidence",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-12T02:00:00+00:00",
+          "snapshotHash": "4700baa1bb5aeda9622600bde158c7cdcb348ab7a00519356521dd3ea0fc09b8",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        },
+        {
+          "issueId": "issue-2026-12-09-m2-scheduler-evidence-f0eea9d9",
+          "localDate": "2026-12-09",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-evidence",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-09T02:00:00+00:00",
+          "snapshotHash": "f0eea9d938acaa0a5574fc3d2eb03580c7c7b4984328dea5c79254a9200a6c43",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        },
+        {
+          "issueId": "issue-2026-12-01-m2-scheduler-bounded-2faed1f6",
+          "localDate": "2026-12-01",
+          "timeZone": "Asia/Shanghai",
+          "profileId": "m2-scheduler-bounded",
+          "profileVersion": "profile-v1",
+          "generatedAt": "2026-12-01T02:00:00+00:00",
+          "snapshotHash": "2faed1f69cd843526207fede87eecd374baf827905d3eb8dd4216cb1529ceb6d",
+          "isStale": false,
+          "candidateCount": 1,
+          "gatePassedCount": 0
+        }
+      ]
+    }
+  ],
+  "queues": {
+    "machine": [
+      {
+        "jobId": "job-01c584d7cefc44f091875fe53551a278",
+        "state": "ready",
+        "stage": "ready",
+        "kind": "build_bilingual",
+        "candidateId": "arxiv:2612.17347"
+      },
+      {
+        "jobId": "job-schedule-flush-1",
+        "state": "ready",
+        "stage": "ready",
+        "kind": "build_bilingual",
+        "candidateId": "arxiv:2612.17347"
+      }
+    ],
+    "reading": [
+      {
+        "position": 1,
+        "targetKind": "candidate",
+        "targetId": "arxiv:2612.17347",
+        "addedAt": "2026-12-12T06:18:54.405884+00:00",
+        "note": "read this week"
+      }
+    ]
+  },
+  "feedback": {
+    "feedbackId": "fb-m2-4",
+    "stored": {
+      "appliedToProfile": false,
+      "clientTime": "2026-12-12T06:18:19.536002+00:00",
+      "feedbackId": "fb-m2-4",
+      "idempotencyKey": "m2-4-feedback-1",
+      "kind": "rating",
+      "rating": 5,
+      "reason": "benchmark paper we wanted",
+      "target": {
+        "id": "arxiv:2612.17347",
+        "kind": "candidate"
+      }
+    },
+    "profileUntouchedBySubmit": true,
+    "applicationsBefore": []
+  },
+  "applied": {
+    "feedbackId": "fb-m2-4",
+    "profileVersionBefore": "profile-v1",
+    "profileVersionAfter": "profile-v1+fb-m2-4",
+    "appliedBy": "user",
+    "keywordsLearned": false
+  },
+  "profileAfter": {
+    "version": "profile-v1+fb-m2-4",
+    "topicsUnchanged": true,
+    "appliedFeedback": [
+      {
+        "feedbackId": "fb-m2-4",
+        "kind": "rating",
+        "target": {
+          "id": "arxiv:2612.17347",
+          "kind": "candidate"
+        },
+        "appliedBy": "user",
+        "appliedAt": "2026-12-12T06:18:54.409401+00:00",
+        "reason": "benchmark paper we wanted"
+      }
+    ],
+    "applications": [
+      {
+        "feedbackId": "fb-m2-4",
+        "appliedAt": "2026-12-12T06:18:54.409411+00:00",
+        "appliedBy": "user",
+        "profileVersionBefore": "profile-v1",
+        "profileVersionAfter": "profile-v1+fb-m2-4"
+      }
+    ]
+  }
+}

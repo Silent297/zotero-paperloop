@@ -166,6 +166,13 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - **stale**：`version_changed` 比较构建时记录的版本与更新日期；`mark_stale` 把双语 artifact 置为 `stale` 并让 Job 离开 `ready`（契约无 stale Job 态，用 `degraded` 承载，精确含义在 artifact 上）。
 - 证据 [m2-multi-source-result.json](../integration/evidence/m2-multi-source-result.json)：真实 OpenAlex 抓取 5 条；同 DOI 的 arXiv+OpenAlex 合并为 1 条（`matchedOn=doi`）；两个来源的候选均合规；版本 v1→v2 使 artifact `stale`、Job `degraded`。Worker **170/170**。
 
+### M2-4 历史与反馈（2026-12-12 完成）
+
+- **历史日报**：`issue_history` 只读 ledger 里存下的 issue（按日期倒序，含 `snapshotHash`/候选计数/过门数），`issue_snapshot` 原样返回当天快照，不重算。
+- **阅读队列 ≠ 机器队列**：ledger v4 新增私有 `reading_queue`（用户显式加入、幂等、可移除），`queues()` 把 Job 队列与阅读队列并列输出，互不推导。
+- **显式反馈**：`feedback.submit` 仍恒为 `appliedToProfile=false`；只有显式调用 `apply_feedback_to_profile(feedback_id, profile, applied_by=...)` 才生效——它**不学习任何关键词**，只做 profile 版本号跃迁并记录应用者与原反馈，同一 feedback 二次应用被拒。
+- 证据 [m2-history-result.json](../integration/evidence/m2-history-result.json)：两个真实 ledger 的历史（1+7 期，`hashMatchesRow=true`）；机器队列 2 个 Job、阅读队列 1 项；submit 后 profile 未变；显式应用后 `profile-v1 → profile-v1+fb-m2-4`、`topicsUnchanged=true`。Worker **179/179**。
+
 ## 4. M2-1 至 M2-4 的验收要点
 
 | 阶段 | 必须证明 |

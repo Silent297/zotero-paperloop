@@ -46,4 +46,6 @@
 
 | `m2-multi-source-result.json` | `worker/validation/m2-multi-source/result.json`（脚本 [m2_multi_source_evidence.py](../../worker/tools/m2_multi_source_evidence.py)） | M2-3：真实 OpenAlex 抓取 5 条；同 DOI 跨源合并为 1 条（`matchedOn=doi`，arXiv 优先）；两源候选均通过 v0.1 校验；v1→v2 使 artifact `stale`、Job `degraded` |
 
+| `m2-history-result.json` | `worker/validation/m2-history/result.json`（脚本 [m2_history_evidence.py](../../worker/tools/m2_history_evidence.py)） | M2-4：两个真实 ledger 的历史（快照哈希一致）；机器队列 2 Job / 阅读队列 1 项；submit 不改画像；显式应用 `profile-v1 → profile-v1+fb-m2-4` 且 topics 未变 |
+
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

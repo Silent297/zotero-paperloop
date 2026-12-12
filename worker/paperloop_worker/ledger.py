@@ -48,7 +48,17 @@ _MIGRATION_3 = (
     """CREATE TABLE checkpoints (job_id TEXT PRIMARY KEY REFERENCES jobs(id),
         next_stage TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL)""",
 )
-SCHEMA_VERSION = 3
+# M2-4: the user's reading queue is deliberately not the Job queue, and only an
+# explicit call may mark a feedback as applied to the scoring profile.
+_MIGRATION_4 = (
+    """CREATE TABLE reading_queue (position INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_kind TEXT NOT NULL, target_id TEXT NOT NULL, added_at TEXT NOT NULL,
+        note TEXT, UNIQUE (target_kind, target_id))""",
+    """CREATE TABLE profile_applied (feedback_id TEXT PRIMARY KEY, applied_at TEXT NOT NULL,
+        applied_by TEXT NOT NULL, profile_version_before TEXT NOT NULL,
+        profile_version_after TEXT NOT NULL)""",
+)
+SCHEMA_VERSION = 4
 
 
 def now() -> str:
@@ -78,6 +88,11 @@ class Ledger:
                         self.db.execute(statement)
                     self.db.execute("PRAGMA user_version = 3")
                     version = 3
+                if version == 3:
+                    for statement in _MIGRATION_4:
+                        self.db.execute(statement)
+                    self.db.execute("PRAGMA user_version = 4")
+                    version = 4
                 if version != SCHEMA_VERSION:
                     raise RuntimeError(f"Unsupported SQLite ledger version {version}")
         except BaseException:
@@ -223,6 +238,59 @@ class Ledger:
             self._write_job(job)
             self.emit("job.updated", self.job_payload(job))
             return job
+
+    # ---- M2-4 reading queue and explicit profile application -------------
+    def enqueue_reading(self, target_kind: str, target_id: str, *,
+                        note: str | None = None, at: str | None = None) -> dict:
+        if target_kind not in {"candidate", "item", "job", "issue"}:
+            raise ContractError("reading queue accepts candidate/item/job/issue")
+        stamp = at or now()
+        with self.transaction():
+            row = self.db.execute(
+                "SELECT position FROM reading_queue WHERE target_kind = ? AND target_id = ?",
+                (target_kind, target_id)).fetchone()
+            if row:
+                return {"position": row[0], "added": False}
+            cursor = self.db.execute(
+                "INSERT INTO reading_queue (target_kind, target_id, added_at, note) VALUES (?, ?, ?, ?)",
+                (target_kind, target_id, stamp, note))
+            return {"position": cursor.lastrowid, "added": True}
+
+    def dequeue_reading(self, target_kind: str, target_id: str) -> bool:
+        with self.transaction():
+            return self.db.execute(
+                "DELETE FROM reading_queue WHERE target_kind = ? AND target_id = ?",
+                (target_kind, target_id)).rowcount == 1
+
+    def reading_queue(self) -> list[dict]:
+        return [{"position": row[0], "targetKind": row[1], "targetId": row[2],
+                 "addedAt": row[3], "note": row[4]}
+                for row in self.db.execute(
+                    "SELECT position, target_kind, target_id, added_at, note "
+                    "FROM reading_queue ORDER BY position")]
+
+    def record_profile_application(self, feedback_id: str, *, applied_by: str,
+                                  before: str, after: str, at: str | None = None) -> bool:
+        """Record an explicit profile application; a repeat application is refused."""
+        stamp = at or now()
+        with self.transaction():
+            if self.db.execute("SELECT 1 FROM profile_applied WHERE feedback_id = ?",
+                               (feedback_id,)).fetchone():
+                return False
+            self.db.execute("INSERT INTO profile_applied VALUES (?, ?, ?, ?, ?)",
+                            (feedback_id, stamp, applied_by, before, after))
+            return True
+
+    def profile_applications(self) -> list[dict]:
+        return [{"feedbackId": row[0], "appliedAt": row[1], "appliedBy": row[2],
+                 "profileVersionBefore": row[3], "profileVersionAfter": row[4]}
+                for row in self.db.execute(
+                    "SELECT feedback_id, applied_at, applied_by, profile_version_before, "
+                    "profile_version_after FROM profile_applied ORDER BY applied_at")]
+
+    def feedback(self, feedback_id: str) -> dict | None:
+        row = self.db.execute("SELECT data FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
+        return json.loads(row[0]) if row else None
 
     # ---- M2-2c checkpoints and retry ------------------------------------
     def save_checkpoint(self, job_id: str, next_stage: str, data: dict | None = None,
