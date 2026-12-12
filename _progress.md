@@ -59,7 +59,7 @@
 
 ## M2 复核实测（T0252）
 
-- [x] Reader 实机复核：隔离实例中原版 `QI3K8R9B`（21 页，1/21，纯英文）与双语 `QQ9CVS8I`（30 页，9/30，中文对照）均在真实 Reader 中渲染；Zotero 10 复用单个 Reader 标签，`readerTabs` 探测不可靠 — 2026-12-12 by dsh:lead → `integration/evidence/m2-reader-verification.json`
+- [x] Reader 实机复核：隔离实例中原版 `QI3K8R9B`（21 页）与双语 `QQ9CVS8I`（30 页，9/30 中文对照）均在真实 Reader 中渲染；用户确认只需单个双语对照标签，不要求双标签；Zotero 10 复用单标签，`readerTabs` 探测不可靠 — 2026-12-12 by dsh:lead → `integration/evidence/m2-reader-verification.json`
 - [x] gate 探针关闭：`gate.enabled=false`、`reportPath` 恢复；重启后无 Reader 自动打开，历史 gate 报告未重写 — 2026-12-12 by dsh:lead → `integration/evidence/m2-gate-probe-disabled.png`
 - [x] 证据提升与索引修正：新增 Reader/gate 证据 8 项；`evidence/README.md` 补成功版 gate 报告并注明阻塞版未归档 — 2026-12-12 by dsh:lead → `integration/evidence/README.md`
 - [x] 验收文档回写：M2 总验收附条件 1 关闭；0.G 追加复核补记 — 2026-12-12 by dsh:lead → `integration/M2_FINAL_ACCEPTANCE.md`、`integration/M2_ACCEPTANCE.md`

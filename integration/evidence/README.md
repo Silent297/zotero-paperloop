@@ -40,7 +40,7 @@
 | `m2-pipeline-zotero-stopped.json` | 第三次写入尝试 | 失败路径：`pending_write / zotero_not_running` |
 | `plugin-gate-report.json` | `worker/validation/m2-pipeline/gate-report.json` | 插件真实链路：`bridgeKind=file`、`jobFound=true`、按 attachmentId 6/7 打开双 PDF；`readerTabs` 为空（原因见下方 Reader 复核） |
 | `m2-gate-rerun-report.json` | `integration/zotero-m1/data/reader-verification/gate-report.json`（2026-12-12 复跑） | gate 复跑：`jobFound=true`、两角色 `settled=ok`；`readerTabs` 仍为 `[]`，说明该内部探测不可靠 |
-| `m2-reader-verification.json` | `integration/zotero-m1/data/reader-verification/reader-verification.json` | Reader 实机复核：原版 1/21、双语 9/30 均真实渲染；Zotero 10 复用单 Reader 标签；探针关闭后重启无自动打开 |
+| `m2-reader-verification.json` | `integration/zotero-m1/data/reader-verification/reader-verification.json` | Reader 实机复核：双语 9/30 正常渲染，原版 1/21 也已单独验证；用户确认只需单个双语对照标签；探针关闭后重启无自动打开 |
 | `m2-reader-original-page1.png` | 同上 | 目视：原版第 1/21 页，纯英文 |
 | `m2-reader-bilingual-page9.png` | 同上 | 目视：双语第 9/30 页，英文段落后逐段中文 |
 | `m2-reader-bilingual-reopened.png` | 同上 | 先开原版再开双语：同一 Reader 标签内显示 9/30，佐证单标签复用 |

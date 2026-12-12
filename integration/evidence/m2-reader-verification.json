@@ -153,5 +153,6 @@
     "12-second-child.png": "m2-reader-attachment-bilingual-30p.png",
     "gate-report.json": "m2-gate-rerun-report.json",
     "23-probe-disabled.png": "m2-gate-probe-disabled.png"
-  }
+  },
+  "requirementDecision": "用户 2026-12-12 确认：只需打开一个双语对照 Reader 标签，不要求两个标签页并存。"
 }

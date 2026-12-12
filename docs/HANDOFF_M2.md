@@ -16,7 +16,7 @@ T0251 已结项（原结项事件 `E0656`），DSH 的 M2 目标已完成。历�
 | [真实整篇翻译](../integration/evidence/m2-arxiv-full-result.json) · [渲染页](../integration/evidence/m2-arxiv-full-page3.png) | 21→30 页，83 段 `\zh`，13/13 个 `\zhcap`，双 checker 通过。正文 70,909 token，标题 12,317 token，构建约 856 秒。 |
 | [隔离写回](../integration/evidence/m2-pipeline-result.json) · [重放](../integration/evidence/m2-replay-check.json) | Job `job-01c584d7cefc44f091875fe53551a278` 到达 `ready`。父条目 `I66KY99J`（ID `5`），原文 `QI3K8R9B`（ID `6`），双语 `QQ9CVS8I`（ID `7`），导航 note `8VRN3PPT`。重放两次，子项保持 3 个，两份 PDF 均为 `reused/exists`。 |
 | [插件读取](../integration/evidence/plugin-gate-report.json) · [0.G 验收](../integration/M2_ACCEPTANCE.md) | 真实 FileBridge 读到 `ready` Job，两个阅读器调用均返回成功并记录 `openedKeys`。`readerTabs` 为空是内部探测限制，已由下一行的实机截图解释。 |
-| [Reader 实机复核](../integration/evidence/m2-reader-verification.json) · [原版页](../integration/evidence/m2-reader-original-page1.png) · [双语页](../integration/evidence/m2-reader-bilingual-page9.png) | 原版 `QI3K8R9B`（21 页，1/21，纯英文）与双语 `QQ9CVS8I`（30 页，9/30，中文对照）均真实渲染；Zotero 10 复用单个 Reader 标签；gate 探针已关闭并重启验证无自动打开。 |
+| [Reader 实机复核](../integration/evidence/m2-reader-verification.json) · [双语页](../integration/evidence/m2-reader-bilingual-page9.png) · [原版页](../integration/evidence/m2-reader-original-page1.png) | 双语 `QQ9CVS8I`（30 页，9/30，中文对照）真实渲染；用户确认只需单个双语对照标签，不要求双标签；原版 `QI3K8R9B`（21 页，1/21）也已单独验证。Zotero 10 复用单个 Reader 标签，符合要求；gate 探针已关闭并重启验证无自动打开。 |
 | [调度与 flush](../integration/evidence/m2-scheduler-result.json) · [恢复](../integration/evidence/m2-recovery-result.json) | 同日 tick 和停机补跑使用合成来源。隔离库中的 `pending_write` 复用测试 Job 通过真实 `LibraryWriter` 到达 `ready`。checkpoint、重试上限和阶段边界超时用离线注入阶段验证。 |
 | [多源](../integration/evidence/m2-multi-source-result.json) · [历史与反馈](../integration/evidence/m2-history-result.json) | OpenAlex 实际抓取 5 条。跨源合并和 v1→v2 失效为合成场景。历史从已有 Worker ledger 回读，反馈应用在画像副本上演练，只变更版本和归因记录。 |
 
@@ -60,7 +60,7 @@ $db | Select-Object Length, LastWriteTimeUtc
 
 ## 下一阶段优先复核
 
-1. ~~隔离实机可用性~~ **已完成（2026-12-12，T0252）**：原版 1/21、双语 9/30 均截图确认；附件 ID 6/`QI3K8R9B` 与 7/`QQ9CVS8I`。Zotero 10 复用单个 Reader 标签，未出现两个标签同时存在；gate 探针已关闭，重启无自动打开。证据见 [m2-reader-verification.json](../integration/evidence/m2-reader-verification.json)。若产品要求“双标签并存”，需另查 Zotero 10 的打开设置。
+1. ~~隔离实机可用性~~ **已完成（2026-12-12，T0252）**：用户确认只需打开一个双语对照标签，不要求两个标签页；双语 9/30 截图确认，原版 1/21 也已单独验证。附件 ID 6/`QI3K8R9B` 与 7/`QQ9CVS8I`。Zotero 10 复用单个 Reader 标签，符合要求；gate 探针已关闭，重启无自动打开。证据见 [m2-reader-verification.json](../integration/evidence/m2-reader-verification.json)。
 2. **常规运行入口**。当前 CLI 没有后台调度守护命令，`Scheduler.tick` 和真实 flush 在验证脚本中调用。启用前要接通正常 Worker 入口，验证退出重启、同日并发 tick 和启动补跑。Bridge 当前在命令事务中调用可选 flush，接入前应验证外部写入成功但 ACK 未落盘时重放的行为，并验证实际写入与作用域绑定。
 3. **并发恢复及预算**。现有时间预算和心跳在阶段边界执行，货币、token、turn 的硬上限及长调用的中途取消尚无端到端证据。补测租约过期后旧 owner 无法再提交、写入阶段恢复、重试作用域和 Job/续跑点的原子性。
 4. **来源版本与用户入口**。OpenAlex 可通过 `extra_fetches` 注入 tick，默认仍走单源。验证常规运行中的版本查询、构建版本落盘与 `stale` 联动。历史、阅读队列和显式反馈已有 Worker 接口，常规插件界面入口和联验需独立确认。

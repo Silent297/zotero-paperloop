@@ -78,7 +78,7 @@ python -B integration/verify_default_db_unchanged.py
 
 ## 8. 2026-12-12 复核补记
 
-- **双 PDF 打开已做截图级确认**：隔离实例中原版 `QI3K8R9B`（21 页，1/21，纯英文）与双语 `QQ9CVS8I`（30 页，9/30，中文对照）均在真实 Reader 中渲染；证据见 [m2-reader-verification.json](evidence/m2-reader-verification.json)、[原版页](evidence/m2-reader-original-page1.png)、[双语页](evidence/m2-reader-bilingual-page9.png)。
-- **单 Reader 标签**：Zotero 10 在该实例中复用同一个 Reader 标签，打开第二个 PDF 会替换当前文档。§6.1 的 `readerTabs` 为空应解释为 `Zotero_Tabs._tabs` 探测不可靠，而非打开失败。
+- **验收要求已满足**：用户确认只需打开一个双语对照 Reader 标签，不要求两个标签页。实测双语 `QQ9CVS8I` 显示 9/30、中文对照正常；原版 `QI3K8R9B` 也单独验证可打开（1/21），但不是验收必需。证据见 [m2-reader-verification.json](evidence/m2-reader-verification.json)、[双语页](evidence/m2-reader-bilingual-page9.png)、[原版页](evidence/m2-reader-original-page1.png)。
+- **单 Reader 标签符合要求**：Zotero 10 在该实例中复用同一个 Reader 标签，打开第二个 PDF 会替换当前文档；这正是“单标签”验收所期望的行为。§6.1 的 `readerTabs` 为空应解释为 `Zotero_Tabs._tabs` 探测不可靠，而非打开失败。
 - **gate 探针已关闭**：`extensions.zotero.paperloop.gate.enabled=false`；重启后无 Reader 自动打开，gate 报告未重写。见 [m2-gate-probe-disabled.png](evidence/m2-gate-probe-disabled.png) 与 [m2-gate-rerun-report.json](evidence/m2-gate-rerun-report.json)。
 - 本节只作补记，不改写 §1 的 0.G 结论。

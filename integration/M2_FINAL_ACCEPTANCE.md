@@ -7,7 +7,7 @@
 
 M2 的每个里程碑都有真实或隔离证据；默认文库未被触碰；每日调度**默认关闭**，需用户单独授权后才可启用。
 
-> 2026-12-12 补记：附条件 1（双 PDF 打开）已通过 Reader 实机截图复核，详见 §5；其余附条件不变。
+> 2026-12-12 补记：附条件 1 已关闭。用户确认验收只要求“打开一个双语对照 Reader 标签”，不要求两个标签页并存；实测双语 9/30 正常渲染，详见 §5。其余附条件不变。
 
 ## 2. 里程碑与证据
 
@@ -54,7 +54,7 @@ ScheduleConfig().enabled → False
 
 ## 5. 附条件与已知限制（不掩盖）
 
-1. **双 PDF 打开（2026-12-12 已复核）**：原版 1/21 与双语 9/30 均在真实 Reader 中渲染，截图见 [m2-reader-original-page1.png](evidence/m2-reader-original-page1.png) 与 [m2-reader-bilingual-page9.png](evidence/m2-reader-bilingual-page9.png)。Zotero 10 在本实例中复用单个 Reader 标签，打开第二个 PDF 会替换当前文档，因此“两个标签同时存在”不成立；但两个 PDF 均可正常打开与显示。`Zotero_Tabs._tabs` 仍返回空，不能作为“未打开”的证据。详见 [m2-reader-verification.json](evidence/m2-reader-verification.json)。
+1. **Reader 打开（2026-12-12 已关闭）**：验收要求为用户确认的“打开一个双语对照标签即可”，不要求两个标签页并存。实测双语 `QQ9CVS8I` 在真实 Reader 中显示第 9/30 页，中文对照正常，截图见 [m2-reader-bilingual-page9.png](evidence/m2-reader-bilingual-page9.png)；原版 `QI3K8R9B` 也单独验证可打开（1/21，见 [m2-reader-original-page1.png](evidence/m2-reader-original-page1.png)），但不是验收必需。Zotero 10 复用单个 Reader 标签，正好符合该要求；`Zotero_Tabs._tabs` 返回空仍属探测限制，不作为失败依据。详见 [m2-reader-verification.json](evidence/m2-reader-verification.json)。
 2. **租约/预算错误码**：v0.1 `ErrorInfo` 无租约或预算码，回收原因写入事件，预算超限以 `INTERNAL_ERROR` + `retryable=false` 表示；新增枚举需要 fixture 与影响分析。
 3. **stale Job 状态**：契约无 `stale` Job 状态，用 `degraded` 承载，精确含义在 artifact 的 `status=stale` 与 `quality.staleReasons`。
 4. **Zotero 10 数字 ID**：local API 不返回 `itemId`，写后需只读回读补齐（已固化为续写，不重建）。
