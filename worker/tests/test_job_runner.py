@@ -53,9 +53,11 @@ class JobRunnerTests(unittest.TestCase):
         runner = JobRunner(self.ledger, {"confirming_paper": lose}, lambda _job: {},
                            max_steps=3, lease_owner="worker-a", lease_seconds=600)
         result = runner.run_next(job_id=job["jobId"])
-        self.assertEqual(result["status"], "failed")
-        self.assertTrue(result["error"]["retryable"])
-        self.assertIn("lease lost", result["error"]["message"])
+        self.assertEqual(result["status"], "lease_lost")
+        after = self.ledger.get_job(job["jobId"])
+        self.assertEqual(after["state"], "running")
+        self.assertEqual(after["stage"], "confirming_paper")
+        self.assertIsNone(after["error"])
 
     def test_lease_is_released_when_the_run_ends(self):
         job = self.selected_job()
@@ -67,6 +69,25 @@ class JobRunnerTests(unittest.TestCase):
                            lease_owner="worker-a", lease_seconds=600)
         self.assertEqual(runner.run_next(job_id=job["jobId"])["status"], "failed")
         self.assertIsNone(self.ledger.lease(job["jobId"]))
+
+    def test_old_owner_cannot_mark_ready_after_its_lease_is_gone(self):
+        job = self.selected_job()
+
+        def start_write(_job: dict) -> StageOutput:
+            return StageOutput(next_stage="writing")
+
+        def release_then_write(current: dict) -> dict:
+            self.ledger.release_lease(current["jobId"])
+            return {"serverId": SCOPE[1], "libraryId": 0, "itemId": 5,
+                    "itemKey": "ABCD2345", "version": 7, "exists": True, "deleted": False}
+
+        runner = JobRunner(self.ledger, {"confirming_paper": start_write}, release_then_write,
+                           lease_owner="worker-a", lease_seconds=600)
+        result = runner.run_next(job_id=job["jobId"])
+        self.assertEqual(result["status"], "lease_lost")
+        after = self.ledger.get_job(job["jobId"])
+        self.assertEqual(after["state"], "writing")
+        self.assertIsNone(after["resultItem"])
 
     @staticmethod
     def artifact_for(job: dict) -> dict:

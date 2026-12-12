@@ -1,0 +1,48 @@
+{
+  "task": "M2 lease fencing, budgets and mid-call cancellation",
+  "generatedAt": "2026-12-12T13:37:52.626418+00:00",
+  "leaseFencing": {
+    "staleUpdateRefused": true,
+    "staleCheckpointRefused": true,
+    "newOwnerTookOver": true,
+    "oldOwnerStillRefusedAfterTakeover": true
+  },
+  "budgets": {
+    "tokens": {
+      "status": "failed",
+      "message": "token budget exceeded (12 > 10)",
+      "usage": {
+        "tokens": 12,
+        "turns": 2
+      }
+    },
+    "cost": {
+      "status": "failed",
+      "message": "cost budget exceeded (1.1 > 1)",
+      "usage": {
+        "cost": 1.1,
+        "currency": "USD",
+        "turns": 2
+      }
+    },
+    "turns": {
+      "status": "failed",
+      "message": "turn budget exceeded (1)",
+      "handlersCalled": [
+        "first"
+      ]
+    }
+  },
+  "cancellation": {
+    "status": "cancelled",
+    "jobState": "cancelled",
+    "cancelIntentCleared": true,
+    "builderCancelledBeforeSource": true,
+    "builderRootCreated": false
+  },
+  "notes": [
+    "Synthetic handlers only; no real translator, TeX, Zotero or network.",
+    "Lease timestamps are injected so expiry is deterministic.",
+    "The mid-call cancel writes a durable cancel intent and checks it inside the handler; the builder checks before any source work."
+  ]
+}

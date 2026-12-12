@@ -15,6 +15,7 @@ from pathlib import Path
 
 from worker.paperloop_worker.contracts import PROJECT_ROOT
 from worker.paperloop_worker.paper_bilingual import (
+    BuildCancelled,
     BuildFailure,
     BuildSpec,
     PaperBilingualBuilder,
@@ -86,6 +87,14 @@ class PaperBilingualTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.spec = BuildSpec(name="mini", out_root=self.root, skill_root=SKILL,
                               source_dir=MINI, main_tex="main.tex")
+
+    def test_cancel_check_stops_before_touching_the_source(self):
+        spec = BuildSpec(name="cancelled", out_root=self.root, skill_root=SKILL,
+                         source_dir=MINI, main_tex="main.tex")
+        builder = PaperBilingualBuilder(spec, fake_translator, cancel_check=lambda: True)
+        with self.assertRaises(BuildCancelled):
+            builder.run()
+        self.assertFalse((self.root / "cancelled").exists())
 
     def test_builds_bilingual_pdf_and_passes_both_checkers(self):
         result = PaperBilingualBuilder(self.spec, fake_translator).run()

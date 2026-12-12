@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
-from worker.paperloop_worker.ledger import Ledger
+from worker.paperloop_worker.ledger import LeaseLost, Ledger
 
 SCOPE = ("live-demo", "SERVER01")
 
@@ -48,6 +48,23 @@ class LeaseTests(unittest.TestCase):
         self.assertFalse(self.ledger.heartbeat("job-lease-1", "worker-b", 60, at=stamp(10)))
         self.assertTrue(self.ledger.heartbeat("job-lease-1", "worker-a", 60, at=stamp(10)))
         self.assertFalse(self.ledger.heartbeat("job-lease-1", "worker-a", 60, at=stamp(120)))
+
+    def test_expired_owner_cannot_update_the_job_or_its_checkpoint(self):
+        self.ledger.acquire_lease("job-lease-1", "worker-a", 60, at=stamp())
+        job = self.ledger.get_job("job-lease-1")
+        job.update(stage="scaffolding", updatedAt=stamp(5))
+        self.ledger.update_job(job, lease_owner="worker-a", at=stamp(5))
+        with self.assertRaises(LeaseLost):
+            self.ledger.update_job(job, lease_owner="worker-a", at=stamp(90))
+        with self.assertRaises(LeaseLost):
+            self.ledger.save_checkpoint("job-lease-1", "verifying",
+                                        lease_owner="worker-a", at=stamp(90))
+        self.assertTrue(self.ledger.acquire_lease("job-lease-1", "worker-b", 60, at=stamp(90)))
+        with self.assertRaises(LeaseLost):
+            self.ledger.update_job(job, lease_owner="worker-a", at=stamp(95))
+        self.ledger.update_job(job, lease_owner="worker-b", at=stamp(95))
+        self.ledger.save_checkpoint("job-lease-1", "verifying",
+                                    lease_owner="worker-b", at=stamp(95))
 
     def test_expired_lease_requeues_the_job_and_keeps_the_attempt(self):
         self.ledger.acquire_lease("job-lease-1", "worker-a", 60, at=stamp())

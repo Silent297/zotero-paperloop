@@ -22,8 +22,9 @@ from pathlib import Path
 from typing import Callable
 
 from .codex_translator import TranslationError
-from .job_runner import PendingWrite, StageFailure, StageHandler, StageOutput, Writer
+from .job_runner import Cancelled, PendingWrite, StageFailure, StageHandler, StageOutput, Writer
 from .paper_bilingual import (
+    BuildCancelled,
     BuildFailure,
     BuildResult,
     BuildSpec,
@@ -117,9 +118,13 @@ def artifacts_from_build(job_id: str, result: BuildResult, root: Path) -> list[d
 
 
 def make_build_handler(config: PipelineConfig) -> StageHandler:
-    def handle(job: dict) -> StageOutput:
+    def handle(job: dict, context=None) -> StageOutput:
+        cancel_check = context.cancelled if context is not None else None
         try:
-            result = PaperBilingualBuilder(config.spec, config.translator).run()
+            result = PaperBilingualBuilder(config.spec, config.translator,
+                                           cancel_check=cancel_check).run()
+        except BuildCancelled as exc:
+            raise Cancelled(exc.stage) from exc
         except BuildFailure as exc:
             raise StageFailure(exc.code, exc.message,
                                retryable=exc.code not in {"PAPER_MISMATCH", "ENV_DEPENDENCY_MISSING"}) from exc
@@ -130,7 +135,11 @@ def make_build_handler(config: PipelineConfig) -> StageHandler:
         artifacts = artifacts_from_build(job["jobId"], result, config.artifact_root)
         if len(artifacts) != 2:
             raise StageFailure("VERIFY_COUNTS_FAILED", "build did not produce both PDFs")
-        return StageOutput(next_stage="verifying", artifacts=artifacts)
+        usage = result.translator_usage or {}
+        tokens = usage.get("totalTokens")
+        reported = ({"tokens": tokens}
+                    if isinstance(tokens, (int, float)) and not isinstance(tokens, bool) else None)
+        return StageOutput(next_stage="verifying", artifacts=artifacts, usage=reported)
     return handle
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -101,6 +102,70 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(result["status"], "failed")
         self.assertIn("time budget exceeded", result["error"]["message"])
         self.assertFalse(result["error"]["retryable"])
+
+    def test_token_budget_caps_cumulative_usage(self):
+        job = self.selected_job()
+        handlers = {
+            "confirming_paper": lambda _job: StageOutput(next_stage="scaffolding",
+                                                         usage={"tokens": 6}),
+            "scaffolding": lambda _job: StageOutput(next_stage="translating_sections",
+                                                    usage={"tokens": 6}),
+        }
+        result = JobRunner(self.ledger, handlers, lambda _job: {}, max_tokens=10).run_next(
+            job_id=job["jobId"])
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("token budget exceeded", result["error"]["message"])
+        self.assertEqual(self.ledger.get_job(job["jobId"])["cost"]["tokens"], 12)
+
+    def test_cost_budget_caps_cumulative_usage(self):
+        job = self.selected_job()
+        handlers = {
+            "confirming_paper": lambda _job: StageOutput(next_stage="scaffolding",
+                                                         usage={"cost": 0.4, "currency": "USD"}),
+            "scaffolding": lambda _job: StageOutput(next_stage="translating_sections",
+                                                    usage={"cost": 0.7, "currency": "USD"}),
+        }
+        result = JobRunner(self.ledger, handlers, lambda _job: {}, max_cost=1.0).run_next(
+            job_id=job["jobId"])
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("cost budget exceeded", result["error"]["message"])
+        self.assertAlmostEqual(self.ledger.get_job(job["jobId"])["cost"]["cost"], 1.1)
+        self.assertEqual(self.ledger.get_job(job["jobId"])["cost"]["currency"], "USD")
+
+    def test_turn_budget_stops_before_the_next_handler(self):
+        job = self.selected_job()
+        calls: list[str] = []
+
+        def first(_job):
+            calls.append("first")
+            return StageOutput(next_stage="scaffolding")
+
+        def second(_job):
+            calls.append("second")
+            return StageOutput(next_stage="translating_sections")
+
+        result = JobRunner(self.ledger, {"confirming_paper": first, "scaffolding": second},
+                           lambda _job: {}, max_turns=1).run_next(job_id=job["jobId"])
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("turn budget exceeded", result["error"]["message"])
+        self.assertEqual(calls, ["first"])
+
+    def test_cancel_inside_a_long_handler_stops_it_without_waiting_for_the_boundary(self):
+        job = self.selected_job()
+
+        def slow(current, context):
+            for index in range(10):
+                if index == 3:
+                    self.ledger.request_cancel(current["jobId"], by="test")
+                context.check()
+                time.sleep(0.001)
+            return StageOutput(next_stage="scaffolding")
+
+        result = JobRunner(self.ledger, {"confirming_paper": slow}, lambda _job: {}).run_next(
+            job_id=job["jobId"])
+        self.assertEqual(result["status"], "cancelled")
+        self.assertEqual(self.ledger.get_job(job["jobId"])["state"], "cancelled")
+        self.assertFalse(self.ledger.cancel_requested(job["jobId"]))
 
 
 class CommandTests(CheckpointTests):

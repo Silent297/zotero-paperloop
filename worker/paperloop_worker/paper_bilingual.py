@@ -46,6 +46,15 @@ class BuildFailure(Exception):
         self.message = message
 
 
+class BuildCancelled(Exception):
+    """A long build observed a durable cancel request between sections."""
+
+    def __init__(self, stage: str, message: str = "build cancelled"):
+        super().__init__(message)
+        self.stage = stage
+        self.message = message
+
+
 @dataclass(frozen=True)
 class CaptionMatch:
     """The source text and closing offset of one LaTeX caption."""
@@ -234,9 +243,11 @@ class BuildResult:
 
 
 class PaperBilingualBuilder:
-    def __init__(self, spec: BuildSpec, translator: Translator | None = None):
+    def __init__(self, spec: BuildSpec, translator: Translator | None = None,
+                 cancel_check: Callable[[], bool] | None = None):
         self.spec = spec
         self.translator = translator
+        self.cancel_check = cancel_check
         if translator is None and not spec.skip_translation:
             raise BuildFailure("ENV_DEPENDENCY_MISSING", "translating_sections", "a translator is required")
         self.root = (spec.out_root / spec.name).resolve()
@@ -250,16 +261,25 @@ class PaperBilingualBuilder:
         self.caption_inserted = 0
         self.caption_cache = {"hit": 0, "miss": 0}
 
+    def _check_cancel(self, stage: str) -> None:
+        if self.cancel_check is not None and self.cancel_check():
+            raise BuildCancelled(stage)
+
     def run(self) -> BuildResult:
         started = time.monotonic()
+        self._check_cancel("scaffolding")
         self._prepare_source()
         main = self._find_main(self.src)
+        self._check_cancel("scaffolding")
         self._compile(self.src, main, "source")
         self._prepare_build(main)
+        self._check_cancel("translating_sections")
         scan = scan_captions(self.src)
         if not self.spec.skip_translation:
             self._translate_sections(main)
+            self._check_cancel("translating_sections")
             self._apply_captions(scan)
+        self._check_cancel("verifying")
         self._compile(self.build, main, "bilingual")
         checks = self._verify(main)
         source_pdf = self.src / f"{Path(main).stem}.pdf"
@@ -350,6 +370,7 @@ class PaperBilingualBuilder:
             raise BuildFailure("PAPER_MISMATCH", "translating_sections",
                                f"unknown section files: {sorted(missing)}")
         for relative, path in section_paths.items():
+            self._check_cancel("translating_sections")
             if subset and relative not in subset:
                 self.sections.append({"path": relative, "runs": None, "translated": 0,
                                       "skipped": "not-in-subset"})
@@ -379,6 +400,7 @@ class PaperBilingualBuilder:
                     translated = self._skip_preamble_runs(path, relative, cached_lines)
                     cache_hit, elapsed, delta = True, 0.0, None
             if not cache_hit:
+                self._check_cancel("translating_sections")
                 before = self._translator_usage()
                 started = time.monotonic()
                 translated = self.translator(dump_text, relative)

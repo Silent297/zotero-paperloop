@@ -65,6 +65,16 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
+class LeaseLost(RuntimeError):
+    """The caller no longer owns a live lease and must not persist a transition."""
+
+    def __init__(self, job_id: str, owner: str | None = None):
+        self.job_id = job_id
+        self.owner = owner
+        detail = f" by {owner}" if owner else ""
+        super().__init__(f"lease lost for {job_id}{detail}")
+
+
 class Ledger:
     def __init__(self, path: Path, contract: Contract):
         self.contract = contract
@@ -209,12 +219,29 @@ class Ledger:
             for position, artifact in enumerate(job["artifacts"])
         ))
 
-    def update_job(self, job: dict) -> None:
-        """Persist one Job transition and its artifacts, then emit the matching event."""
+    def _require_lease(self, job_id: str, owner: str | None, at: str | None = None) -> None:
+        """Fence a transition: an expired or replaced owner may not write state."""
+        if owner is None:
+            return
+        stamp = at or now()
+        row = self.db.execute("SELECT owner, expires_at FROM leases WHERE job_id = ?",
+                              (job_id,)).fetchone()
+        if row is None or row[0] != owner or row[1] <= stamp:
+            raise LeaseLost(job_id, owner)
+
+    def update_job(self, job: dict, *, lease_owner: str | None = None,
+                   at: str | None = None) -> None:
+        """Persist one Job transition and its artifacts, then emit the matching event.
+
+        With ``lease_owner`` the transition is fenced: an owner whose lease expired
+        (or was taken by another owner) cannot overwrite the new owner's state.
+        """
         self._validate_job(job)
         with self.transaction():
             if self.get_job(job["jobId"]) is None:
                 raise RuntimeError(f"Job does not exist: {job['jobId']}")
+            if lease_owner is not None:
+                self._require_lease(job["jobId"], lease_owner, at)
             self._write_job(job)
             self.emit("write.pending" if job["state"] == "pending_write" else "job.updated",
                       self.job_payload(job))
@@ -294,12 +321,13 @@ class Ledger:
 
     # ---- M2-2c checkpoints and retry ------------------------------------
     def save_checkpoint(self, job_id: str, next_stage: str, data: dict | None = None,
-                        *, at: str | None = None) -> None:
+                        *, at: str | None = None, lease_owner: str | None = None) -> None:
         if not next_stage:
             raise ValueError("next_stage must be non-empty")
         stamp = at or now()
         encoded = json_text(data or {})
         with self.transaction():
+            self._require_lease(job_id, lease_owner, stamp)
             self.db.execute(
                 "INSERT INTO checkpoints VALUES (?, ?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET "
                 "next_stage = excluded.next_stage, data = excluded.data, updated_at = excluded.updated_at",
@@ -314,8 +342,10 @@ class Ledger:
             return None
         return {"nextStage": row[0], "data": json.loads(row[1]), "updatedAt": row[2]}
 
-    def clear_checkpoint(self, job_id: str) -> None:
+    def clear_checkpoint(self, job_id: str, *, lease_owner: str | None = None,
+                         at: str | None = None) -> None:
         with self.transaction():
+            self._require_lease(job_id, lease_owner, at)
             self.db.execute("DELETE FROM checkpoints WHERE job_id = ?", (job_id,))
 
     def retry(self, job_id: str, *, max_attempts: int = 3, at: str | None = None) -> dict:

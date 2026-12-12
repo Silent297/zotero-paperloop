@@ -6,7 +6,7 @@ Zotero 10 内的论文闭环工作台：每日候选 → 用户选择 → `paper
 
 **M0、M1 门禁已完成，M2 自动化与故障恢复总验收为 Go（附条件）。每日调度仍默认关闭，不写默认文库。**
 
-已验证：契约 9/9、Worker 199/199、插件 117/117；真实 arXiv 日报与 `keyword-profile-v1`；真实 `paper-bilingual-tex` 整篇 21→30 页双语与双 checker；隔离写回 `I66KY99J` + 双 PDF + 导航 note，重放零新增；Reader 实机确认双语 9/30 正常渲染；插件 FileBridge 真实打开；调度 tick/补跑/flush、恢复、多源、历史均有隔离证据。常规入口 `python -m worker.paperloop_worker serve` 已接通守护循环、单实例锁、重启补跑与 ACK 重放；每日调度需显式 `--enable-schedule`；真实隔离 daemon flush 已在 `job-schedule-flush-1` 上完成（复用 `I66KY99J` 与附件 6/7，回读 3 个子项）。详见 [M2 总验收](integration/M2_FINAL_ACCEPTANCE.md) 与 [交接](docs/HANDOFF_M2.md)。
+已验证：契约 9/9、Worker 210/210、插件 117/117；真实 arXiv 日报与 `keyword-profile-v1`；真实 `paper-bilingual-tex` 整篇 21→30 页双语与双 checker；隔离写回 `I66KY99J` + 双 PDF + 导航 note，重放零新增；Reader 实机确认双语 9/30 正常渲染；插件 FileBridge 真实打开；调度 tick/补跑/flush、恢复、多源、历史均有隔离证据。常规入口 `python -m worker.paperloop_worker serve` 已接通守护循环、单实例锁、重启补跑与 ACK 重放；每日调度需显式 `--enable-schedule`；真实隔离 daemon flush 已在 `job-schedule-flush-1` 上完成（复用 `I66KY99J` 与附件 6/7，回读 3 个子项）。租约 fencing、token/成本/turn 硬上限与中途取消已补（离线证据）。详见 [M2 总验收](integration/M2_FINAL_ACCEPTANCE.md) 与 [交接](docs/HANDOFF_M2.md)。
 
 ## Worker 运行入口
 
