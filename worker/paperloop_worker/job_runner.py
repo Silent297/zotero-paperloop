@@ -61,11 +61,17 @@ class JobRunner:
         cancel_requested: Callable[[str], bool] | None = None,
         max_steps: int = 12,
         correlation_id: str = "job-runner",
+        lease_owner: str | None = None,
+        lease_seconds: float = 0.0,
     ):
         self.ledger = ledger
         self.handlers = dict(handlers)
         self.writer = writer
-        self.cancel_requested = cancel_requested
+        # A durable cancel intent is the default source of truth; callers may still
+        # inject their own predicate (tests, alternate UI).
+        self.cancel_requested = cancel_requested or ledger.cancel_requested
+        self.lease_owner = lease_owner
+        self.lease_seconds = lease_seconds
         self.max_steps = max_steps
         self.correlation_id = correlation_id
 
@@ -84,9 +90,23 @@ class JobRunner:
         return self._write(job)
 
     def _run(self, job: dict) -> dict:
+        if self.lease_owner and not self.ledger.acquire_lease(job["jobId"], self.lease_owner,
+                                                              self.lease_seconds):
+            return {"status": "busy", "job": job, "reason": "lease_held"}
+        try:
+            return self._steps(job)
+        finally:
+            if self.lease_owner:
+                self.ledger.release_lease(job["jobId"], self.lease_owner)
+
+    def _steps(self, job: dict) -> dict:
         for _ in range(self.max_steps):
             if self.cancel_requested and self.cancel_requested(job["jobId"]):
                 return self._cancel(job)
+            if self.lease_owner and not self.ledger.heartbeat(job["jobId"], self.lease_owner,
+                                                              self.lease_seconds):
+                return self._fail(job, "INTERNAL_ERROR", "lease lost before stage boundary",
+                                  retryable=True)
 
             handler = self.handlers.get(job["stage"])
             if handler is None:
@@ -161,6 +181,7 @@ class JobRunner:
                    error=self._error("CANCELLED", "用户取消", False, job["stage"]),
                    updatedAt=now())
         self.ledger.update_job(job)
+        self.ledger.clear_cancel(job["jobId"])
         return {"status": "cancelled", "job": job}
 
     def _fail(self, job: dict, code: str, message: str, *, retryable: bool) -> dict:

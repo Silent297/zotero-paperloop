@@ -34,6 +34,40 @@ class JobRunnerTests(unittest.TestCase):
         ack, = bridge.poll()
         return self.ledger.get_job(ack["payload"]["jobId"])
 
+    def test_durable_cancel_intent_stops_the_job_at_the_next_boundary(self):
+        job = self.selected_job()
+        self.ledger.request_cancel(job["jobId"], by="user")
+        runner = JobRunner(self.ledger, {}, lambda _job: {}, correlation_id="t")
+        result = runner.run_next(job_id=job["jobId"])
+        self.assertEqual(result["status"], "cancelled")
+        self.assertEqual(self.ledger.get_job(job["jobId"])["error"]["code"], "CANCELLED")
+        self.assertFalse(self.ledger.cancel_requested(job["jobId"]))
+
+    def test_lost_lease_stops_the_loop_at_the_next_boundary(self):
+        job = self.selected_job()
+
+        def lose(current: dict) -> StageOutput:
+            self.ledger.release_lease(current["jobId"])  # simulate another owner taking over
+            return StageOutput(next_stage="scaffolding")
+
+        runner = JobRunner(self.ledger, {"confirming_paper": lose}, lambda _job: {},
+                           max_steps=3, lease_owner="worker-a", lease_seconds=600)
+        result = runner.run_next(job_id=job["jobId"])
+        self.assertEqual(result["status"], "failed")
+        self.assertTrue(result["error"]["retryable"])
+        self.assertIn("lease lost", result["error"]["message"])
+
+    def test_lease_is_released_when_the_run_ends(self):
+        job = self.selected_job()
+
+        def boom(_job: dict) -> StageOutput:
+            raise StageFailure("INTERNAL_ERROR", "handler exploded")
+
+        runner = JobRunner(self.ledger, {"confirming_paper": boom}, lambda _job: {},
+                           lease_owner="worker-a", lease_seconds=600)
+        self.assertEqual(runner.run_next(job_id=job["jobId"])["status"], "failed")
+        self.assertIsNone(self.ledger.lease(job["jobId"]))
+
     @staticmethod
     def artifact_for(job: dict) -> dict:
         artifact = copy.deepcopy(read_json(FIXTURES / "jobs/ready.json")["artifacts"][1])

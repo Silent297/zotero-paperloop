@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -33,6 +33,17 @@ _MIGRATION_1 = (
         name TEXT NOT NULL, occurred_at TEXT NOT NULL, payload TEXT NOT NULL)""",
 )
 
+# M2-2: lease + durable cancel intent. A running Job without a live lease is a
+# crash, not work in progress, so recovery needs both facts to be durable.
+_MIGRATION_2 = (
+    """CREATE TABLE leases (job_id TEXT PRIMARY KEY REFERENCES jobs(id), owner TEXT NOT NULL,
+        expires_at TEXT NOT NULL, updated_at TEXT NOT NULL)""",
+    """CREATE TABLE cancels (job_id TEXT PRIMARY KEY REFERENCES jobs(id),
+        requested_at TEXT NOT NULL, requested_by TEXT)""",
+    "CREATE INDEX leases_expiry ON leases (expires_at)",
+)
+SCHEMA_VERSION = 2
+
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -50,7 +61,13 @@ class Ledger:
                     for statement in _MIGRATION_1:
                         self.db.execute(statement)
                     self.db.execute("PRAGMA user_version = 1")
-                elif version != 1:
+                    version = 1
+                if version == 1:
+                    for statement in _MIGRATION_2:
+                        self.db.execute(statement)
+                    self.db.execute("PRAGMA user_version = 2")
+                    version = 2
+                if version != SCHEMA_VERSION:
                     raise RuntimeError(f"Unsupported SQLite ledger version {version}")
         except BaseException:
             self.db.close()
@@ -187,6 +204,96 @@ class Ledger:
             self._write_job(job)
             self.emit("job.updated", self.job_payload(job))
             return job
+
+    # ---- M2-2 leases -----------------------------------------------------
+    def acquire_lease(self, job_id: str, owner: str, ttl_seconds: float, *,
+                      at: str | None = None) -> bool:
+        """Take the lease of a running Job that has none or an expired one."""
+        if not owner or ttl_seconds <= 0:
+            raise ValueError("owner must be non-empty and ttl_seconds positive")
+        stamp = at or now()
+        expires = (datetime.fromisoformat(stamp) + timedelta(seconds=ttl_seconds)).isoformat(
+            timespec="microseconds")
+        with self.transaction():
+            job = self.get_job(job_id)
+            if job is None or job["state"] != "running":
+                return False
+            row = self.db.execute("SELECT owner, expires_at FROM leases WHERE job_id = ?",
+                                  (job_id,)).fetchone()
+            if row and row[0] != owner and row[1] > stamp:
+                return False
+            self.db.execute(
+                "INSERT INTO leases VALUES (?, ?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET "
+                "owner = excluded.owner, expires_at = excluded.expires_at, updated_at = excluded.updated_at",
+                (job_id, owner, expires, stamp))
+            return True
+
+    def heartbeat(self, job_id: str, owner: str, ttl_seconds: float, *,
+                  at: str | None = None) -> bool:
+        """Extend a lease only while this owner still holds it and it has not expired."""
+        stamp = at or now()
+        expires = (datetime.fromisoformat(stamp) + timedelta(seconds=ttl_seconds)).isoformat(
+            timespec="microseconds")
+        with self.transaction():
+            changed = self.db.execute(
+                "UPDATE leases SET expires_at = ?, updated_at = ? WHERE job_id = ? AND owner = ? "
+                "AND expires_at > ?", (expires, stamp, job_id, owner, stamp)).rowcount
+            return changed == 1
+
+    def release_lease(self, job_id: str, owner: str | None = None) -> None:
+        with self.transaction():
+            if owner is None:
+                self.db.execute("DELETE FROM leases WHERE job_id = ?", (job_id,))
+            else:
+                self.db.execute("DELETE FROM leases WHERE job_id = ? AND owner = ?", (job_id, owner))
+
+    def lease(self, job_id: str) -> dict | None:
+        row = self.db.execute("SELECT owner, expires_at, updated_at FROM leases WHERE job_id = ?",
+                              (job_id,)).fetchone()
+        return {"owner": row[0], "expiresAt": row[1], "updatedAt": row[2]} if row else None
+
+    def reclaim_expired(self, *, at: str | None = None) -> list[str]:
+        """Queue running Jobs whose lease lapsed (a crash), preserving attempts."""
+        stamp = at or now()
+        reclaimed: list[str] = []
+        with self.transaction():
+            rows = self.db.execute(
+                """SELECT j.id FROM jobs j LEFT JOIN leases l ON l.job_id = j.id
+                   WHERE j.state = 'running' AND (l.job_id IS NULL OR l.expires_at <= ?)
+                   ORDER BY j.id""", (stamp,)).fetchall()
+            for (job_id,) in rows:
+                job = self.get_job(job_id)
+                previous = job["stage"]
+                # A crash is not a stage failure, so the Job is re-queued clean and the
+                # reason goes into the event instead of inventing an error code that the
+                # v0.1 ErrorInfo enum does not define.
+                job.update(state="queued", stage="confirming_paper",
+                           error=None, pendingWriteReason=None, updatedAt=stamp)
+                self._validate_job(job)
+                self._write_job(job)
+                self.db.execute("DELETE FROM leases WHERE job_id = ?", (job_id,))
+                self.emit("job.updated", {**self.job_payload(job), "reclaimed": True,
+                                          "reason": "lease_expired", "previousStage": previous})
+                reclaimed.append(job_id)
+        return reclaimed
+
+    # ---- M2-2 cancel intent ---------------------------------------------
+    def request_cancel(self, job_id: str, *, by: str | None = None,
+                       at: str | None = None) -> bool:
+        """Record a durable cancel request; the runner applies it at a stage boundary."""
+        stamp = at or now()
+        with self.transaction():
+            if self.get_job(job_id) is None:
+                return False
+            self.db.execute("INSERT OR IGNORE INTO cancels VALUES (?, ?, ?)", (job_id, stamp, by))
+            return True
+
+    def cancel_requested(self, job_id: str) -> bool:
+        return self.db.execute("SELECT 1 FROM cancels WHERE job_id = ?", (job_id,)).fetchone() is not None
+
+    def clear_cancel(self, job_id: str) -> None:
+        with self.transaction():
+            self.db.execute("DELETE FROM cancels WHERE job_id = ?", (job_id,))
 
     def claim_pending_write(self, job_id: str, scope: tuple[str, str], *, retry_failed: bool = False) -> dict | None:
         """Claim a write without resetting its original build or widening its scope."""
