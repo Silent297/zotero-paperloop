@@ -43,6 +43,7 @@ class BuildSpec:
     main_tex: str | None = None
     timeout_seconds: int = 1800
     captions: tuple[tuple[str, str, str], ...] = ()
+    skip_translation: bool = False
 
 
 @dataclass
@@ -82,9 +83,11 @@ class BuildResult:
 
 
 class PaperBilingualBuilder:
-    def __init__(self, spec: BuildSpec, translator: Translator):
+    def __init__(self, spec: BuildSpec, translator: Translator | None = None):
         self.spec = spec
         self.translator = translator
+        if translator is None and not spec.skip_translation:
+            raise BuildFailure("ENV_DEPENDENCY_MISSING", "translating_sections", "a translator is required")
         self.root = (spec.out_root / spec.name).resolve()
         self.src = self.root / "src"
         self.build = self.root / "build"
@@ -98,8 +101,9 @@ class PaperBilingualBuilder:
         main = self._find_main(self.src)
         self._compile(self.src, main, "source")
         self._prepare_build(main)
-        self._translate_sections(main)
-        self._apply_captions()
+        if not self.spec.skip_translation:
+            self._translate_sections(main)
+            self._apply_captions()
         self._compile(self.build, main, "bilingual")
         checks = self._verify(main)
         source_pdf = self.src / f"{Path(main).stem}.pdf"
@@ -109,6 +113,8 @@ class PaperBilingualBuilder:
         status = "built" if checks["counts"] and checks["english"] else "failed"
         if status == "built" and not captions_ok:
             status = "degraded"
+        if status != "failed" and self.spec.skip_translation:
+            status = "scaffolded"
         result = BuildResult(
             status=status, root=self.root, src=self.src, build=self.build,
             source_pdf=source_pdf if source_pdf.is_file() else None,
@@ -145,8 +151,10 @@ class PaperBilingualBuilder:
             command.extend(["-Main", self.spec.main_tex])
         process = self._run(command, self.spec.out_root.resolve(), "scaffold")
         src_pdf = list(self.src.glob("*.pdf"))
-        build_pdf = list(self.build.glob("*.pdf"))
-        if process.returncode != 0 and not (src_pdf and build_pdf):
+        # scaffold.ps1 can return non-zero on a PowerShell stderr warning even though
+        # the source PDF is valid. The adapter re-copies, patches and compiles build/
+        # itself, so only a missing source PDF is fatal here.
+        if process.returncode != 0 and not src_pdf:
             raise BuildFailure("BASELINE_COMPILE_FAILED", "scaffolding", "scaffold failed; see logs")
 
     # ---- build / patch -----------------------------------------------------

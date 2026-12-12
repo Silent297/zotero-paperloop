@@ -47,6 +47,16 @@ class PaperBilingualTests(unittest.TestCase):
         section = result.build / "sections/intro.tex"
         self.assertIn("\\zh{这是中文译文。}", section.read_text(encoding="utf-8"))
 
+
+    def test_scaffold_only_builds_without_translation(self):
+        spec = BuildSpec(name="scaffold", out_root=self.root, skill_root=SKILL,
+                         source_dir=MINI, main_tex="main.tex", skip_translation=True)
+        result = PaperBilingualBuilder(spec).run()
+        self.assertEqual(result.status, "scaffolded")
+        self.assertTrue(result.checks["counts"])
+        self.assertTrue(result.checks["english"])
+        self.assertNotIn(chr(92) + "zh{", (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
+
     def _caption_source(self) -> Path:
         source = self.root / "with_caption"
         shutil.copytree(MINI, source)
