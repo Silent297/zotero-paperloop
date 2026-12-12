@@ -25,7 +25,7 @@ from worker.paperloop_worker.paper_bilingual import (
 )
 
 SKILL = Path(r"C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex")
-MINI = PROJECT_ROOT / "worker/tests/data/tex_mini"
+MINI_CAPTION = PROJECT_ROOT / "worker/tests/data/tex_mini_caption"
 OUT = PROJECT_ROOT / "worker/validation/m2-caption"
 CAPTION_ZH = "图 1：用于测试的合成图表标题。"
 
@@ -40,15 +40,7 @@ def caption_translator(captions: list[str], relative: str) -> list[str]:
 
 def caption_source(root: Path) -> Path:
     source = root / "src_caption"
-    shutil.copytree(MINI, source)
-    intro = source / "sections/intro.tex"
-    intro.write_text(
-        intro.read_text(encoding="utf-8")
-        + "\\begin{figure}[h]\n\\centering\n\\fbox{box}\n"
-          "\\caption{A synthetic caption for testing.}\n\\end{figure}\n"
-          "% \\caption{A commented caption that must be skipped.}\n",
-        encoding="utf-8",
-    )
+    shutil.copytree(MINI_CAPTION, source)
     return source
 
 

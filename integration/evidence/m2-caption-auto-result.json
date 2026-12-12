@@ -1,6 +1,6 @@
 {
   "task": "M2-0.4b-1",
-  "generatedAt": "2026-12-12T10:25:00.473015+08:00",
+  "generatedAt": "2026-12-12T10:29:59.242937+08:00",
   "skillRoot": "C:\\Users\\35150\\Desktop\\Research\\.dsh\\skills\\paper-bilingual-tex",
   "sourceDir": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-caption\\work\\src_caption",
   "translator": "deterministic fake (not a real LLM); prose and caption both fake",
@@ -9,7 +9,7 @@
     "matches": [
       {
         "path": "sections/intro.tex",
-        "line": 7,
+        "line": 8,
         "text": "A synthetic caption for testing.",
         "fragment": "\\caption{A synthetic caption for testing.}"
       }

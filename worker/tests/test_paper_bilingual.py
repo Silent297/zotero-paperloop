@@ -23,6 +23,7 @@ from worker.paperloop_worker.paper_bilingual import (
 
 SKILL = Path(r"C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex")
 MINI = Path(__file__).parent / "data/tex_mini"
+MINI_CAPTION = Path(__file__).parent / "data/tex_mini_caption"
 
 
 def fake_translator(dump: str, relative: str) -> list[str]:
@@ -112,14 +113,7 @@ class PaperBilingualTests(unittest.TestCase):
 
     def _caption_source(self) -> Path:
         source = self.root / "with_caption"
-        shutil.copytree(MINI, source)
-        caption = source / "sections/intro.tex"
-        caption.write_text(
-            caption.read_text(encoding="utf-8")
-            + "\\begin{figure}[h]\n\\centering\n\\fbox{box}\n"
-              "\\caption{A synthetic caption for testing.}\n\\end{figure}\n",
-            encoding="utf-8",
-        )
+        shutil.copytree(MINI_CAPTION, source)
         return source
 
     def test_captions_without_translation_are_degraded_not_ready(self):
@@ -145,6 +139,7 @@ class PaperBilingualTests(unittest.TestCase):
     def test_auto_caption_translation_builds_and_inserts_zhcap(self):
         source = self._caption_source()
         scan = scan_captions(source)
+        self.assertEqual(scan.total, 1)
         self.assertEqual(len(scan.matches), 1)
         self.assertEqual(scan.matches[0].path, "sections/intro.tex")
         self.assertEqual(scan.matches[0].text, "A synthetic caption for testing.")
