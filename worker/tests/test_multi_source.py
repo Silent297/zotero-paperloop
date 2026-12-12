@@ -144,6 +144,49 @@ class CandidateTests(unittest.TestCase):
         self.assertNotEqual(candidate_id_for(arxiv), candidate_id_for(openalex))
 
 
+class IssueTests(unittest.TestCase):
+    def test_issue_keeps_one_candidate_per_paper_and_lists_every_source(self):
+        from worker.paperloop_worker.daily_issue import IssueProfile
+        from worker.paperloop_worker.multi_source import build_multi_source_issue
+
+        issue = build_multi_source_issue(
+            [from_arxiv_entry(arxiv_entry(doi="https://doi.org/10.1234/abc.5678")),
+             from_openalex_work(openalex_work())],
+            local_date="2026-12-12", time_zone="Asia/Shanghai",
+            profile=IssueProfile(profile_id="multi", max_candidates=20))
+        self.assertEqual(len(issue["candidates"]), 1)
+        self.assertEqual([item["name"] for item in issue["sources"]], ["arxiv", "openalex"])
+        Contract(PROJECT_ROOT / "contracts").validate("DailyIssue", issue)
+
+    def test_issue_is_deterministic_for_the_same_input(self):
+        from worker.paperloop_worker.daily_issue import IssueProfile
+        from worker.paperloop_worker.multi_source import build_multi_source_issue
+
+        records = [from_arxiv_entry(arxiv_entry())]
+        first = build_multi_source_issue(records, local_date="2026-12-12",
+                                         time_zone="Asia/Shanghai",
+                                         profile=IssueProfile(profile_id="multi"))
+        second = build_multi_source_issue(records, local_date="2026-12-12",
+                                          time_zone="Asia/Shanghai",
+                                          profile=IssueProfile(profile_id="multi"))
+        self.assertEqual(first["issueId"], second["issueId"])
+        self.assertEqual(first["snapshotHash"], second["snapshotHash"])
+
+    def test_candidate_cap_applies_after_deduplication(self):
+        from worker.paperloop_worker.daily_issue import IssueProfile
+        from worker.paperloop_worker.multi_source import build_multi_source_issue
+
+        records = [from_arxiv_entry(arxiv_entry()),
+                   from_openalex_work(openalex_work())] + [
+            from_arxiv_entry(arxiv_entry(arxiv_id=f"2612.9999{index}",
+                                         title=f"Another paper {index}"))
+            for index in range(3)]
+        issue = build_multi_source_issue(records, local_date="2026-12-12",
+                                         time_zone="Asia/Shanghai",
+                                         profile=IssueProfile(profile_id="multi", max_candidates=2))
+        self.assertEqual(len(issue["candidates"]), 2)
+
+
 class StaleTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")

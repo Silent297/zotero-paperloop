@@ -137,6 +137,28 @@ class SchedulerTests(unittest.TestCase):
         return job["jobId"]
 
 
+class MultiSourceTickTests(SchedulerTests):
+    def test_tick_merges_a_second_source_before_the_candidate_cap(self):
+        from worker.paperloop_worker.multi_source import PaperRecord
+
+        def openalex(day: str):
+            return [PaperRecord(source="openalex", external_id="W1",
+                                title="Paper for " + day, doi="10.1000/shared",
+                                url="https://openalex.org/W1")]
+
+        scheduler = Scheduler(self.ledger,
+                              ScheduleConfig(time_zone=TZ, enabled=True, lookback_days=7),
+                              fetch=lambda day: entries(day),
+                              profile=IssueProfile(profile_id="live-demo"),
+                              state_path=self.state, scope=SCOPE,
+                              extra_fetches=(("openalex", openalex),))
+        result = scheduler.tick(now=at("2026-12-12"))
+        self.assertEqual(len(result["created"]), 1)
+        issue = self.ledger.get_issue(result["created"][0])
+        self.assertEqual([item["name"] for item in issue["sources"]], ["arxiv", "openalex"])
+        self.assertLessEqual(len(issue["candidates"]), IssueProfile().max_candidates)
+
+
 class BridgeFlushTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")

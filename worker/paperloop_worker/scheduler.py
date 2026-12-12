@@ -45,7 +45,8 @@ class Scheduler:
     def __init__(self, ledger: Ledger, config: ScheduleConfig, *, fetch: Fetcher,
                  profile: IssueProfile, scorer: Scorer | None = None,
                  state_path: Path | None = None, flush: Flusher | None = None,
-                 clock: Clock | None = None, scope: tuple[str, str] = ("", "")):
+                 clock: Clock | None = None, scope: tuple[str, str] = ("", ""),
+                 extra_fetches: tuple[tuple[str, Fetcher], ...] = ()):
         if config.lookback_days < 0:
             raise ValueError("lookback_days must not be negative")
         self.ledger = ledger
@@ -57,6 +58,9 @@ class Scheduler:
         self.flush = flush
         self.clock = clock or (lambda: datetime.now(ZoneInfo(config.time_zone)))
         self.scope = scope
+        # Additional sources for the same day; duplicates are merged before the
+        # candidate cap so one paper never occupies two slots.
+        self.extra_fetches = tuple(extra_fetches)
 
     # ---- state ----------------------------------------------------------
     def load_state(self) -> dict:
@@ -117,10 +121,21 @@ class Scheduler:
                 # Already produced on an earlier tick: report it, do not refetch.
                 result["replayed"].append(done[stamp])
                 continue
-            issue = build_issue(self.fetch(stamp), local_date=stamp,
-                                time_zone=self.config.time_zone, profile=self.profile,
-                                scorer=self.scorer,
-                                now=(now or self.clock()).astimezone(ZoneInfo("UTC")).isoformat())
+            if self.extra_fetches:
+                from .multi_source import build_multi_source_issue, from_arxiv_entry
+
+                records = [from_arxiv_entry(entry) for entry in self.fetch(stamp)]
+                for _name, extra in self.extra_fetches:
+                    records.extend(extra(stamp))
+                issue = build_multi_source_issue(
+                    records, local_date=stamp, time_zone=self.config.time_zone,
+                    profile=self.profile, scorer=self.scorer,
+                    now=(now or self.clock()).astimezone(ZoneInfo("UTC")).isoformat())
+            else:
+                issue = build_issue(self.fetch(stamp), local_date=stamp,
+                                    time_zone=self.config.time_zone, profile=self.profile,
+                                    scorer=self.scorer,
+                                    now=(now or self.clock()).astimezone(ZoneInfo("UTC")).isoformat())
             stored, created = ensure_issue(self.ledger, issue)
             done[stamp] = stored["issueId"]
             (result["created"] if created else result["replayed"]).append(stored["issueId"])

@@ -52,7 +52,8 @@
 - [x] M2-2c 恢复：ledger v3 checkpoint、按阶段续跑、attempt 上限拒绝、时间预算；`job.cancel`/`job.retry` 命令 — 2026-12-12 by dsh:lead → `integration/evidence/m2-recovery-result.json`
 - [x] M2-3 多源与版本：OpenAlex 适配器 + 跨源去重（arXiv 优先、保留 also_seen_in）+ 候选身份 + stale 失效 — 2026-12-12 by dsh:lead → `integration/evidence/m2-multi-source-result.json`
 - [x] M2-4 历史与反馈：只读快照历史、阅读队列与机器队列分离、显式画像应用（不学习关键词） — 2026-12-12 by dsh:lead → `integration/evidence/m2-history-result.json`
-- [ ] M2-5 M2 总验收文档。
+- [x] M2-3 多源已接入调度（`Scheduler(extra_fetches=…)`，去重后截断候选）— 2026-12-12 by dsh:lead
+- [x] M2-5 M2 总验收：结论 **M2 Go（附条件）**，含核对命令与已知限制 — 2026-12-12 by dsh:lead → `integration/M2_FINAL_ACCEPTANCE.md`
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 

@@ -164,6 +164,7 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - **跨源去重**：`merge_records` 按 DOI → arXiv id → OpenAlex id → 归一化标题匹配，保留优先级更高的来源（arXiv）作为身份，并把另一来源记入 `also_seen_in`；合并过程写入 `MergeReport.merged` 可审计。
 - **候选身份**：`candidate_id_for` 按来源生成 `arxiv:…` / `openalex:…`，两源候选均通过 v0.1 `Candidate` 校验。
 - **stale**：`version_changed` 比较构建时记录的版本与更新日期；`mark_stale` 把双语 artifact 置为 `stale` 并让 Job 离开 `ready`（契约无 stale Job 态，用 `degraded` 承载，精确含义在 artifact 上）。
+- **接入调度**：`Scheduler(extra_fetches=…)` 在去重后再截断候选，`build_multi_source_issue` 的 `sources` 保留全部来源；默认 tick 不注入第二源。
 - 证据 [m2-multi-source-result.json](../integration/evidence/m2-multi-source-result.json)：真实 OpenAlex 抓取 5 条；同 DOI 的 arXiv+OpenAlex 合并为 1 条（`matchedOn=doi`）；两个来源的候选均合规；版本 v1→v2 使 artifact `stale`、Job `degraded`。Worker **170/170**。
 
 ### M2-4 历史与反馈（2026-12-12 完成）

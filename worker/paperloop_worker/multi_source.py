@@ -280,6 +280,72 @@ def candidates_from_records(records: Iterable[PaperRecord], *, issue_id: str, pr
     return candidates
 
 
+def _entry_from_record(record: PaperRecord) -> ArxivEntry:
+    return ArxivEntry(
+        arxiv_id=record.arxiv_id or record.external_id, version=record.arxiv_version,
+        title=record.title, abstract=record.abstract, authors=tuple(record.authors),
+        published=record.published, updated=record.updated,
+        primary_category=record.primary_category, categories=tuple(record.categories),
+        abs_url=record.url, pdf_url=record.pdf_url, doi=record.doi)
+
+
+def build_multi_source_issue(records: Iterable[PaperRecord], *, local_date: str, time_zone: str,
+                             profile, scorer: Scorer | None = None, now: str | None = None,
+                             source_status: str = "ok",
+                             warnings: Iterable[str] = ()) -> dict:
+    """Build one immutable DailyIssue from records of several sources.
+
+    De-duplication happens before the candidate cap, so a paper reported by two
+    sources cannot occupy two slots, and every source that reported it is kept in
+    ``also_seen_in`` / the issue ``sources`` list.
+    """
+    from .daily_issue import IssueProfile  # noqa: F401  (documented profile type)
+    from .source_arxiv import (issue_id_for, issue_snapshot_hash, source_only_score,
+                               utc_now, validate_local_date)
+
+    if not profile.profile_id or not profile.profile_version:
+        raise ValueError("profile id/version must be non-empty")
+    if profile.max_candidates < 1:
+        raise ValueError("profile.max_candidates must be positive")
+    if source_status not in {"ok", "degraded", "failed"}:
+        raise ValueError("source_status must be ok/degraded/failed")
+    validate_local_date(local_date)
+
+    merged = merge_records(records)
+    ordered = sorted(merged.records,
+                     key=lambda item: (item.published or "", item.external_id),
+                     reverse=True)[:profile.max_candidates]
+    entries = [_entry_from_record(item) for item in ordered]
+    issue_id = issue_id_for(local_date, profile.profile_id, profile.profile_version, entries)
+    stamp = now or utc_now()
+    candidates = candidates_from_records(ordered, issue_id=issue_id,
+                                         profile_id=profile.profile_id,
+                                         scorer=scorer or source_only_score, computed_at=stamp)
+    # Every source that contributed stays listed, including sources whose record
+    # was merged into a higher-priority identity.
+    names = sorted({item.source for item in merged.records}
+                   | {seen for item in merged.records for seen in item.also_seen_in})
+    return {
+        "issueId": issue_id,
+        "localDate": local_date,
+        "timeZone": time_zone,
+        "profileId": profile.profile_id,
+        "profileVersion": profile.profile_version,
+        "generatedAt": stamp,
+        "generator": {"name": "paperloop-multi-source", "version": "m2-source-v2", "model": None},
+        "sources": [{"name": name,
+                     "sourceId": "arxiv-list" if name == "arxiv" else "openalex-works",
+                     "url": ("https://arxiv.org/list/cs.AI/new" if name == "arxiv"
+                             else "https://api.openalex.org/works"),
+                     "status": source_status, "warnings": list(warnings)} for name in names],
+        "candidates": candidates,
+        "snapshotHash": issue_snapshot_hash(local_date, profile.profile_id,
+                                            profile.profile_version, entries),
+        "warnings": list(warnings),
+        "isStale": False,
+    }
+
+
 # ---- M2-3b stale -----------------------------------------------------------
 
 def version_changed(built_version: str | None, built_updated: str | None,
