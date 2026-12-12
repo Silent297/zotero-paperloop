@@ -7,6 +7,8 @@
 
 M2 的每个里程碑都有真实或隔离证据；默认文库未被触碰；每日调度**默认关闭**，需用户单独授权后才可启用。
 
+> 2026-12-12 补记：附条件 1（双 PDF 打开）已通过 Reader 实机截图复核，详见 §5；其余附条件不变。
+
 ## 2. 里程碑与证据
 
 | 里程碑 | 状态 | 关键事实 | 证据 |
@@ -52,7 +54,7 @@ ScheduleConfig().enabled → False
 
 ## 5. 附条件与已知限制（不掩盖）
 
-1. **双 PDF 打开**：以插件 `openPdf` 的 `openedKeys` 与 `info` 通知为证；`Zotero_Tabs._tabs` 未观察到 reader 条目，未做截图级确认。
+1. **双 PDF 打开（2026-12-12 已复核）**：原版 1/21 与双语 9/30 均在真实 Reader 中渲染，截图见 [m2-reader-original-page1.png](evidence/m2-reader-original-page1.png) 与 [m2-reader-bilingual-page9.png](evidence/m2-reader-bilingual-page9.png)。Zotero 10 在本实例中复用单个 Reader 标签，打开第二个 PDF 会替换当前文档，因此“两个标签同时存在”不成立；但两个 PDF 均可正常打开与显示。`Zotero_Tabs._tabs` 仍返回空，不能作为“未打开”的证据。详见 [m2-reader-verification.json](evidence/m2-reader-verification.json)。
 2. **租约/预算错误码**：v0.1 `ErrorInfo` 无租约或预算码，回收原因写入事件，预算超限以 `INTERNAL_ERROR` + `retryable=false` 表示；新增枚举需要 fixture 与影响分析。
 3. **stale Job 状态**：契约无 `stale` Job 状态，用 `degraded` 承载，精确含义在 artifact 的 `status=stale` 与 `quality.staleReasons`。
 4. **Zotero 10 数字 ID**：local API 不返回 `itemId`，写后需只读回读补齐（已固化为续写，不重建）。

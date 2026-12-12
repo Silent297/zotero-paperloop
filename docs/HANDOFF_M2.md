@@ -3,6 +3,8 @@
 > 交接日期 2026-12-12（Asia/Shanghai）  
 > 项目根 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`  
 > 实现基线 `056779d`（`main`，交接前工作区干净，无 Git 远程）
+>
+> 2026-12-12 20:25 复核补记：T0252 已完成 Reader 实机截图复核并关闭 gate 探针；下文相关“待独立核对”项已更新。
 
 ## 接手时点
 
@@ -13,7 +15,8 @@ T0251 已结项（原结项事件 `E0656`），DSH 的 M2 目标已完成。历�
 | [真实单节翻译](../integration/evidence/m2-arxiv-section-result.json) | arXiv `2612.17347` 引言 7/7 段，7,081 token，翻译 63.04 秒，双 checker 通过。产物状态 `degraded`。 |
 | [真实整篇翻译](../integration/evidence/m2-arxiv-full-result.json) · [渲染页](../integration/evidence/m2-arxiv-full-page3.png) | 21→30 页，83 段 `\zh`，13/13 个 `\zhcap`，双 checker 通过。正文 70,909 token，标题 12,317 token，构建约 856 秒。 |
 | [隔离写回](../integration/evidence/m2-pipeline-result.json) · [重放](../integration/evidence/m2-replay-check.json) | Job `job-01c584d7cefc44f091875fe53551a278` 到达 `ready`。父条目 `I66KY99J`（ID `5`），原文 `QI3K8R9B`（ID `6`），双语 `QQ9CVS8I`（ID `7`），导航 note `8VRN3PPT`。重放两次，子项保持 3 个，两份 PDF 均为 `reused/exists`。 |
-| [插件读取](../integration/evidence/plugin-gate-report.json) · [0.G 验收](../integration/M2_ACCEPTANCE.md) | 真实 FileBridge 读到 `ready` Job，两个阅读器调用均返回成功并记录 `openedKeys`。报告中的 `readerTabs` 为空，实际标签或 PDF 页面尚待独立核对。 |
+| [插件读取](../integration/evidence/plugin-gate-report.json) · [0.G 验收](../integration/M2_ACCEPTANCE.md) | 真实 FileBridge 读到 `ready` Job，两个阅读器调用均返回成功并记录 `openedKeys`。`readerTabs` 为空是内部探测限制，已由下一行的实机截图解释。 |
+| [Reader 实机复核](../integration/evidence/m2-reader-verification.json) · [原版页](../integration/evidence/m2-reader-original-page1.png) · [双语页](../integration/evidence/m2-reader-bilingual-page9.png) | 原版 `QI3K8R9B`（21 页，1/21，纯英文）与双语 `QQ9CVS8I`（30 页，9/30，中文对照）均真实渲染；Zotero 10 复用单个 Reader 标签；gate 探针已关闭并重启验证无自动打开。 |
 | [调度与 flush](../integration/evidence/m2-scheduler-result.json) · [恢复](../integration/evidence/m2-recovery-result.json) | 同日 tick 和停机补跑使用合成来源。隔离库中的 `pending_write` 复用测试 Job 通过真实 `LibraryWriter` 到达 `ready`。checkpoint、重试上限和阶段边界超时用离线注入阶段验证。 |
 | [多源](../integration/evidence/m2-multi-source-result.json) · [历史与反馈](../integration/evidence/m2-history-result.json) | OpenAlex 实际抓取 5 条。跨源合并和 v1→v2 失效为合成场景。历史从已有 Worker ledger 回读，反馈应用在画像副本上演练，只变更版本和归因记录。 |
 
@@ -22,7 +25,7 @@ T0251 已结项（原结项事件 `E0656`），DSH 的 M2 目标已完成。历�
 ## 本机现场与边界
 
 - 默认库 `C:\Users\35150\Zotero\zotero.sqlite` 只用文件元数据核对，禁止连接。交接核对为 `42,762,240` bytes，mtime `2026-12-09T23:31:16.682264+08:00`，与基线一致。
-- 写入范围只限 `integration/zotero-m1/data`。隔离 profile 位于 `integration/zotero-m1/profile`，验收记录的 Server-ID 为 `GQ8niRhtqV07`。交接时观察到 Zotero 主进程带 M1 profile 和 `-no-remote`。每次续作先重新核对进程和实例身份，Zotero 对话框由用户处理。
+- 写入范围默认限 `integration/zotero-m1/data`；T0252 经用户单独授权关闭了隔离 profile 的 gate 探针并回写证据/文档。隔离 profile 位于 `integration/zotero-m1/profile`，验收记录的 Server-ID 为 `GQ8niRhtqV07`。交接时观察到 Zotero 主进程带 M1 profile 和 `-no-remote`；2026-12-12 复核后 `extensions.zotero.paperloop.gate.enabled=false`，重启确认不再自动打开附件。每次续作先重新核对进程和实例身份，Zotero 对话框由用户处理。
 - `worker/validation/m2-pipeline/` 中的 Worker ledger、结果和 FileBridge 快照仍在本机。`worker/validation/m2-arxiv-scaffold/arxiv2612/src/` 是原始 TeX，`worker/validation/m2-arxiv-full/arxiv2612-full/build/main.pdf` 是本机双语 PDF。交接时确认这些目录下的关键文件、隔离数据库和 `plugin/dist/paperloop-0.0.0.xpi` 存在。这些本地产物被 Git 忽略，换电脑时只靠仓库可取得脱敏证据，需另行准备运行数据。
 - 通过显式路径使用只读 skill `C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex`。真实翻译只使用环境提供的 `PAPERLOOP_TRANSLATOR_URL`、`PAPERLOOP_TRANSLATOR_MODEL` 和按需配置的 `PAPERLOOP_TRANSLATOR_KEY`。交接 shell 中三个变量均未配置。Codex CLI 曾实测超时或 MCP 启动失败，历史诊断见[失败记录](../integration/evidence/m2-codex-translator-attempt.json)。密钥不进文件、证据、日志或台账。
 - 续作仍由一位 Agent 串行负责。每日定时须获得用户单独授权。用当前文件、进程和测试结果更新结论，保留失败证据并注明替身覆盖范围。
@@ -57,11 +60,11 @@ $db | Select-Object Length, LastWriteTimeUtc
 
 ## 下一阶段优先复核
 
-1. **隔离实机可用性**。独立确认原文和双语两个 Reader 实例或标签确实显示 PDF，记录附件 ID、打开结果和页面截图。验证后关闭验收探针预置，避免启动时自动打开历史附件。
+1. ~~隔离实机可用性~~ **已完成（2026-12-12，T0252）**：原版 1/21、双语 9/30 均截图确认；附件 ID 6/`QI3K8R9B` 与 7/`QQ9CVS8I`。Zotero 10 复用单个 Reader 标签，未出现两个标签同时存在；gate 探针已关闭，重启无自动打开。证据见 [m2-reader-verification.json](../integration/evidence/m2-reader-verification.json)。若产品要求“双标签并存”，需另查 Zotero 10 的打开设置。
 2. **常规运行入口**。当前 CLI 没有后台调度守护命令，`Scheduler.tick` 和真实 flush 在验证脚本中调用。启用前要接通正常 Worker 入口，验证退出重启、同日并发 tick 和启动补跑。Bridge 当前在命令事务中调用可选 flush，接入前应验证外部写入成功但 ACK 未落盘时重放的行为，并验证实际写入与作用域绑定。
 3. **并发恢复及预算**。现有时间预算和心跳在阶段边界执行，货币、token、turn 的硬上限及长调用的中途取消尚无端到端证据。补测租约过期后旧 owner 无法再提交、写入阶段恢复、重试作用域和 Job/续跑点的原子性。
 4. **来源版本与用户入口**。OpenAlex 可通过 `extra_fetches` 注入 tick，默认仍走单源。验证常规运行中的版本查询、构建版本落盘与 `stale` 联动。历史、阅读队列和显式反馈已有 Worker 接口，常规插件界面入口和联验需独立确认。
 
 ### 可直接发给接手 Agent
 
-> 接手 PaperLoop，工作目录为 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`。先完整读 `docs/HANDOFF_M2.md`、`_progress.md` 和 `integration/M2_FINAL_ACCEPTANCE.md`，只读核对 Git、隔离环境和现有证据，按交接中的首轮命令复测。T0251 是历史结项，后续工作按我的新指令登记。仍由主 Agent 串行执行，只允许写 `integration/zotero-m1/data`，禁止连接默认库、修改外部 `paper-bilingual-tex` 或记录密钥。每日调度保持关闭，真实验收以可复核证据为准。
+> 接手 PaperLoop，工作目录为 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`。先完整读 `docs/HANDOFF_M2.md`、`_progress.md` 和 `integration/M2_FINAL_ACCEPTANCE.md`，只读核对 Git、隔离环境和现有证据，按交接中的首轮命令复测。T0251 是历史结项，T0252（Reader 实机复核与 gate 探针关闭）已结项，后续工作按我的新指令登记。仍由主 Agent 串行执行，只允许写 `integration/zotero-m1/data`，禁止连接默认库、修改外部 `paper-bilingual-tex` 或记录密钥。每日调度保持关闭，真实验收以可复核证据为准。

@@ -38,7 +38,15 @@
 | `m2-pipeline-pending-write.json` | 首次写入尝试 | 失败路径：`pending_write / not_authorized`（写授权未给） |
 | `m2-pipeline-timeout-failed.json` | 第二次写入尝试 | 失败路径：标题翻译网关超时，Job `failed/translating_sections`（可重试） |
 | `m2-pipeline-zotero-stopped.json` | 第三次写入尝试 | 失败路径：`pending_write / zotero_not_running` |
-| `plugin-gate-report-blocked.json` | `worker/validation/m2-pipeline/gate-report.json` | 插件真实链路：`bridgeKind=file`，但 Zotero 路径 API 阻塞，`jobFound=false`（未标 PASS） |
+| `plugin-gate-report.json` | `worker/validation/m2-pipeline/gate-report.json` | 插件真实链路：`bridgeKind=file`、`jobFound=true`、按 attachmentId 6/7 打开双 PDF；`readerTabs` 为空（原因见下方 Reader 复核） |
+| `m2-gate-rerun-report.json` | `integration/zotero-m1/data/reader-verification/gate-report.json`（2026-12-12 复跑） | gate 复跑：`jobFound=true`、两角色 `settled=ok`；`readerTabs` 仍为 `[]`，说明该内部探测不可靠 |
+| `m2-reader-verification.json` | `integration/zotero-m1/data/reader-verification/reader-verification.json` | Reader 实机复核：原版 1/21、双语 9/30 均真实渲染；Zotero 10 复用单 Reader 标签；探针关闭后重启无自动打开 |
+| `m2-reader-original-page1.png` | 同上 | 目视：原版第 1/21 页，纯英文 |
+| `m2-reader-bilingual-page9.png` | 同上 | 目视：双语第 9/30 页，英文段落后逐段中文 |
+| `m2-reader-bilingual-reopened.png` | 同上 | 先开原版再开双语：同一 Reader 标签内显示 9/30，佐证单标签复用 |
+| `m2-reader-attachment-original-21p.png` | 同上 | 选中原版附件，右侧信息显示 21 页 |
+| `m2-reader-attachment-bilingual-30p.png` | 同上 | 选中双语附件，右侧信息显示 30 页、缩略图含中文 |
+| `m2-gate-probe-disabled.png` | 同上 | 关闭 `gate.enabled` 后重启：标签栏无 Reader，gate 报告未重写 |
 
 | `m2-scheduler-result.json` | `worker/validation/m2-scheduler/result.json`（脚本 [m2_schedule_evidence.py](../../worker/tools/m2_schedule_evidence.py)） | M2-1：默认关闭；同日重放同 issue；停机补跑 3 天；`lookback=2` 生效；真实 flush 把 pending Job 推到 ready、队列清零、复用 `I66KY99J` 与附件 6/7 |
 
@@ -47,5 +55,7 @@
 | `m2-multi-source-result.json` | `worker/validation/m2-multi-source/result.json`（脚本 [m2_multi_source_evidence.py](../../worker/tools/m2_multi_source_evidence.py)） | M2-3：真实 OpenAlex 抓取 5 条；同 DOI 跨源合并为 1 条（`matchedOn=doi`，arXiv 优先）；两源候选均通过 v0.1 校验；v1→v2 使 artifact `stale`、Job `degraded` |
 
 | `m2-history-result.json` | `worker/validation/m2-history/result.json`（脚本 [m2_history_evidence.py](../../worker/tools/m2_history_evidence.py)） | M2-4：两个真实 ledger 的历史（快照哈希一致）；机器队列 2 Job / 阅读队列 1 项；submit 不改画像；显式应用 `profile-v1 → profile-v1+fb-m2-4` 且 topics 未变 |
+
+> 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

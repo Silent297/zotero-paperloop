@@ -1,10 +1,10 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 17:56 by dsh:lead（M2 交接） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 20:25 by dsh:lead（M2 复核） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252
 
 ## 目标
 
-形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0 与 M1 门禁已通过；M2 自动化与故障恢复已启动，但 M1 的手动完整闭环（JobRunner/单一源/构建适配器）仍需在 M2-0 补齐。尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线与 M1 标签。
+形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0、M1 门禁已通过；M2 自动化与故障恢复已完成，总验收为 **Go（附条件）**；Reader 实机与 gate 探针已在 T0252 复核关闭。尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线与 M1 标签。
 
 ## 步骤
 
@@ -57,6 +57,13 @@
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 
+## M2 复核实测（T0252）
+
+- [x] Reader 实机复核：隔离实例中原版 `QI3K8R9B`（21 页，1/21，纯英文）与双语 `QQ9CVS8I`（30 页，9/30，中文对照）均在真实 Reader 中渲染；Zotero 10 复用单个 Reader 标签，`readerTabs` 探测不可靠 — 2026-12-12 by dsh:lead → `integration/evidence/m2-reader-verification.json`
+- [x] gate 探针关闭：`gate.enabled=false`、`reportPath` 恢复；重启后无 Reader 自动打开，历史 gate 报告未重写 — 2026-12-12 by dsh:lead → `integration/evidence/m2-gate-probe-disabled.png`
+- [x] 证据提升与索引修正：新增 Reader/gate 证据 8 项；`evidence/README.md` 补成功版 gate 报告并注明阻塞版未归档 — 2026-12-12 by dsh:lead → `integration/evidence/README.md`
+- [x] 验收文档回写：M2 总验收附条件 1 关闭；0.G 追加复核补记 — 2026-12-12 by dsh:lead → `integration/M2_FINAL_ACCEPTANCE.md`、`integration/M2_ACCEPTANCE.md`
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -66,7 +73,7 @@
 
 ## 下一步
 
-2026-12-12 by dsh:lead — T0251 已结项。历史 M2 验收为 **Go（附条件）**，每日调度保持关闭。接手 Agent 从 [M2 交接](docs/HANDOFF_M2.md) 开始，按用户的新指令认领；首轮只读核对基线和证据，优先复核 Reader 实机与常规 Worker 入口。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-12 by dsh:lead — T0251 已结项；T0252 完成 Reader 实机复核与 gate 探针关闭，两项不再阻塞。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：常规 Worker 入口（后台调度、退出重启/同日并发 tick/启动补跑）、外部写入成功但 ACK 未落盘的重放、租约/预算端到端、来源版本常规联动与插件界面入口。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 

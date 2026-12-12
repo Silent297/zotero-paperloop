@@ -1,0 +1,157 @@
+{
+  "task": "reader-verification-and-gate-disable",
+  "finishedAt": "2026-12-12T20:12:00+08:00",
+  "operator": "dsh (main agent, serial)",
+  "profile": "C:/Users/35150/Desktop/Agentic Coding/zotero-daily-paper/integration/zotero-m1/profile",
+  "serverId": "GQ8niRhtqV07",
+  "jobId": "job-01c584d7cefc44f091875fe53551a278",
+  "attachments": [
+    {
+      "role": "original_pdf",
+      "attachmentId": 6,
+      "attachmentKey": "QI3K8R9B",
+      "title": "main.pdf",
+      "pages": 21
+    },
+    {
+      "role": "bilingual_pdf",
+      "attachmentId": 7,
+      "attachmentKey": "QQ9CVS8I",
+      "title": "main.pdf",
+      "pages": 30
+    }
+  ],
+  "readerVerification": {
+    "method": "real Zotero 10.0.10 UI, isolated profile, screenshots captured with PrintWindow (DPI aware)",
+    "bilingual": {
+      "screenshot": "06-raised.png",
+      "pageIndicator": "9 / 30",
+      "visibleContent": "English paragraph followed by Chinese translation; Chinese rendering confirmed visually",
+      "sha256": "250a82d9badd97ddf26c97feb85087fb257b23bf958b32d9def75aba9f799830"
+    },
+    "original": {
+      "screenshot": "13-original-opened.png",
+      "pageIndicator": "1 / 21",
+      "visibleContent": "English-only title page of MI-MMSearch; no Chinese on page",
+      "sha256": "0cb8602d86ea17d4fde233644fee2327f25e41ed05c97629f6573d3049d97009"
+    },
+    "bilingualReopened": {
+      "screenshot": "19-after-enter.png",
+      "pageIndicator": "9 / 30",
+      "visibleContent": "Chinese translation visible after opening the 30-page attachment",
+      "sha256": "bef974cb24efe52faff1dac57b44116e08f3a590cbd15f7ac35337b796fbbfd4"
+    },
+    "attachmentIdentityCheckedInUi": [
+      {
+        "screenshot": "10-first-child.png",
+        "selected": "first main.pdf",
+        "pages": 21,
+        "conclusion": "original"
+      },
+      {
+        "screenshot": "12-second-child.png",
+        "selected": "second main.pdf",
+        "pages": 30,
+        "conclusion": "bilingual"
+      }
+    ],
+    "singleReaderTabObservation": "Zotero 10 reused one reader tab: opening the other PDF replaced the document in the same main.pdf tab. A note tab (阅读导航) did coexist with the reader tab, so multi-tab UI works; the reuse is specific to reader documents. Both PDFs therefore display correctly, but not in two simultaneous reader tabs.",
+    "readerTabsField": "The gate report's readerTabs stayed [] while a reader tab was visibly active (06-raised.png), so that internal probe is unreliable and must not be used as evidence that no reader opened."
+  },
+  "gateProbeRun": {
+    "prefRedirect": "extensions.zotero.paperloop.gate.reportPath temporarily pointed to integration/zotero-m1/data/reader-verification/gate-report.json",
+    "report": "gate-report.json",
+    "reportSha256": "0f7510fddffadcdc44a61b5b9c1199e1441b423b1c23ff5bd895e48e0384ba92",
+    "jobFound": true,
+    "jobState": "ready",
+    "bridgeJobs": 2,
+    "bridgeNote": "snapshot also contains job-schedule-flush-1 from the earlier scheduler test; the expected job and both artifacts were found",
+    "reads": {
+      "original_pdf": {
+        "settled": "ok",
+        "attachmentId": 6,
+        "notice": "已打开附件 6"
+      },
+      "bilingual_pdf": {
+        "settled": "ok",
+        "attachmentId": 7,
+        "notice": "已打开附件 7"
+      }
+    },
+    "readerTabs": [],
+    "markers": [
+      "gate-report.json.started",
+      "gate-report.json.snapshot",
+      "gate-report.json.open-original_pdf",
+      "gate-report.json.done-original_pdf",
+      "gate-report.json.open-bilingual_pdf",
+      "gate-report.json.done-bilingual_pdf"
+    ]
+  },
+  "probeDisable": {
+    "prefsBefore": "prefs-after-gate-run.json (gate.enabled=true, reportPath redirected)",
+    "prefsBeforeSha256": "bb2280b66d002305e1c756c1775aecf94b2b7c6e1024596170d27c380bbd0481",
+    "prefsAfterEdit": "gate.enabled=false; gate.reportPath restored to worker/validation/m2-pipeline/gate-report.json",
+    "prefsAfterSha256": "4b433f785a55ffaf155e93233f812f5767b230d5c79df4d24c90df0847695b90",
+    "restartCheck": {
+      "screenshot": "23-probe-disabled.png",
+      "screenshotSha256": "014fd18ff80817d6e3feb82f423b99d4048af0af02aa427c2b0465008eb407f1",
+      "visibleTabs": [
+        "我的文库",
+        "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search"
+      ],
+      "readerAutoOpened": false,
+      "gateReportMtimeUnchanged": true,
+      "gateReportHashUnchanged": true,
+      "newGateMarkers": false
+    }
+  },
+  "processes": {
+    "before": 19064,
+    "afterRestart": 15644,
+    "note": "Zotero left running with the isolated profile and the probe disabled"
+  },
+  "screenshots": [
+    {
+      "file": "00-before.png",
+      "purpose": "initial state, bilingual reader 9/30",
+      "sha256": "c66fa2e51f7db504a23bb5d64aa84500a96c8fb776737ec254290a3fe6e5d42b"
+    },
+    {
+      "file": "07-library-tab.png",
+      "purpose": "library list and two PDF attachments",
+      "sha256": "4e30f5603becf8f14e3ee3b4296012d571ae70a1ab0205eaf26dbe875052dd62"
+    },
+    {
+      "file": "10-first-child.png",
+      "purpose": "first attachment selected, 21 pages",
+      "sha256": "c4023abfcdb0d57c61cff5e7b75a653b829bcdd67fca69d984863eadcda6155c"
+    },
+    {
+      "file": "12-second-child.png",
+      "purpose": "second attachment selected, 30 pages, Chinese thumbnail",
+      "sha256": "891176de8d88a0932ec480421942b076c5a27bef06aa32ee35121e5320ff6fca"
+    },
+    {
+      "file": "23-probe-disabled.png",
+      "purpose": "restart with gate disabled, no reader auto-open",
+      "sha256": "014fd18ff80817d6e3feb82f423b99d4048af0af02aa427c2b0465008eb407f1"
+    }
+  ],
+  "limitations": [
+    "Zotero 10 opens reader documents in a single reusable tab in this instance; simultaneous two-tab display was not achieved, but both PDFs were opened and visually verified one after the other.",
+    "The readerTabs probe in the plugin returns [] even with a visible reader tab; do not treat it as a failure signal.",
+    "The gate probe test temporarily redirected only the report path; the archived worker/validation report was not overwritten.",
+    "Responding to the probe requires Zotero to be fully stopped; prefs.js was edited only after the process exited."
+  ],
+  "promotedFiles": {
+    "reader-verification.json": "m2-reader-verification.json",
+    "06-raised.png": "m2-reader-bilingual-page9.png",
+    "13-original-opened.png": "m2-reader-original-page1.png",
+    "19-after-enter.png": "m2-reader-bilingual-reopened.png",
+    "10-first-child.png": "m2-reader-attachment-original-21p.png",
+    "12-second-child.png": "m2-reader-attachment-bilingual-30p.png",
+    "gate-report.json": "m2-gate-rerun-report.json",
+    "23-probe-disabled.png": "m2-gate-probe-disabled.png"
+  }
+}
