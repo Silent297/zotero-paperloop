@@ -3,7 +3,7 @@
 > 制定：2026-12-11 ｜ 执行：主 Agent 串行，**不使用任何子智能体**
 > 基线：M1 门禁 `348f8f1` / tag `m1-2026-12-11`，Git clean
 > 范围：自动化与故障恢复；不启用默认文库写入，不启用每日调度直到 M2-0 门禁通过
-> **2026-12-12 09:25 状态：M2-0.1～0.4a 已落地（94/94 tests）；M2-0.4b 的 Codex 翻译适配器与行数保护已实现并单测，但真实 Codex 调用 MCP error/超时，尚未得到真实译文。下一步修复/替换真实翻译通道，再做真实 arXiv scaffold。**
+> **2026-12-12 09:35 状态：M2-0.1～0.4a 已落地（97/97 tests）；M2-0.4b 的 Codex CLI 不可用，OpenAI-compatible 本地网关已真实翻译迷你文档并双 checker 通过；真实 arXiv scaffold/自动 caption 仍未完成。**
 
 ## 1. 先校正事实：M2 不能直接建在空壳上
 
@@ -110,7 +110,7 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 ### M2-0.4 真实构建适配器（a 适配器 / b 真实 Agent）
 
 - **M2-0.4a（完成）**：`paper_bilingual.py` 可注入 translator；支持本地 source_dir 与 arXiv scaffold 路径；真实 `patch→apply_zh2→latexmk→verify_counts→check_english_intact` 跑通迷你 1 页文档，源/双语均 1 页、双 checker 通过；caption 翻译可插入并编译；无 caption 时明确 `degraded`。证据 `integration/evidence/m2-tex-mini-result.json`。
-- **M2-0.4b（进行中，未通过）**：`codex_translator.py` + 5 项单测已完成（提示词、编号/围栏解析、行数保护、超时/非零退出处理）；真实 Codex 调用 2026-12-12 返回 MCP error/超时，未产出译文（[attempt](integration/evidence/m2-codex-translator-attempt.json)）。必须修复/替换真实翻译通道后再接真实 arXiv scaffold；不能把测试 translator 当成真实论文翻译。
+- **M2-0.4b（进行中，部分验证）**：`codex_translator.py` + 5 项单测完成，真实 Codex 调用 MCP error/超时（[attempt](integration/evidence/m2-codex-translator-attempt.json)）；新增 `http_translator.py`，本地 OpenAI-compatible 网关真实翻译迷你文档，源/双语 1→1 页、双 checker 通过（[result](integration/evidence/m2-tex-real-llm-result.json)）。仍缺真实 arXiv scaffold 与 caption 自动提取；不得把迷你文档当成真实论文。
 - 从 Job 调用 `paper-bilingual-tex`，输出到显式 `OutRoot`；
 - 保留 M0 已验证的 `pdflatex + ctex`、双 checker、英文 N/N、caption 数门禁；
 - 产物写 Artifact（sha256/bytes/pages/quality），不把 TeX 正文写入消息；
