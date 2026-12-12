@@ -1,0 +1,50 @@
+"""Unit tests for the narrow OpenAI-compatible translation backend."""
+from __future__ import annotations
+
+import io
+import json
+from unittest.mock import patch
+
+import unittest
+
+from worker.paperloop_worker.codex_translator import TranslationError
+from worker.paperloop_worker.http_translator import OpenAIChatTranslator
+
+
+class _Response(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class HttpTranslatorTests(unittest.TestCase):
+    def test_posts_one_chat_request_and_parses_content(self):
+        body = json.dumps({"choices": [{"message": {"content": "中文一\n中文二\n"}}]}).encode("utf-8")
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)) as opened:
+            translator = OpenAIChatTranslator(base_url="http://local/v1", model="test-model")
+            self.assertEqual(translator("### [1] A\n### [2] B\n", "sections/x.tex"),
+                             ["中文一", "中文二"])
+        request = opened.call_args.args[0]
+        self.assertEqual(request.full_url, "http://local/v1/chat/completions")
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["model"], "test-model")
+        self.assertEqual(len(payload["messages"]), 1)
+
+    def test_missing_environment_is_explicit(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(TranslationError) as caught:
+                OpenAIChatTranslator.from_env()
+        self.assertEqual(caught.exception.code, "ENV_DEPENDENCY_MISSING")
+
+    def test_empty_dump_does_not_call_http(self):
+        translator = OpenAIChatTranslator(base_url="http://local/v1", model="test-model")
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen") as opened:
+            self.assertEqual(translator("", "empty.tex"), [])
+        opened.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
