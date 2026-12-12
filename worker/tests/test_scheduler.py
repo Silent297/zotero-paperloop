@@ -9,13 +9,15 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from worker.paperloop_worker.bridge import Bridge
-from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
+from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract, read_json
 from worker.paperloop_worker.daily_issue import IssueProfile
 from worker.paperloop_worker.ledger import Ledger
+from worker.paperloop_worker.source_arxiv import ArxivEntry
 from worker.paperloop_worker.scheduler import ScheduleConfig, Scheduler
 
 SCOPE = ("live-demo", "SERVER01")
 TZ = "Asia/Shanghai"
+FIXTURES = PROJECT_ROOT / "fixtures"
 
 
 def at(day: str, hour: int = 10) -> datetime:
@@ -248,6 +250,41 @@ class BridgeFlushTests(unittest.TestCase):
         self.assertEqual(calls, [("job-pending-1", ("live-demo", "SERVER01"))])
         self.assertEqual(len(marker.read_text(encoding="utf-8").splitlines()), 1)
         self.assertEqual(self.ledger.get_job("job-pending-1")["state"], "ready")
+
+
+class VersionTickTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.ledger = self.enterContext(Ledger(self.root / "ledger.sqlite3",
+                                               Contract(PROJECT_ROOT / "contracts")))
+
+    def test_tick_marks_a_ready_build_stale_when_a_new_version_arrives(self):
+        ready = read_json(FIXTURES / "jobs/ready.json")
+        bilingual = next(item for item in ready["artifacts"] if item["role"] == "bilingual_pdf")
+        bilingual["quality"] = {**(bilingual.get("quality") or {}), "sourceVersion": "v1"}
+        scope = ("synthetic-profile", "synthetic-zotero-instance")
+        self.ledger.seed_job(ready, scope)
+
+        def fetch(_day: str):
+            return [ArxivEntry(arxiv_id="0000.00001", version="v2", title="New version",
+                               abstract="s", authors=("A",),
+                               published="2026-12-12T00:00:00Z",
+                               updated="2026-12-12T00:00:00Z", primary_category="cs.AI",
+                               categories=("cs.AI",), abs_url="https://arxiv.org/abs/0000.00001",
+                               pdf_url=None, doi=None)]
+
+        scheduler = Scheduler(self.ledger, ScheduleConfig(time_zone=TZ, enabled=True),
+                              fetch=fetch, profile=IssueProfile(profile_id="version-test"),
+                              state_path=self.root / "state.json", scope=scope)
+        result = scheduler.tick(now=at("2026-12-12"))
+        self.assertEqual(len(result["stale"]), 1)
+        self.assertTrue(result["stale"][0]["stale"])
+        stored = self.ledger.get_job(ready["jobId"])
+        self.assertEqual(stored["state"], "degraded")
+        self.assertEqual(next(item for item in stored["artifacts"]
+                              if item["role"] == "bilingual_pdf")["status"], "stale")
 
 
 if __name__ == "__main__":

@@ -102,6 +102,11 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--category", default="cs.AI")
     serve.add_argument("--profile", type=Path, help="Scoring profile JSON")
     serve.add_argument("--max-candidates", type=int, default=20)
+    serve.add_argument("--openalex", action="store_true",
+                       help="Merge one OpenAlex day into each tick (default: arXiv only)")
+    serve.add_argument("--openalex-per-page", type=int, default=25)
+    serve.add_argument("--openalex-json", type=Path,
+                       help="Offline OpenAlex works payload; mutually exclusive with --openalex")
     serve.add_argument("--xml", type=Path, help="Offline arXiv Atom fixture; omit to fetch arXiv")
     serve.add_argument("--flush-pipeline", type=Path,
                        help="JSON pipeline config used to flush pending writes")
@@ -194,6 +199,19 @@ def main(argv: list[str] | None = None) -> int:
                     categories=profile.categories if profile else (args.category,),
                     max_candidates=args.max_candidates,
                 )
+                extra_fetches = ()
+                if args.openalex and args.openalex_json:
+                    parser.error("--openalex and --openalex-json are mutually exclusive")
+                if args.openalex_json:
+                    from .multi_source import parse_openalex_response
+
+                    payload = json.loads(args.openalex_json.read_text(encoding="utf-8"))
+                    extra_fetches = (("openalex", lambda _day: parse_openalex_response(payload)),)
+                elif args.openalex:
+                    from .multi_source import fetch_openalex
+
+                    extra_fetches = (("openalex", lambda day: fetch_openalex(
+                        day, per_page=args.openalex_per_page)),)
                 scheduler = Scheduler(
                     ledger,
                     ScheduleConfig(time_zone=args.time_zone, lookback_days=args.lookback_days,
@@ -201,7 +219,8 @@ def main(argv: list[str] | None = None) -> int:
                     fetch=fetch, profile=issue_profile,
                     scorer=profile_scorer(profile) if profile else None,
                     state_path=state_path, flush=flush,
-                    scope=(args.profile_id, args.server_id))
+                    scope=(args.profile_id, args.server_id),
+                    extra_fetches=extra_fetches)
                 stop = threading.Event()
                 previous = {}
 

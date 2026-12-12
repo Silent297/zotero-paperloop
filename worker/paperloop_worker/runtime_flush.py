@@ -61,6 +61,8 @@ def load_pipeline_flush(config_path: Path, ledger: Ledger, *,
         venue=data.get("venue", "arXiv"),
         tags=tuple(data.get("tags", ())),
         collections=tuple(data.get("collections", ())),
+        source_version=data.get("source_version"),
+        source_updated=data.get("source_updated"),
     )
     pipeline = PipelineConfig(spec=spec, meta=meta, translator=_no_translation,
                               note_path_ref=data.get("note_path_ref"))

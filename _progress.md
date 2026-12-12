@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 21:40 by dsh:lead（T0254 租约/预算） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 22:00 by dsh:lead（T0255 版本/多源） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255
 
 ## 目标
 
@@ -81,6 +81,13 @@
 - [x] 测试与证据：Worker 210/210；租约旧 owner 更新/checkpoint 拒绝、token/cost/turn 超限、handler 与 builder 取消 — 2026-12-12 by dsh:lead → `integration/evidence/m2-budget-result.json`
 - [ ] 真实 translator 的 token/成本与单次阻塞 HTTP 调用内取消尚未实测（网关环境未配置）。
 
+## 版本与多源常规入口（T0255）
+
+- [x] `Scheduler.tick` 用本次 fetch 记录调用 `check_versions`；`serve` 支持 `--openalex` / `--openalex-json`，默认仍单源 — 2026-12-12 by dsh:lead → `worker/paperloop_worker/scheduler.py`、`worker/paperloop_worker/__main__.py`
+- [x] 构建构件记录 `quality.sourceVersion` / `sourceUpdated`；`apply_version_checks` 只对有记录的 ready 双语构件判 stale — 2026-12-12 by dsh:lead → `worker/paperloop_worker/multi_source.py`、`pipeline.py`
+- [x] 测试与证据：Worker 213/213；v1→v2 使 Job `degraded`、双语 artifact `stale`；CLI 两源 issue — 2026-12-12 by dsh:lead → `integration/evidence/m2-version-result.json`
+- [ ] 插件历史/阅读队列/显式反馈 UI 入口未实现；真实 OpenAlex 常规联网 tick 仍需单独复跑。
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -90,7 +97,7 @@
 
 ## 下一步
 
-2026-12-12 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、token/成本/turn 硬上限与中途取消（离线证据）。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：真实 translator 预算数据与单次 HTTP 内取消、来源版本常规联动与插件界面入口。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-12 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：插件历史/阅读队列/反馈 UI 入口，以及真实 translator 预算数据与单次 HTTP 内取消。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 

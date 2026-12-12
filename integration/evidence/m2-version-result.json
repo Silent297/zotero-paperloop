@@ -1,0 +1,48 @@
+{
+  "task": "M2 regular version checks and multi-source serve",
+  "generatedAt": "2026-12-12T14:07:49.418114+00:00",
+  "stale": {
+    "created": [
+      "issue-2026-12-12-version-evidence-48d2ecd3"
+    ],
+    "issueSources": [
+      "arxiv",
+      "openalex"
+    ],
+    "stale": [
+      {
+        "jobId": "job-ready-synthetic",
+        "candidateId": "arxiv:0000.00001",
+        "stale": true,
+        "reasons": [
+          "version v1 -> v2"
+        ],
+        "marked": {
+          "jobId": "job-ready-synthetic",
+          "changed": [
+            "artifact-bilingual-ready"
+          ],
+          "reasons": [
+            "version v1 -> v2"
+          ]
+        }
+      }
+    ],
+    "jobState": "degraded",
+    "bilingualStatus": "stale"
+  },
+  "cliMultiSource": {
+    "exit": 0,
+    "issueId": "issue-2026-12-12-default-2b0b21fe",
+    "issueSources": [
+      "arxiv",
+      "openalex"
+    ],
+    "tickStatus": "ok",
+    "stderr": ""
+  },
+  "notes": [
+    "Synthetic records and an offline OpenAlex payload; no network or Zotero contact.",
+    "The stale path reads quality.sourceVersion recorded by the build adapter."
+  ]
+}

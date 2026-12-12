@@ -4,7 +4,7 @@
 > 项目根 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`  
 > 实现基线 `056779d`（`main`，交接前工作区干净，无 Git 远程）
 >
-> 2026-12-12 21:40 更新：T0252 已完成 Reader 实机复核并关闭 gate 探针；T0253 已接通 `serve` 入口并完成真实隔离 daemon flush；T0254 补齐租约 fencing、token/成本/turn 硬上限与中途取消（离线证据）。
+> 2026-12-12 22:00 更新：T0252 已完成 Reader 实机复核并关闭 gate 探针；T0253 已接通 `serve` 入口并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick。
 
 ## 接手时点
 
@@ -20,6 +20,7 @@ T0251 已结项（原结项事件 `E0656`），DSH 的 M2 目标已完成。历�
 | [调度与 flush](../integration/evidence/m2-scheduler-result.json) · [恢复](../integration/evidence/m2-recovery-result.json) | 同日 tick 和停机补跑使用合成来源。隔离库中的 `pending_write` 复用测试 Job 通过真实 `LibraryWriter` 到达 `ready`。checkpoint、重试上限和阶段边界超时用离线注入阶段验证。 |
 | [常规 Worker 入口](../integration/evidence/m2-runtime-result.json) · [真实 flush](../integration/evidence/m2-runtime-real-flush.json) | 新增 `serve` 守护循环（Bridge 轮询 + tick + flush）、单实例锁、状态 JSON/JSONL；离线验证同日重启重放、停机补跑、锁冲突退出码 3、ACK 崩溃重放（外部写仍为 1 次）与 profile/server 作用域拒绝；并已在隔离实例完成真实 daemon flush：`job-schedule-flush-1` → `ready`，复用 `I66KY99J` 与附件 6/7，回读 3 个子项，默认库未变。 |
 | [租约与预算](../integration/evidence/m2-budget-result.json) | 租约 fencing：过期/易主 owner 的 `update_job` 与 checkpoint 被拒，写入完成后也不能标记 ready；token 12>10、cost 1.1>1、turn 超限均 failed；handler 中途取消与 builder 提前取消。均用合成 handler，未触真实网关。 |
+| [版本与多源常规入口](../integration/evidence/m2-version-result.json) | 新日 tick 用本次多源记录做版本检查；ready 双语 v1 遇 v2 → Job `degraded`、artifact `stale`；`serve --openalex-json` 读回 arXiv+OpenAlex 两源。 |
 | [多源](../integration/evidence/m2-multi-source-result.json) · [历史与反馈](../integration/evidence/m2-history-result.json) | OpenAlex 实际抓取 5 条。跨源合并和 v1→v2 失效为合成场景。历史从已有 Worker ledger 回读，反馈应用在画像副本上演练，只变更版本和归因记录。 |
 
 其余证据见[证据索引](../integration/evidence/README.md)。[M2 计划](M2_PLAN.md)和[就绪审计](../integration/M2_READINESS.md)保留过程记录，其中较早的未完成项以本页的交接核对为准。
@@ -65,7 +66,7 @@ $db | Select-Object Length, LastWriteTimeUtc
 1. ~~隔离实机可用性~~ **已完成（2026-12-12，T0252）**：用户确认只需打开一个双语对照标签，不要求两个标签页；双语 9/30 截图确认，原版 1/21 也已单独验证。附件 ID 6/`QI3K8R9B` 与 7/`QQ9CVS8I`。Zotero 10 复用单个 Reader 标签，符合要求；gate 探针已关闭，重启无自动打开。证据见 [m2-reader-verification.json](../integration/evidence/m2-reader-verification.json)。
 2. **常规运行入口（2026-12-12 已接通 `serve`）**：守护循环、单实例锁、状态/JSONL 日志、同日重启重放、停机补跑、ACK 未落盘重放与作用域拒绝均已验证（`m2-runtime-result.json`）。`--enable-schedule` 才抓取，默认关闭。已在隔离实例用 `--flush-pipeline` 完成真实 daemon flush：`job-schedule-flush-1` → `ready`，复用 `I66KY99J` 与附件 6/7，回读子项 3 个，默认库未变（`m2-runtime-real-flush.json`）；插件端仍走 FileBridge 命令队列。
 3. **并发恢复及预算（2026-12-12 已补离线）**：租约 fencing 覆盖 Job 状态与 checkpoint，过期/易主 owner 无法提交，写入完成后也不能标记 ready；`max_tokens`/`max_cost`/`max_turns` 累计在 `job.cost` 并在阶段边界硬截断；handler 可轮询 `StageContext`，builder 在 section 边界检查取消。证据见 `m2-budget-result.json`。真实 translator 的 token/成本数据与单次阻塞 HTTP 调用内取消仍未实测。
-4. **来源版本与用户入口**。OpenAlex 可通过 `extra_fetches` 注入 tick，默认仍走单源。验证常规运行中的版本查询、构建版本落盘与 `stale` 联动。历史、阅读队列和显式反馈已有 Worker 接口，常规插件界面入口和联验需独立确认。
+4. **来源版本与用户入口（2026-12-12 部分完成）**：Scheduler 在新日 tick 用本次多源记录做版本检查；`serve` 支持 `--openalex` / `--openalex-json`，默认仍单源；构建构件记录 `sourceVersion`/`sourceUpdated`，v1→v2 使 Job `degraded`、双语 artifact `stale`（`m2-version-result.json`）。插件历史、阅读队列和显式反馈的常规 UI 入口仍未实现。
 
 ### 可直接发给接手 Agent
 

@@ -102,7 +102,7 @@ class Scheduler:
         today = local_today(self.config.time_zone, now)
         result: dict = {"status": "ok", "localDate": today.isoformat(),
                         "enabled": self.config.enabled, "created": [], "replayed": [],
-                        "caughtUpDays": 0, "flush": None}
+                        "caughtUpDays": 0, "stale": [], "flush": None}
         if not self.config.enabled and not force:
             result["status"] = "disabled"
             return result
@@ -121,10 +121,11 @@ class Scheduler:
                 # Already produced on an earlier tick: report it, do not refetch.
                 result["replayed"].append(done[stamp])
                 continue
+            fetched = list(self.fetch(stamp))
             if self.extra_fetches:
                 from .multi_source import build_multi_source_issue, from_arxiv_entry
 
-                records = [from_arxiv_entry(entry) for entry in self.fetch(stamp)]
+                records = [from_arxiv_entry(entry) for entry in fetched]
                 for _name, extra in self.extra_fetches:
                     records.extend(extra(stamp))
                 issue = build_multi_source_issue(
@@ -132,13 +133,17 @@ class Scheduler:
                     profile=self.profile, scorer=self.scorer,
                     now=(now or self.clock()).astimezone(ZoneInfo("UTC")).isoformat())
             else:
-                issue = build_issue(self.fetch(stamp), local_date=stamp,
+                from .multi_source import from_arxiv_entry
+
+                records = [from_arxiv_entry(entry) for entry in fetched]
+                issue = build_issue(fetched, local_date=stamp,
                                     time_zone=self.config.time_zone, profile=self.profile,
                                     scorer=self.scorer,
                                     now=(now or self.clock()).astimezone(ZoneInfo("UTC")).isoformat())
             stored, created = ensure_issue(self.ledger, issue)
             done[stamp] = stored["issueId"]
             (result["created"] if created else result["replayed"]).append(stored["issueId"])
+            result["stale"].extend(self.check_versions(records))
 
         state.update({"lastTickLocalDate": today.isoformat(),
                       "lastTickAt": (now or self.clock()).astimezone(ZoneInfo("UTC")).isoformat(),
@@ -147,6 +152,12 @@ class Scheduler:
         self.save_state(state)
         result["flush"] = self.flush_pending()
         return result
+
+    def check_versions(self, records) -> list[dict]:
+        """Compare fresh records with ready builds; stale builds stop claiming ready."""
+        from .multi_source import apply_version_checks
+
+        return apply_version_checks(self.ledger, records, self.scope)
 
     # ---- pending writes -------------------------------------------------
     def flush_pending(self) -> dict:

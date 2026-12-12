@@ -169,6 +169,16 @@ class Ledger:
         row = self.db.execute("SELECT id, data FROM jobs WHERE id = ?", (job_id,)).fetchone()
         return self._job(*row) if row else None
 
+    def all_jobs(self, scope: tuple[str, str] | None = None) -> list[dict]:
+        """Read every Job with artifacts; used by the daily version check."""
+        if scope and any(scope):
+            rows = self.db.execute(
+                "SELECT id, data FROM jobs WHERE profile_id = ? AND server_id = ? ORDER BY id",
+                scope).fetchall()
+        else:
+            rows = self.db.execute("SELECT id, data FROM jobs ORDER BY id").fetchall()
+        return [self._job(*row) for row in rows]
+
     def _job(self, job_id: str, encoded: str) -> dict:
         job = json.loads(encoded)
         job["artifacts"] = [json.loads(row[0]) for row in self.db.execute(

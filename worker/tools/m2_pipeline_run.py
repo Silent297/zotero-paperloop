@@ -117,6 +117,9 @@ def main() -> int:
 
     translator = no_translation if ids else OpenAIChatTranslator.from_env()
     captions = None if ids else OpenAIChatCaptionTranslator.from_env()
+    candidate = next((entry for entry in issue.get("candidates", [])
+                      if entry.get("candidateId") == args.candidate_id), {})
+    identifiers = candidate.get("identifiers") or {}
     config = PipelineConfig(
         spec=BuildSpec(name="arxiv2612-full", out_root=BUILD_ROOT, skill_root=SKILL,
                        source_dir=SCAFFOLD, main_tex="main.tex",
@@ -125,7 +128,8 @@ def main() -> int:
         meta=PaperMeta(
             title="MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
             canonical_id=args.candidate_id, arxiv_id="2612.17347", venue="arXiv",
-            tags=("paperloop", "m2-gate"), collections=tuple(args.collection_key)),
+            tags=("paperloop", "m2-gate"), collections=tuple(args.collection_key),
+            source_version=identifiers.get("arxivVersion")),
         translator=translator, caption_translator=captions,
         note_path_ref="reading-navigation.html")
     config.artifact_root.mkdir(parents=True, exist_ok=True)

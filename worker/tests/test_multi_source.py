@@ -7,8 +7,8 @@ from pathlib import Path
 
 from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract, read_json
 from worker.paperloop_worker.ledger import Ledger
-from worker.paperloop_worker.multi_source import (PaperRecord, candidate_id_for,
-                                                  candidates_from_records,
+from worker.paperloop_worker.multi_source import (PaperRecord, apply_version_checks,
+                                                  candidate_id_for, candidates_from_records,
                                                   from_arxiv_entry, from_openalex_work,
                                                   mark_stale, merge_records,
                                                   normalize_doi, normalize_title,
@@ -215,6 +215,31 @@ class StaleTests(unittest.TestCase):
     def test_unknown_job_is_refused(self):
         with self.assertRaises(Exception):
             mark_stale(self.ledger, "job-missing", ["x"])
+
+    def test_version_check_marks_a_ready_build_stale(self):
+        ready = read_json(FIXTURES / "jobs/ready.json")
+        bilingual = next(item for item in ready["artifacts"] if item["role"] == "bilingual_pdf")
+        bilingual["quality"] = {**(bilingual.get("quality") or {}), "sourceVersion": "v1"}
+        scope = ("synthetic-profile", "synthetic-zotero-instance")
+        self.ledger.seed_job(ready, scope)
+        current = from_arxiv_entry(arxiv_entry(arxiv_id="0000.00001", version="v2",
+                                               updated="2026-12-12T00:00:00Z"))
+        checked = apply_version_checks(self.ledger, [current], scope)
+        self.assertEqual(len(checked), 1)
+        self.assertTrue(checked[0]["stale"])
+        self.assertEqual(checked[0]["reasons"], ["version v1 -> v2"])
+        stored = self.ledger.get_job(ready["jobId"])
+        self.assertEqual(stored["state"], "degraded")
+        self.assertEqual(next(item for item in stored["artifacts"]
+                              if item["role"] == "bilingual_pdf")["status"], "stale")
+
+    def test_version_check_leaves_jobs_without_build_metadata_untouched(self):
+        ready = read_json(FIXTURES / "jobs/ready.json")
+        scope = ("synthetic-profile", "synthetic-zotero-instance")
+        self.ledger.seed_job(ready, scope)
+        current = from_arxiv_entry(arxiv_entry(arxiv_id="0000.00001", version="v2"))
+        self.assertEqual(apply_version_checks(self.ledger, [current], scope), [])
+        self.assertEqual(self.ledger.get_job(ready["jobId"])["state"], "ready")
 
 
 if __name__ == "__main__":

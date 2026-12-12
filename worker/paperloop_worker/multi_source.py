@@ -381,3 +381,51 @@ def mark_stale(ledger: Ledger, job_id: str, reasons: list[str]) -> dict:
     job["updatedAt"] = now()
     ledger.update_job(job)
     return {"jobId": job_id, "changed": changed, "reasons": list(reasons)}
+
+
+def apply_version_checks(ledger: Ledger, records: Iterable[PaperRecord],
+                         scope: tuple[str, str] = ("", "")) -> list[dict]:
+    """Compare fetched records with ready bilingual artifacts and mark stale ones.
+
+    A Job is only checked when its artifact recorded ``quality.sourceVersion`` or
+    ``quality.sourceUpdated`` at build time. Jobs without that metadata are left
+    untouched rather than guessed at.
+    """
+    by_arxiv: dict[str, PaperRecord] = {}
+    by_openalex: dict[str, PaperRecord] = {}
+    for record in records:
+        if record.arxiv_id:
+            by_arxiv[normalize_arxiv_id(record.arxiv_id)] = record
+        if record.openalex_id:
+            by_openalex[record.openalex_id] = record
+
+    checked: list[dict] = []
+    for job in ledger.all_jobs(scope):
+        if job["state"] not in {"ready", "degraded"}:
+            continue
+        candidate_id = job.get("candidateId") or ""
+        if candidate_id.startswith("arxiv:"):
+            record = by_arxiv.get(normalize_arxiv_id(candidate_id[len("arxiv:"):]))
+        elif candidate_id.startswith("openalex:"):
+            record = by_openalex.get(candidate_id[len("openalex:"):])
+        else:
+            record = None
+        if record is None:
+            continue
+        bilingual = next((artifact for artifact in job.get("artifacts", [])
+                          if artifact.get("role") == "bilingual_pdf"
+                          and artifact.get("status") == "ready"), None)
+        if bilingual is None:
+            continue
+        quality = bilingual.get("quality") or {}
+        built_version = quality.get("sourceVersion")
+        built_updated = quality.get("sourceUpdated")
+        if not built_version and not built_updated:
+            continue
+        comparison = version_changed(built_version, built_updated, record)
+        entry = {"jobId": job["jobId"], "candidateId": candidate_id,
+                 "stale": comparison["stale"], "reasons": comparison["reasons"]}
+        if comparison["stale"]:
+            entry["marked"] = mark_stale(ledger, job["jobId"], comparison["reasons"])
+        checked.append(entry)
+    return checked

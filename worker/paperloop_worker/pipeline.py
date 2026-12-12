@@ -55,6 +55,8 @@ class PaperMeta:
     date: str | None = None
     collections: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
+    source_version: str | None = None
+    source_updated: str | None = None
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,9 @@ def _pdf_artifact(job_id: str, role: str, path: Path, root: Path, *,
     }
 
 
-def artifacts_from_build(job_id: str, result: BuildResult, root: Path) -> list[dict]:
+def artifacts_from_build(job_id: str, result: BuildResult, root: Path, *,
+                         source_version: str | None = None,
+                         source_updated: str | None = None) -> list[dict]:
     """Two PDF artifacts with the checker evidence used by the ready gate."""
     quality = {
         "status": result.status,
@@ -105,6 +109,8 @@ def artifacts_from_build(job_id: str, result: BuildResult, root: Path) -> list[d
         "sections": result.sections,
         "translatorUsage": result.translator_usage,
         "elapsedSeconds": result.elapsed_seconds,
+        "sourceVersion": source_version,
+        "sourceUpdated": source_updated,
     }
     status = "ready" if result.status == "built" else "degraded"
     artifacts = []
@@ -132,7 +138,9 @@ def make_build_handler(config: PipelineConfig) -> StageHandler:
             # A gateway timeout or bad payload is transient; it must not become a
             # permanent INTERNAL_ERROR that the runner refuses to retry.
             raise StageFailure(exc.code, exc.message, retryable=True) from exc
-        artifacts = artifacts_from_build(job["jobId"], result, config.artifact_root)
+        artifacts = artifacts_from_build(job["jobId"], result, config.artifact_root,
+                                         source_version=config.meta.source_version,
+                                         source_updated=config.meta.source_updated)
         if len(artifacts) != 2:
             raise StageFailure("VERIFY_COUNTS_FAILED", "build did not produce both PDFs")
         usage = result.translator_usage or {}
