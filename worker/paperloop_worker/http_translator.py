@@ -16,14 +16,29 @@ import urllib.request
 from .codex_translator import build_prompt, parse_translation, TranslationError
 
 
+def split_dump(dump_text: str) -> list[str]:
+    """Split a prose dump into one block per ``### [n]`` marker, in order."""
+    blocks: list[str] = []
+    for line in dump_text.splitlines():
+        if line.startswith("### ["):
+            blocks.append(line + "\n")
+        elif blocks:
+            blocks[-1] += line + "\n"
+    return blocks
+
+
 class OpenAIChatTranslator:
     def __init__(self, *, base_url: str, model: str, api_key: str | None = None,
-                 timeout_seconds: int = 120, temperature: float = 0.0):
+                 timeout_seconds: int = 600, temperature: float = 0.0,
+                 chunk_size: int = 8):
+        if chunk_size < 1:
+            raise ValueError("chunk_size must be positive")
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.timeout_seconds = timeout_seconds
         self.temperature = temperature
+        self.chunk_size = chunk_size
         self.calls = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
@@ -38,13 +53,25 @@ class OpenAIChatTranslator:
         if not base or not model:
             raise TranslationError("ENV_DEPENDENCY_MISSING",
                                    "set PAPERLOOP_TRANSLATOR_URL and PAPERLOOP_TRANSLATOR_MODEL")
-        return cls(base_url=base, model=model, api_key=key)
+        return cls(base_url=base, model=model, api_key=key,
+                   timeout_seconds=int(os.environ.get("PAPERLOOP_TRANSLATOR_TIMEOUT", "600")),
+                   chunk_size=int(os.environ.get("PAPERLOOP_TRANSLATOR_CHUNK", "8")))
 
     def __call__(self, dump_text: str, relative: str) -> list[str]:
-        expected = dump_text.count("### [")
-        if expected == 0:
+        blocks = split_dump(dump_text)
+        if not blocks:
             return []
-        return parse_translation(self._chat(build_prompt(dump_text, expected)), expected)
+        lines: list[str] = []
+        for start in range(0, len(blocks), self.chunk_size):
+            chunk = blocks[start:start + self.chunk_size]
+            # One request per chunk keeps a 60-paragraph section from turning into a
+            # single long completion that times out or drops lines.
+            lines.extend(parse_translation(
+                self._chat(build_prompt("\n".join(chunk), len(chunk))), len(chunk)))
+        if len(lines) != len(blocks):
+            raise TranslationError("TRANSLATION_COUNT_MISMATCH",
+                                   f"expected {len(blocks)} lines, got {len(lines)}")
+        return lines
 
     def _chat(self, prompt: str) -> str:
         payload = {

@@ -45,6 +45,28 @@ class HttpTranslatorTests(unittest.TestCase):
             self.assertEqual(translator("", "empty.tex"), [])
         opened.assert_not_called()
 
+    def test_large_dump_is_translated_in_ordered_chunks(self):
+        responses = [
+            _Response(json.dumps({"choices": [{"message": {"content": "中一\n中二\n"}}]}).encode("utf-8")),
+            _Response(json.dumps({"choices": [{"message": {"content": "中三\n"}}]}).encode("utf-8")),
+        ]
+        dump = "### [1] L1-1\nA\n\n### [2] L2-2\nB\n\n### [3] L3-3\nC\n"
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   side_effect=responses) as opened:
+            translator = OpenAIChatTranslator(base_url="http://local/v1", model="m", chunk_size=2)
+            self.assertEqual(translator(dump, "sections/big.tex"), ["中一", "中二", "中三"])
+        self.assertEqual(opened.call_count, 2)
+        self.assertEqual(translator.usage()["calls"], 2)
+
+    def test_chunk_with_lost_line_fails_instead_of_misaligning(self):
+        body = json.dumps({"choices": [{"message": {"content": "只有一行\n"}}]}).encode("utf-8")
+        dump = "### [1] L1-1\nA\n\n### [2] L2-2\nB\n\n"
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)):
+            with self.assertRaises(TranslationError) as caught:
+                OpenAIChatTranslator(base_url="http://local/v1", model="m")(dump, "sections/x.tex")
+        self.assertEqual(caught.exception.code, "TRANSLATION_COUNT_MISMATCH")
+
     def test_usage_totals_come_from_the_gateway(self):
         body = json.dumps({
             "choices": [{"message": {"content": "中文一\\n"}}],

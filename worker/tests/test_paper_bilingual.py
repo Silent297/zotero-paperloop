@@ -63,17 +63,17 @@ class CaptionExtractionTests(unittest.TestCase):
         self.assertEqual(scan.matches[2].text, "A long caption.")
         self.assertFalse(any("commented" in item.text for item in scan.matches))
 
-    def test_unnumbered_and_multiline_captions_are_unsupported_not_guessed(self):
+    def test_multiline_caption_balances_braces_across_comments(self):
         self._write("main.tex", "\n".join([
             r"\caption*{Unnumbered.}",
-            r"\caption{A caption that",
-            r"continues on the next line.}",
+            r"\caption{A caption with \textbf{nested",
+            r"text}, 95\% coverage, and % ignore } \caption{fake}",
+            r"a second line.}",
         ]))
         scan = scan_captions(self.root)
-        self.assertEqual(len(scan.matches), 0)
-        reasons = [item["reason"] for item in scan.unsupported]
-        self.assertIn("unnumbered", reasons)
-        self.assertIn("multi-line", reasons)
+        self.assertEqual([item.text for item in scan.matches],
+                         [r"A caption with \textbf{nested text}, 95\% coverage, and a second line."])
+        self.assertEqual([item["reason"] for item in scan.unsupported], ["unnumbered"])
         self.assertEqual(scan.total, 2)
 
 
@@ -115,6 +115,21 @@ class PaperBilingualTests(unittest.TestCase):
         source = self.root / "with_caption"
         shutil.copytree(MINI_CAPTION, source)
         return source
+
+    def test_multiline_caption_insertion_preserves_the_original_latex(self):
+        source = self._caption_source()
+        path = source / "sections/intro.tex"
+        caption = "\\caption{A synthetic\n    \\textbf{multiline} caption.}"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "\\caption{A synthetic caption for testing.}", caption), encoding="utf-8")
+        spec = BuildSpec(name="caption-multiline", out_root=self.root, skill_root=SKILL,
+                         source_dir=source, main_tex="main.tex",
+                         caption_translator=fake_caption_translator)
+        result = PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(result.status, "built")
+        self.assertEqual(result.captions["inserted"], 1)
+        self.assertIn(caption + "\n\\zhcap{这是测试标题。}",
+                      (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
 
     def test_captions_without_translation_are_degraded_not_ready(self):
         spec = BuildSpec(name="caption", out_root=self.root, skill_root=SKILL,
@@ -200,6 +215,26 @@ class PaperBilingualTests(unittest.TestCase):
         self.assertEqual(translated[0]["runs"], 1)
         self.assertEqual(translated[0]["translated"], 1)
         self.assertIn("seconds", translated[0])
+
+    def test_translation_cache_skips_the_second_paid_call(self):
+        calls: list[str] = []
+
+        def recorder(dump: str, relative: str) -> list[str]:
+            calls.append(relative)
+            return ["这是中文译文。"] * dump.count("### [")
+
+        source = MINI
+        first = BuildSpec(name="cache", out_root=self.root, skill_root=SKILL, source_dir=source,
+                          main_tex="main.tex", translation_cache=True)
+        PaperBilingualBuilder(first, recorder).run()
+        second = BuildSpec(name="cache", out_root=self.root, skill_root=SKILL, source_dir=source,
+                           main_tex="main.tex", translation_cache=True)
+        result = PaperBilingualBuilder(second, recorder).run()
+        self.assertEqual(len(calls), 1)  # the second run reused the verified dump hash
+        self.assertEqual(result.status, "built")
+        self.assertEqual(result.sections[0]["translationCache"], "hit")
+        self.assertIn("\\zh{这是中文译文。}",
+                      (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
 
     def test_section_subset_without_match_fails(self):
         spec = BuildSpec(name="subset-miss", out_root=self.root, skill_root=SKILL,

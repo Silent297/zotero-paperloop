@@ -30,4 +30,7 @@
 
 | `m2-arxiv-section-result.json` | `worker/validation/m2-arxiv-section/result.json` | 真实引言 7/7 段，7,081 token，翻译 63.04 秒，双 checker 通过，21→22 页，产物为 `degraded` |
 
+| `m2-arxiv-full-result.json` | `worker/validation/m2-arxiv-full/result.json`（复现脚本 [m2_full_paper_evidence.py](../../worker/tools/m2_full_paper_evidence.py)） | 整篇真实翻译：13 个正文文件、`\zh` 83、`\zhcap` 13/13、21→30 页、双 checker 通过；正文 70,909 token + 标题 12,317 token |
+| `m2-arxiv-full-page3.png` | 同上双语 PDF 第 3 页 | 目视证据：表格英文标题下方有中文，正文段落逐段追加中文 |
+
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

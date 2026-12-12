@@ -105,4 +105,6 @@ M2 不需要立刻改公共 schema；优先把控制面放进 Worker 私有表�
 
 **M2-0.4b-2 单节试跑通过**。真实引言 7/7 段，双 checker 通过，21→22 页。网关报告 7,081 token，翻译 63.04 秒，构建总用时 87.05 秒。产物为 `degraded`，其余正文和图表标题待整篇阶段处理。[单节证据](evidence/m2-arxiv-section-result.json)
 
-**仍未完成**：真实论文整篇翻译（0.4b-3）、真实 LibraryWriter 注入、租约/预算/断点；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
+**M2-0.4b-3 整篇完成**：真实 arXiv `2612.17347` 整篇 `built`——13 个正文文件、`\zh` 83 段、13/13 跨行/单行图表标题 `\zhcap`、21→30 页、双 checker 通过、无占位泄漏。正文 70,909 token + 标题 12,317 token，构建 856 秒。证据 [整篇结果](evidence/m2-arxiv-full-result.json)。跨行标题不再 `unsupported`：`scan_captions` 改为按字符偏移解析平衡花括号，插入时保留原英文换行。
+
+**仍未完成**：真实 Job→LibraryWriter 注入（M2-0.5）、插件真实链路（M2-0.6）、租约/预算/断点；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
