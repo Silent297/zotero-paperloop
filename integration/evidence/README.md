@@ -28,4 +28,6 @@
 | `m2-caption-auto-result.json` | `worker/validation/m2-caption/result.json`（复现脚本 [worker/tools/m2_caption_evidence.py](../../worker/tools/m2_caption_evidence.py)） | M2-0.4b-1 caption 自动链路：1 个 caption 提取→fake 翻译→`插入 1/1`→`\zhcap`→`built`，1→1 页双 checker；缺翻译 `degraded`；错误 fragment 抛 `CAPTION_INCOMPLETE`。翻译为确定性 fake，非真实 LLM |
 | `m2-caption-page1.png` | 同上双语 PDF 第 1 页（150dpi 渲染） | 目视证据：英文 caption 下方有中文「图 1：…」。PDF 文本层是 ctex 缺 CJK ToUnicode 的乱码，只能靠字形/渲染确认 |
 
+| `m2-arxiv-section-result.json` | `worker/validation/m2-arxiv-section/result.json` | 真实引言 7/7 段，7,081 token，翻译 63.04 秒，双 checker 通过，21→22 页，产物为 `degraded` |
+
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

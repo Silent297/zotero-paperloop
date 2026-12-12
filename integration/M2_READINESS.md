@@ -103,4 +103,6 @@ M2 不需要立刻改公共 schema；优先把控制面放进 Worker 私有表�
 
 **M2-0.4b-1 caption 自动链路（2026-12-12，完成）**：[paper_bilingual.py](../worker/paperloop_worker/paper_bilingual.py) 新增 `scan_captions()`/`extract_captions()`，从 `src/**/*.tex` 提取 `\caption{...}` 与 `\captionof{..}{...}`，支持嵌套花括号、转义 `\{`/`\}`、跳过 `%` 注释，输出 `(相对路径, 唯一 caption fragment, 英文原文)`；`\caption*` 与多行 caption 记入 `unsupported`，构建随即 `degraded` 而不是假装已翻译。`BuildSpec` 新增 `caption_translator`：显式 `captions` 仍优先，未给出时自动翻译，无 caption 的文档行为不变；[http_translator.py](../worker/paperloop_worker/http_translator.py) 增加同网关的 `OpenAIChatCaptionTranslator`。`add_captions.py` 必须回报 `插入 N/N` 且 N 等于全部可插入 caption，否则抛 `CAPTION_INCOMPLETE`；caption 行数不足同样失败。迷你 caption 文档实测：1 个 caption 自动提取→翻译→插入 `\zhcap`→`built`，源/双语 1 页、双 checker 通过，渲染页可见中文标题；缺 caption 翻译时 `degraded`；错误 fragment 抛 `CAPTION_INCOMPLETE`。证据 [caption result](evidence/m2-caption-auto-result.json)，渲染页 [page1](evidence/m2-caption-page1.png)。全量 **102/102**。**仍未验证**：真实论文的 caption 质量与真实网关 caption 翻译（0.4b-2/3）。
 
-**仍未完成**：真实论文翻译（0.4b-2 单节 / 0.4b-3 整篇）、真实 LibraryWriter 注入、租约/预算/断点；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
+**M2-0.4b-2 单节试跑通过**。真实引言 7/7 段，双 checker 通过，21→22 页。网关报告 7,081 token，翻译 63.04 秒，构建总用时 87.05 秒。产物为 `degraded`，其余正文和图表标题待整篇阶段处理。[单节证据](evidence/m2-arxiv-section-result.json)
+
+**仍未完成**：真实论文整篇翻译（0.4b-3）、真实 LibraryWriter 注入、租约/预算/断点；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。

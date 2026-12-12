@@ -45,6 +45,22 @@ class HttpTranslatorTests(unittest.TestCase):
             self.assertEqual(translator("", "empty.tex"), [])
         opened.assert_not_called()
 
+    def test_usage_totals_come_from_the_gateway(self):
+        body = json.dumps({
+            "choices": [{"message": {"content": "中文一\\n"}}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150},
+        }).encode("utf-8")
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)):
+            translator = OpenAIChatTranslator(base_url="http://local/v1", model="test-model")
+            translator("### [1] A\\n", "sections/x.tex")
+        usage = translator.usage()
+        self.assertEqual(usage["calls"], 1)
+        self.assertEqual(usage["promptTokens"], 120)
+        self.assertEqual(usage["completionTokens"], 30)
+        self.assertEqual(usage["totalTokens"], 150)
+        self.assertGreaterEqual(usage["seconds"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

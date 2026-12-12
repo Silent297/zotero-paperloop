@@ -41,7 +41,8 @@
 - [x] M2-0.4a TeX 适配器：可注入 translator；真实 `patch→apply_zh2→latexmk→双 checker` 迷你文档通过（源/双语 1 页）；caption 插入通过；无 caption 返回 degraded — 2026-12-12 by qoder → `worker/paperloop_worker/paper_bilingual.py`、`integration/evidence/m2-tex-mini-result.json`
 - [x] M2-0.4b-1 caption 自动链路：`scan_captions` 提取 `\caption`/`\captionof`（嵌套花括号、跳过注释），`BuildSpec.caption_translator` 自动翻译，`add_captions` 强制 `插入 N/N` 否则 `CAPTION_INCOMPLETE`；迷你 caption 文档 1→1 页 `built`，缺翻译 `degraded`；Worker 102/102 — 2026-12-12 by dsh:lead → `worker/paperloop_worker/paper_bilingual.py`、`integration/evidence/m2-caption-auto-result.json`
 - [ ] M2-0.4b 真实翻译通道：Codex CLI 不可用（MCP error/超时），改用 OpenAI-compatible 本地网关真实翻译迷你文档，1→1 页、双 checker 通过；真实 arXiv scaffold 未翻译；Worker 98/98；真实 arXiv 2612.17347 scaffold 21→22 页、双 checker（skip_translation）— 2026-12-12 by qoder → `worker/paperloop_worker/http_translator.py`、`integration/evidence/m2-tex-real-llm-result.json`、`m2-arxiv-scaffold-result.json`
-- [ ] 修复/替换真实翻译通道后，接真实 arXiv scaffold、真实单节翻译、M2-0.5 Writer、M2-0.6 插件真实链路。
+- [x] M2-0.4b-2 真实引言翻译，7/7 段，7,081 token，翻译 63.04 秒，21→22 页且双 checker 通过，单节产物为 `degraded`。Worker 105/105。2026-12-12 by dsh:lead → [单节证据](integration/evidence/m2-arxiv-section-result.json)
+- [ ] M2-0.4b-3 整篇翻译与图表标题覆盖，然后推进 M2-0.5 Writer、M2-0.6 插件真实链路。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 
@@ -54,7 +55,7 @@
 
 ## 下一步
 
-M1 收尾完成，结论 Go；M2-0.1～0.4a 与 M2-0.4b-1（caption 自动提取/翻译/插入）完成，Worker 102/102。OpenAI-compatible 本地网关已真实翻译迷你文档，真实 arXiv scaffold 21→22 页通过；下一步 **M2-0.4b-2 真实单节翻译**（只取 2612.17347 一个 section，记录耗时/token），再做整篇与 caption 真实质量、M2-0.5 Writer、M2-0.6 插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
+M1 收尾完成，结论 Go；M2-0.1～0.4a 与 M2-0.4b-1（caption 自动提取/翻译/插入）完成，Worker 102/102。OpenAI-compatible 本地网关已真实翻译迷你文档，真实 arXiv scaffold 21→22 页通过；引言已完成真实单节试跑。下一步 **M2-0.4b-3 真实整篇翻译**，补齐正文与图表标题并核对双语版覆盖、M2-0.5 Writer、M2-0.6 插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
 
 ## 已知坑
 

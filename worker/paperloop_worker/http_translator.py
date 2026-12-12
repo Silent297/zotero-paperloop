@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -23,6 +24,11 @@ class OpenAIChatTranslator:
         self.api_key = api_key
         self.timeout_seconds = timeout_seconds
         self.temperature = temperature
+        self.calls = 0
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.total_tokens = 0
+        self.seconds = 0.0
 
     @classmethod
     def from_env(cls) -> "OpenAIChatTranslator":
@@ -53,11 +59,19 @@ class OpenAIChatTranslator:
                      **({"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})},
             method="POST",
         )
+        started = time.monotonic()
         try:
             with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
             raise TranslationError("TRANSLATION_FAILED", f"translator request failed: {exc}") from exc
+        self.calls += 1
+        self.seconds += time.monotonic() - started
+        usage = body.get("usage") if isinstance(body, dict) else None
+        if isinstance(usage, dict):
+            self.prompt_tokens += int(usage.get("prompt_tokens") or 0)
+            self.completion_tokens += int(usage.get("completion_tokens") or 0)
+            self.total_tokens += int(usage.get("total_tokens") or 0)
         choices = body.get("choices") if isinstance(body, dict) else None
         if not isinstance(choices, list) or not choices:
             raise TranslationError("TRANSLATION_FAILED", "translator returned no choices")
@@ -66,6 +80,12 @@ class OpenAIChatTranslator:
         if not isinstance(content, str):
             raise TranslationError("TRANSLATION_FAILED", "translator returned no message content")
         return content
+
+    def usage(self) -> dict:
+        """Token/time totals reported by the gateway; ``calls`` counts requests."""
+        return {"calls": self.calls, "promptTokens": self.prompt_tokens,
+                "completionTokens": self.completion_tokens,
+                "totalTokens": self.total_tokens, "seconds": round(self.seconds, 2)}
 
 
 def build_caption_prompt(captions: list[str], relative: str) -> str:

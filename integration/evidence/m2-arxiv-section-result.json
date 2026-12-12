@@ -1,0 +1,141 @@
+{
+  "task": "M2-0.4b-2",
+  "arxivId": "2612.17347",
+  "scaffoldSrc": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-arxiv-scaffold\\arxiv2612\\src",
+  "section": "sections/1_introduction.tex",
+  "translator": {
+    "kind": "OpenAIChatTranslator (local gateway)",
+    "baseUrl": "http://127.0.0.1:3425/v1",
+    "model": "ustc/deepseek-flash-2",
+    "apiKeyUsed": false
+  },
+  "dumpChars": 5031,
+  "countsSrc": {
+    "figures": 0,
+    "figureEnv": 0,
+    "tableEnv": 0,
+    "displayMath": 1,
+    "captions": 0,
+    "zh": 0,
+    "zhcap": 0
+  },
+  "countsBuild": {
+    "figures": 0,
+    "figureEnv": 0,
+    "tableEnv": 0,
+    "displayMath": 1,
+    "captions": 0,
+    "zh": 7,
+    "zhcap": 0
+  },
+  "status": "degraded",
+  "pagesSource": 21,
+  "pagesBilingual": 22,
+  "checks": {
+    "counts": true,
+    "english": true
+  },
+  "checkerCountsOutput": "section 目录: sections   主文件: main\n项                          src   build   判定\n图 \\includegraphics           0       0   ✅\nfigure 环境                    0       0   ✅\ntable 环境                     0       0   ✅\n显示公式环境                       1       1   ✅\n\\caption                     0       0   ✅\n中文段落 \\zh                           7   （section 目录内）\n中文标题 \\zht                          0   （section 目录内）\n中文标题 \\zhcap                      0   （section 目录内）\n— 全 build 目录合计 —  \n\\zh                                  7\n\\zht                                 0\n\\zhcap                               0\n\n页数: src=21  build=22\n编译日志: ^! 错误=0  Missing character=0  Overfull hbox=0\n\n结论: ✅ 全部一致，可交付\n",
+  "checkerEnglishOutput": "[OK]      1_introduction.tex  (16 行英文)\n[OK]      4_proposed.tex  (64 行英文)\n[OK]      5_experiments.tex  (6 行英文)\n[OK]      6_results.tex  (46 行英文)\n[OK]      7_conclusion.tex  (2 行英文)\n\n汇总: 5/5 一致\n",
+  "sections": [
+    {
+      "path": "sections/1_introduction.tex",
+      "runs": 7,
+      "translated": 7,
+      "seconds": 63.05,
+      "translatorUsage": {
+        "calls": 1,
+        "promptTokens": 1112,
+        "completionTokens": 5969,
+        "totalTokens": 7081,
+        "seconds": 63.04
+      }
+    },
+    {
+      "path": "sections/4_proposed.tex",
+      "runs": null,
+      "translated": 0,
+      "skipped": "not-in-subset"
+    },
+    {
+      "path": "sections/5_experiments.tex",
+      "runs": null,
+      "translated": 0,
+      "skipped": "not-in-subset"
+    },
+    {
+      "path": "sections/6_results.tex",
+      "runs": null,
+      "translated": 0,
+      "skipped": "not-in-subset"
+    },
+    {
+      "path": "sections/7_conclusion.tex",
+      "runs": null,
+      "translated": 0,
+      "skipped": "not-in-subset"
+    }
+  ],
+  "captions": {
+    "required": 13,
+    "insertable": 6,
+    "provided": 0,
+    "inserted": 0,
+    "translated": false,
+    "unsupported": [
+      {
+        "path": "figures/flywheel.tex",
+        "line": 5,
+        "command": "\\caption",
+        "reason": "multi-line"
+      },
+      {
+        "path": "figures/image_cardinality.tex",
+        "line": 84,
+        "command": "\\caption",
+        "reason": "multi-line"
+      },
+      {
+        "path": "figures/image_necessity.tex",
+        "line": 34,
+        "command": "\\caption",
+        "reason": "multi-line"
+      },
+      {
+        "path": "figures/introduction.tex",
+        "line": 4,
+        "command": "\\caption",
+        "reason": "multi-line"
+      },
+      {
+        "path": "tables/benchmark_stats.tex",
+        "line": 32,
+        "command": "\\caption",
+        "reason": "multi-line"
+      },
+      {
+        "path": "tables/maintable.tex",
+        "line": 58,
+        "command": "\\caption",
+        "reason": "multi-line"
+      },
+      {
+        "path": "tables/related.tex",
+        "line": 7,
+        "command": "\\caption",
+        "reason": "multi-line"
+      }
+    ]
+  },
+  "translatorUsage": {
+    "calls": 1,
+    "promptTokens": 1112,
+    "completionTokens": 5969,
+    "totalTokens": 7081,
+    "seconds": 63.04
+  },
+  "elapsedSeconds": 87.05,
+  "bilingualPdf": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-arxiv-section\\arxiv2612-intro\\build\\main.pdf",
+  "bilingualPdfSha256": "eb15f2c6439afeecc69e277b1da0b58f7b4a65ce3bc5de4a4b4a283a83cf2d47",
+  "sourcePdfSha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7"
+}

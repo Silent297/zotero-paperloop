@@ -167,6 +167,49 @@ class PaperBilingualTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "CAPTION_INCOMPLETE")
         self.assertEqual(caught.exception.stage, "translating_captions")
 
+    def _two_section_source(self) -> Path:
+        source = self.root / "two_sections"
+        shutil.copytree(MINI, source)
+        (source / "sections/extra.tex").write_text(
+            "\\section{Extra}\nThis is an extra synthetic paragraph with enough words to be "
+            "recognized as prose by the line-level detector.\n",
+            encoding="utf-8",
+        )
+        return source
+
+    def test_section_subset_translates_only_the_selected_section(self):
+        calls: list[str] = []
+
+        def recorder(dump: str, relative: str) -> list[str]:
+            calls.append(relative)
+            return ["这是中文译文。"] * dump.count("### [")
+
+        spec = BuildSpec(name="subset", out_root=self.root, skill_root=SKILL,
+                         source_dir=self._two_section_source(), main_tex="main.tex",
+                         section_subset=("sections/intro.tex",))
+        result = PaperBilingualBuilder(spec, recorder).run()
+        self.assertEqual(calls, ["sections/intro.tex"])
+        self.assertEqual(result.status, "degraded")
+        self.assertIn("\\zh{这是中文译文。}",
+                      (result.build / "sections/intro.tex").read_text(encoding="utf-8"))
+        self.assertNotIn("\\zh{",
+                         (result.build / "sections/extra.tex").read_text(encoding="utf-8"))
+        skipped = [item for item in result.sections if item.get("skipped")]
+        self.assertEqual([item["path"] for item in skipped], ["sections/extra.tex"])
+        translated = [item for item in result.sections if not item.get("skipped")]
+        self.assertEqual(translated[0]["runs"], 1)
+        self.assertEqual(translated[0]["translated"], 1)
+        self.assertIn("seconds", translated[0])
+
+    def test_section_subset_without_match_fails(self):
+        spec = BuildSpec(name="subset-miss", out_root=self.root, skill_root=SKILL,
+                         source_dir=self._two_section_source(), main_tex="main.tex",
+                         section_subset=("sections/does_not_exist.tex",))
+        with self.assertRaises(BuildFailure) as caught:
+            PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(caught.exception.code, "PAPER_MISMATCH")
+        self.assertEqual(caught.exception.stage, "translating_sections")
+
 
 if __name__ == "__main__":
     unittest.main()

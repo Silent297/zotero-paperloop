@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -227,6 +228,7 @@ class BuildSpec:
     captions: tuple[tuple[str, str, str], ...] = ()
     caption_translator: CaptionTranslator | None = None
     skip_translation: bool = False
+    section_subset: tuple[str, ...] = ()
 
 
 @dataclass
@@ -242,6 +244,8 @@ class BuildResult:
     sections: list[dict] = field(default_factory=list)
     checks: dict = field(default_factory=dict)
     captions: dict = field(default_factory=dict)
+    translator_usage: dict | None = None
+    elapsed_seconds: float | None = None
     logs: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -261,6 +265,8 @@ class BuildResult:
             "sections": self.sections,
             "checks": self.checks,
             "captions": self.captions,
+            "translatorUsage": self.translator_usage,
+            "elapsedSeconds": self.elapsed_seconds,
             "logs": self.logs,
         }
 
@@ -282,6 +288,7 @@ class PaperBilingualBuilder:
         self.caption_inserted = 0
 
     def run(self) -> BuildResult:
+        started = time.monotonic()
         self._prepare_source()
         main = self._find_main(self.src)
         self._compile(self.src, main, "source")
@@ -297,10 +304,11 @@ class PaperBilingualBuilder:
         captions_ok = scan.total == 0 or (
             not scan.unsupported and self.caption_inserted == len(scan.matches))
         status = "built" if checks["counts"] and checks["english"] else "failed"
-        if status == "built" and not captions_ok:
-            status = "degraded"
-        if status == "built" and self.spec.skip_translation:
-            status = "scaffolded"
+        if status == "built":
+            if self.spec.skip_translation:
+                status = "scaffolded"
+            elif not captions_ok or self.spec.section_subset:
+                status = "degraded"
         result = BuildResult(
             status=status, root=self.root, src=self.src, build=self.build,
             source_pdf=source_pdf if source_pdf.is_file() else None,
@@ -310,6 +318,8 @@ class PaperBilingualBuilder:
             captions={"required": scan.total, "insertable": len(scan.matches),
                       "provided": len(self.caption_rows), "inserted": self.caption_inserted,
                       "translated": captions_ok, "unsupported": scan.unsupported[:20]},
+            translator_usage=self._translator_usage(),
+            elapsed_seconds=round(time.monotonic() - started, 2),
             logs=self.logs,
         )
         if status == "failed":
@@ -358,35 +368,77 @@ class PaperBilingualBuilder:
 
     def _translate_sections(self, main: str) -> None:
         sub = self._pick_sub()
-        if not sub:
-            return
-        for path in sorted((self.build / sub).glob("*.tex")):
-            if path.name == Path(main).name:
+        subset = {self._normalize_rel(item) for item in self.spec.section_subset}
+        section_paths = {
+            path.relative_to(self.build).as_posix(): path
+            for path in sorted((self.build / sub).glob("*.tex"))
+            if path != self.build / main
+        } if sub is not None else {}
+        missing = subset.difference(section_paths)
+        if missing:
+            raise BuildFailure("PAPER_MISMATCH", "translating_sections",
+                               f"unknown section files: {sorted(missing)}")
+        for relative, path in section_paths.items():
+            if subset and relative not in subset:
+                self.sections.append({"path": relative, "runs": None, "translated": 0,
+                                      "skipped": "not-in-subset"})
                 continue
-            relative = path.relative_to(self.build)
             list_run = self._run([sys.executable, "-B", str(self.skill_root / "scripts/apply_zh2.py"),
                                   "list", str(path)], self.build, "translate:list")
             match = re.search(r"行段数:\s*(\d+)", list_run.stdout)
             count = int(match.group(1)) if match else 0
             if count == 0:
-                self.sections.append({"path": str(relative), "runs": 0, "translated": 0})
+                self.sections.append({"path": relative, "runs": 0, "translated": 0})
                 continue
-            work_dir = self.work / relative.parent
+            work_dir = self.work / Path(relative).parent
             work_dir.mkdir(parents=True, exist_ok=True)
-            dump = work_dir / f"{relative.stem}.dump.txt"
+            stem = Path(relative).stem
+            dump = work_dir / f"{stem}.dump.txt"
             self._run([sys.executable, "-B", str(self.skill_root / "scripts/apply_zh2.py"),
                        "dump", str(path), str(dump)], self.build, "translate:dump")
-            translated = self.translator(dump.read_text(encoding="utf-8"), str(relative))
+            before = self._translator_usage()
+            started = time.monotonic()
+            translated = self.translator(dump.read_text(encoding="utf-8"), relative)
+            elapsed = time.monotonic() - started
+            after = self._translator_usage()
             if len(translated) != count or any(not line.strip() or "\n" in line for line in translated):
                 raise BuildFailure("TRANSLATION_COUNT_MISMATCH", "translating_sections",
                                    f"{relative}: expected {count} single-line translations, got {len(translated)}")
-            zh = work_dir / f"{relative.stem}.zh.txt"
+            zh = work_dir / f"{stem}.zh.txt"
             zh.write_text("\n".join(line.strip() for line in translated) + "\n", encoding="utf-8")
-            out = work_dir / f"{relative.stem}.out.tex"
+            out = work_dir / f"{stem}.out.tex"
             self._run([sys.executable, "-B", str(self.skill_root / "scripts/apply_zh2.py"),
                        "apply", str(path), str(zh), str(out)], self.build, "translate:apply")
             shutil.copyfile(out, path)
-            self.sections.append({"path": str(relative), "runs": count, "translated": len(translated)})
+            entry: dict = {"path": relative, "runs": count, "translated": len(translated),
+                           "seconds": round(elapsed, 2)}
+            delta = self._usage_delta(before, after)
+            if delta is not None:
+                entry["translatorUsage"] = delta
+            self.sections.append(entry)
+
+    @staticmethod
+    def _normalize_rel(value: str) -> str:
+        return str(value).replace("\\", "/").strip("/")
+
+    def _translator_usage(self) -> dict | None:
+        getter = getattr(self.translator, "usage", None)
+        if not callable(getter):
+            return None
+        try:
+            return dict(getter())
+        except Exception:
+            return None
+
+    @staticmethod
+    def _usage_delta(before: dict | None, after: dict | None) -> dict | None:
+        if not before or not after:
+            return None
+        delta: dict = {}
+        for key in ("calls", "promptTokens", "completionTokens", "totalTokens", "seconds"):
+            if key in before and key in after:
+                delta[key] = round(after[key] - before[key], 2)
+        return delta or None
 
     def _apply_captions(self, scan: CaptionScan) -> None:
         rows = list(self.spec.captions) if self.spec.captions else self._auto_caption_rows(scan)
