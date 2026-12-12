@@ -44,4 +44,6 @@
 
 | `m2-recovery-result.json` | `worker/validation/m2-recovery/result.json`（脚本 [m2_recovery_evidence.py](../../worker/tools/m2_recovery_evidence.py)） | M2-2c：失败→checkpoint(`scaffolding`)→retry→ready（attempt=2、ready 后清空）；重试上限 `attempts_exhausted`；预算 `time budget exceeded (1s)` |
 
+| `m2-multi-source-result.json` | `worker/validation/m2-multi-source/result.json`（脚本 [m2_multi_source_evidence.py](../../worker/tools/m2_multi_source_evidence.py)） | M2-3：真实 OpenAlex 抓取 5 条；同 DOI 跨源合并为 1 条（`matchedOn=doi`，arXiv 优先）；两源候选均通过 v0.1 校验；v1→v2 使 artifact `stale`、Job `degraded` |
+
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

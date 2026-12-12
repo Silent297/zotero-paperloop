@@ -1,0 +1,106 @@
+{
+  "task": "M2-3",
+  "openalexLive": {
+    "ok": true,
+    "records": 5,
+    "sample": [
+      {
+        "id": "W1023242010",
+        "doi": "10.31261/pls.2013.04.1.15",
+        "title": "Błędy atrybucyjne — ich psychologiczna dystrybucja, możliwości oceny i eliminacj"
+      },
+      {
+        "id": "W1141446141",
+        "doi": "10.31261/pls.2013.04.1.05",
+        "title": "Stereotyp mężczyzny w przekładzie Opowieści o mężczyznach Miloša Crnjanskiego"
+      },
+      {
+        "id": "W1147080469",
+        "doi": "10.31261/pls.2013.04.1.09",
+        "title": "O Pepikach Mariusza Surosza po czesku"
+      }
+    ]
+  },
+  "merge": {
+    "input": 2,
+    "kept": 1,
+    "merged": [
+      {
+        "kept": "2612.17347",
+        "source": "arxiv",
+        "droppedSource": "openalex",
+        "droppedId": "W4400000001",
+        "matchedOn": "doi"
+      }
+    ],
+    "sources": [
+      "arxiv"
+    ],
+    "record": {
+      "source": "arxiv",
+      "arxivId": "2612.17347",
+      "doi": "10.1234/mmsearch.2026",
+      "openalexId": "W4400000001",
+      "alsoSeenIn": [
+        "openalex"
+      ]
+    }
+  },
+  "candidates": [
+    {
+      "candidateId": "arxiv:2612.17347",
+      "source": "arxiv",
+      "identifiers": {
+        "doi": "10.1234/mmsearch.2026",
+        "arxivId": "2612.17347",
+        "arxivVersion": "v1",
+        "pmid": null,
+        "openalexId": null
+      },
+      "actions": [
+        "ignore",
+        "later"
+      ]
+    },
+    {
+      "candidateId": "openalex:W4400000002",
+      "source": "openalex",
+      "identifiers": {
+        "doi": "10.9999/other",
+        "arxivId": null,
+        "arxivVersion": null,
+        "pmid": null,
+        "openalexId": "W4400000002"
+      },
+      "actions": [
+        "ignore",
+        "later"
+      ]
+    }
+  ],
+  "stale": {
+    "comparison": {
+      "stale": true,
+      "reasons": [
+        "version v1 -> v2",
+        "updated 2026-12-10T00:00:00Z -> 2026-12-12T00:00:00Z"
+      ]
+    },
+    "marked": {
+      "jobId": "job-ready-synthetic",
+      "changed": [
+        "artifact-bilingual-ready"
+      ],
+      "reasons": [
+        "version v1 -> v2",
+        "updated 2026-12-10T00:00:00Z -> 2026-12-12T00:00:00Z"
+      ]
+    },
+    "artifactStatus": "stale",
+    "jobState": "degraded",
+    "qualityReasons": [
+      "version v1 -> v2",
+      "updated 2026-12-10T00:00:00Z -> 2026-12-12T00:00:00Z"
+    ]
+  }
+}

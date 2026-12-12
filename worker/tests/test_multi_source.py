@@ -1,0 +1,178 @@
+"""M2-3 tests: OpenAlex mapping, cross-source dedup and stale invalidation."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract, read_json
+from worker.paperloop_worker.ledger import Ledger
+from worker.paperloop_worker.multi_source import (PaperRecord, candidate_id_for,
+                                                  candidates_from_records,
+                                                  from_arxiv_entry, from_openalex_work,
+                                                  mark_stale, merge_records,
+                                                  normalize_doi, normalize_title,
+                                                  reconstruct_abstract, version_changed)
+from worker.paperloop_worker.source_arxiv import ArxivEntry, source_only_score
+
+FIXTURES = PROJECT_ROOT / "fixtures"
+
+
+def arxiv_entry(**overrides) -> ArxivEntry:
+    base = dict(arxiv_id="2612.17347", version="v1", title="MI-MMSearch: Multi-Image Benchmark",
+                abstract="We introduce a benchmark.", authors=("A. Author", "B. Author"),
+                published="2026-12-10T00:00:00Z", updated="2026-12-10T00:00:00Z",
+                primary_category="cs.AI", categories=("cs.AI",),
+                abs_url="https://arxiv.org/abs/2612.17347",
+                pdf_url="https://arxiv.org/pdf/2612.17347", doi=None)
+    base.update(overrides)
+    return ArxivEntry(**base)
+
+
+def openalex_work(**overrides) -> dict:
+    work = {
+        "id": "https://openalex.org/W1234567890",
+        "doi": "https://doi.org/10.1234/ABC.5678",
+        "title": "MI-MMSearch: Multi-Image Benchmark",
+        "publication_date": "2026-12-10",
+        "updated_date": "2026-12-11T00:00:00.000000",
+        "authorships": [{"author": {"display_name": "A. Author"}},
+                        {"author": {"display_name": "B. Author"}}],
+        "abstract_inverted_index": {"We": [0], "introduce": [1], "a": [2], "benchmark.": [3]},
+        "primary_location": {"landing_page_url": "https://example.org/paper",
+                             "pdf_url": "https://example.org/paper.pdf"},
+        "primary_topic": {"field": {"display_name": "Computer Science"}},
+    }
+    work.update(overrides)
+    return work
+
+
+class RecordTests(unittest.TestCase):
+    def test_openalex_work_maps_to_a_neutral_record(self):
+        record = from_openalex_work(openalex_work())
+        self.assertEqual(record.source, "openalex")
+        self.assertEqual(record.openalex_id, "W1234567890")
+        self.assertEqual(record.doi, "10.1234/abc.5678")
+        self.assertEqual(record.abstract, "We introduce a benchmark.")
+        self.assertEqual(record.authors, ("A. Author", "B. Author"))
+        self.assertEqual(record.url, "https://example.org/paper")
+
+    def test_abstract_inverted_index_is_rebuilt_in_order(self):
+        self.assertEqual(reconstruct_abstract({"b": [1], "a": [0], "c": [2]}), "a b c")
+        self.assertEqual(reconstruct_abstract(None), "")
+
+    def test_identity_normalization(self):
+        self.assertEqual(normalize_doi("https://doi.org/10.1000/XYZ"), "10.1000/xyz")
+        self.assertEqual(normalize_doi("doi:10.1000/XYZ"), "10.1000/xyz")
+        self.assertEqual(normalize_title("  Multi-Image:  Benchmark! "), "multi image benchmark")
+
+
+class FetchTests(unittest.TestCase):
+    def test_parse_skips_entries_without_an_id(self):
+        from worker.paperloop_worker.multi_source import parse_openalex_response
+
+        records = parse_openalex_response({"results": [openalex_work(), {"title": "no id"}]})
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].openalex_id, "W1234567890")
+
+    def test_fetch_uses_the_injected_opener_and_never_the_network(self):
+        import json as jsonlib
+
+        from worker.paperloop_worker.multi_source import fetch_openalex
+
+        seen: list[str] = []
+
+        def opener(url: str, _timeout: int) -> bytes:
+            seen.append(url)
+            return jsonlib.dumps({"results": [openalex_work()]}).encode("utf-8")
+
+        records = fetch_openalex("2026-12-12", opener=opener)
+        self.assertEqual(len(records), 1)
+        self.assertIn("from_publication_date:2026-12-12", seen[0])
+        with self.assertRaises(ValueError):
+            fetch_openalex("12/12/2026", opener=opener)
+
+
+class MergeTests(unittest.TestCase):
+    def test_same_doi_from_two_sources_keeps_one_record(self):
+        report = merge_records([from_arxiv_entry(arxiv_entry(doi="https://doi.org/10.1234/abc.5678")),
+                                from_openalex_work(openalex_work())])
+        self.assertEqual(len(report.records), 1)
+        merged = report.records[0]
+        self.assertEqual(merged.source, "arxiv")  # arXiv wins the identity
+        self.assertEqual(merged.openalex_id, "W1234567890")
+        self.assertEqual(merged.also_seen_in, ("openalex",))
+        self.assertEqual(report.to_dict()["merged"][0]["matchedOn"], "doi")
+
+    def test_title_fallback_matches_when_no_identifier_is_shared(self):
+        report = merge_records([from_arxiv_entry(arxiv_entry()),
+                                from_openalex_work(openalex_work(doi=None))])
+        self.assertEqual(len(report.records), 1)
+        self.assertEqual(report.to_dict()["merged"][0]["matchedOn"], "title")
+
+    def test_different_papers_stay_separate(self):
+        report = merge_records([from_arxiv_entry(arxiv_entry()),
+                                from_openalex_work(openalex_work(
+                                    doi="10.9999/other", title="A completely different work"))])
+        self.assertEqual(len(report.records), 2)
+        self.assertEqual(report.merged, [])
+
+
+class CandidateTests(unittest.TestCase):
+    def test_candidates_carry_the_right_identity_per_source(self):
+        records = merge_records([from_arxiv_entry(arxiv_entry())]).records
+        records.append(from_openalex_work(openalex_work(doi="10.9999/other",
+                                                        title="Another work")))
+        candidates = candidates_from_records(records, issue_id="issue-1", profile_id="p",
+                                             scorer=source_only_score)
+        ids = [item["candidateId"] for item in candidates]
+        self.assertEqual(ids, ["arxiv:2612.17347", "openalex:W1234567890"])
+        self.assertEqual(candidates[1]["identifiers"]["openalexId"], "W1234567890")
+        self.assertEqual(candidates[1]["source"]["name"], "openalex")
+        self.assertIn("profile=p", candidates[0]["why"]["comment"])
+
+    def test_candidate_matches_the_v01_contract(self):
+        contract = Contract(PROJECT_ROOT / "contracts")
+        records = merge_records([from_arxiv_entry(arxiv_entry())]).records
+        candidate = candidates_from_records(records, issue_id="issue-1", profile_id="p",
+                                            scorer=source_only_score)[0]
+        contract.validate("Candidate", candidate)
+
+    def test_candidate_id_never_collides_across_sources(self):
+        arxiv = from_arxiv_entry(arxiv_entry())
+        openalex = from_openalex_work(openalex_work(doi="10.9999/other", title="Other"))
+        self.assertNotEqual(candidate_id_for(arxiv), candidate_id_for(openalex))
+
+
+class StaleTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.ledger = self.enterContext(Ledger(self.root / "ledger.sqlite3",
+                                               Contract(PROJECT_ROOT / "contracts")))
+
+    def test_version_or_update_bump_is_detected(self):
+        current = from_arxiv_entry(arxiv_entry(version="v2", updated="2026-12-12T00:00:00Z"))
+        self.assertTrue(version_changed("v1", "2026-12-10T00:00:00Z", current)["stale"])
+        same = from_arxiv_entry(arxiv_entry())
+        self.assertFalse(version_changed("v1", "2026-12-10T00:00:00Z", same)["stale"])
+
+    def test_marking_stale_flips_the_artifact_and_stops_claiming_ready(self):
+        ready = read_json(FIXTURES / "jobs/ready.json")
+        self.ledger.seed_job(ready, ("synthetic-profile", "synthetic-zotero-instance"))
+        result = mark_stale(self.ledger, ready["jobId"], ["version v1 -> v2"])
+        self.assertEqual(len(result["changed"]), 1)
+        stored = self.ledger.get_job(ready["jobId"])
+        bilingual = next(item for item in stored["artifacts"] if item["role"] == "bilingual_pdf")
+        self.assertEqual(bilingual["status"], "stale")
+        self.assertEqual(bilingual["quality"]["staleReasons"], ["version v1 -> v2"])
+        self.assertEqual(stored["state"], "degraded")
+
+    def test_unknown_job_is_refused(self):
+        with self.assertRaises(Exception):
+            mark_stale(self.ledger, "job-missing", ["x"])
+
+
+if __name__ == "__main__":
+    unittest.main()

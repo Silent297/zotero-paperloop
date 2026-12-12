@@ -158,6 +158,14 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - `Bridge` 新增可选 `flush`：配置后 `job.flushPendingWrite`/`health.kick` 真正调用写回；未配置时返回 `reason=flush_not_configured` 并保留队列，绝不再把 `pendingJobIds` 当成已写。
 - 证据 [m2-scheduler-result.json](../integration/evidence/m2-scheduler-result.json)：默认关闭；12-09 首次建 1 个 issue；同日重放同 id；停机后补跑 2 天建 3 个；`lookback=2` 只补 2 个；对隔离库的**真实 flush** 把 `job-schedule-flush-1` 从 `pending_write` 推到 `ready`，队列清零，复用父条目 `I66KY99J` 与附件 6/7（未新建）。Worker **134/134**。
 
+### M2-3 来源与版本（2026-12-12 完成）
+
+- **多源适配器**：[multi_source.py](../worker/paperloop_worker/multi_source.py) 提供中立 `PaperRecord`、`from_arxiv_entry`、`from_openalex_work`、`fetch_openalex`（opener 可注入，离线可测）。
+- **跨源去重**：`merge_records` 按 DOI → arXiv id → OpenAlex id → 归一化标题匹配，保留优先级更高的来源（arXiv）作为身份，并把另一来源记入 `also_seen_in`；合并过程写入 `MergeReport.merged` 可审计。
+- **候选身份**：`candidate_id_for` 按来源生成 `arxiv:…` / `openalex:…`，两源候选均通过 v0.1 `Candidate` 校验。
+- **stale**：`version_changed` 比较构建时记录的版本与更新日期；`mark_stale` 把双语 artifact 置为 `stale` 并让 Job 离开 `ready`（契约无 stale Job 态，用 `degraded` 承载，精确含义在 artifact 上）。
+- 证据 [m2-multi-source-result.json](../integration/evidence/m2-multi-source-result.json)：真实 OpenAlex 抓取 5 条；同 DOI 的 arXiv+OpenAlex 合并为 1 条（`matchedOn=doi`）；两个来源的候选均合规；版本 v1→v2 使 artifact `stale`、Job `degraded`。Worker **170/170**。
+
 ## 4. M2-1 至 M2-4 的验收要点
 
 | 阶段 | 必须证明 |
