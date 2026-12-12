@@ -1,0 +1,92 @@
+{
+  "task": "M2 regular runtime entry / ACK replay",
+  "generatedAt": "2026-12-12T20:59:07.086802+08:00",
+  "defaultEnabled": false,
+  "disabled": {
+    "status": "stopped",
+    "ticks": 1,
+    "tickStatus": "disabled",
+    "fetched": [],
+    "flushStatus": "flush_not_configured"
+  },
+  "restartAndCatchUp": {
+    "first": {
+      "created": [
+        "issue-2026-12-09-runtime-evidence-a0215a53"
+      ],
+      "replayed": []
+    },
+    "sameDayRestart": {
+      "created": [],
+      "replayed": [
+        "issue-2026-12-09-runtime-evidence-a0215a53"
+      ]
+    },
+    "catchUp": {
+      "caughtUpDays": 2,
+      "created": [
+        "issue-2026-12-10-runtime-evidence-41b92bee",
+        "issue-2026-12-11-runtime-evidence-4b49b1d1",
+        "issue-2026-12-12-runtime-evidence-ae89459a"
+      ]
+    },
+    "fetchedDays": [
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12"
+    ]
+  },
+  "lock": {
+    "firstAcquired": true,
+    "secondAcquiredWhileHeld": false,
+    "holder": "39480",
+    "reacquiredAfterRelease": true
+  },
+  "ackReplay": {
+    "crashed": true,
+    "ackPersistedBeforeCrash": false,
+    "jobStateAfterCrash": "pending_write",
+    "externalWritesAfterCrash": 1,
+    "replayedAckStatus": "completed",
+    "replayedAckDuplicate": false,
+    "flushCallsOnReplay": [
+      [
+        "job-ack-replay",
+        [
+          "runtime-evidence",
+          "SERVER-RUNTIME"
+        ]
+      ]
+    ],
+    "externalWritesAfterReplay": 1,
+    "jobStateAfterReplay": "ready"
+  },
+  "scopeBinding": {
+    "wrongProfile": {
+      "status": "pending_write",
+      "reason": "scope_mismatch"
+    },
+    "wrongServer": {
+      "status": "pending_write",
+      "reason": "scope_mismatch"
+    }
+  },
+  "cli": {
+    "firstExit": 0,
+    "secondExit": 0,
+    "firstCreated": [
+      "issue-2026-12-12-default-5eae6707"
+    ],
+    "secondReplayed": [
+      "issue-2026-12-12-default-5eae6707"
+    ],
+    "secondCreated": [],
+    "status": "stopped"
+  },
+  "notes": [
+    "Synthetic arXiv entries and a throwaway ledger; no network or Zotero contact.",
+    "ACK replay uses a marker file as the external side effect; the crash happens before the ACK commit.",
+    "Scope binding is checked before any pipeline request is built."
+  ]
+}

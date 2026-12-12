@@ -119,8 +119,10 @@ def main() -> int:
                          resolve_item_id=ids["itemIds"].get)
     runner = JobRunner(ledger, {}, writer, correlation_id="m2-schedule-flush", max_steps=2)
 
-    def flush(job_id: str) -> dict:
-        outcome = runner.resume_write(job_id, SCOPE, retry_failed=True)
+    def flush(job_id: str, scope: tuple[str, str]) -> dict:
+        if scope != SCOPE:
+            return {"status": "pending_write", "reason": "scope_mismatch"}
+        outcome = runner.resume_write(job_id, scope, retry_failed=True)
         return {"status": outcome.get("status"), "reason": outcome.get("reason")}
 
     live = Scheduler(ledger, ScheduleConfig(time_zone=TZ, enabled=True),

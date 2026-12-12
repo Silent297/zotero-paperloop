@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 20:25 by dsh:lead（M2 复核） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 21:05 by dsh:lead（T0253 常规入口） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253
 
 ## 目标
 
@@ -64,6 +64,15 @@
 - [x] 证据提升与索引修正：新增 Reader/gate 证据 8 项；`evidence/README.md` 补成功版 gate 报告并注明阻塞版未归档 — 2026-12-12 by dsh:lead → `integration/evidence/README.md`
 - [x] 验收文档回写：M2 总验收附条件 1 关闭；0.G 追加复核补记 — 2026-12-12 by dsh:lead → `integration/M2_FINAL_ACCEPTANCE.md`、`integration/M2_ACCEPTANCE.md`
 
+## 常规 Worker 入口（T0253）
+
+- [x] `serve` 守护循环：Bridge 轮询 + tick + flush，支持 `--once` / `--enable-schedule`，状态 JSON 与 JSONL 日志 — 2026-12-12 by dsh:lead → `worker/paperloop_worker/runtime.py`、`worker/paperloop_worker/__main__.py`
+- [x] 单实例锁：OS 文件锁 + owner 文件；第二个进程退出码 3 — 2026-12-12 by dsh:lead → `worker/paperloop_worker/runtime.py`
+- [x] 作用域 flush：Bridge/Scheduler 把 `(jobId, scope)` 传给 flush；pipeline flush 对 profile/server 不匹配返回 `scope_mismatch` — 2026-12-12 by dsh:lead → `worker/paperloop_worker/runtime_flush.py`
+- [x] ACK 重放：外部写入成功后 ACK 未提交，重启重放 ACK `completed` 且外部写仍为 1 次 — 2026-12-12 by dsh:lead → `worker/tests/test_scheduler.py`
+- [x] 测试与证据：Worker 199/199；离线 CLI 同日重放；证据提升 — 2026-12-12 by dsh:lead → `integration/evidence/m2-runtime-result.json`
+- [ ] 真实隔离 daemon flush（`--flush-pipeline` + 隔离 Job）尚未复跑。
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -73,7 +82,7 @@
 
 ## 下一步
 
-2026-12-12 by dsh:lead — T0251 已结项；T0252 完成 Reader 实机复核与 gate 探针关闭，两项不再阻塞。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：常规 Worker 入口（后台调度、退出重启/同日并发 tick/启动补跑）、外部写入成功但 ACK 未落盘的重放、租约/预算端到端、来源版本常规联动与插件界面入口。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-12 by dsh:lead — T0252 已完成 Reader 实机复核与 gate 探针关闭；T0253 已接通 `serve` 守护入口并验证单实例锁、同日重启重放、停机补跑与 ACK 重放，但真实隔离 daemon flush 尚未复跑。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：真实隔离 flush 端到端、租约/预算端到端、来源版本常规联动与插件界面入口。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 

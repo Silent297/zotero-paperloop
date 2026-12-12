@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sqlite3
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from .bridge import Bridge, read_events
@@ -14,8 +16,11 @@ from .contracts import PROJECT_ROOT, Contract, ContractError, read_json, validat
 from .daily_issue import IssueProfile, build_issue, ensure_issue
 from .ledger import Ledger
 from .preflight import check_environment
+from .runtime import RuntimeBusy, WorkerRuntime
+from .runtime_flush import load_pipeline_flush
 from .scorer import load_profile, profile_scorer
 from .source_arxiv import fetch_entries, parse_atom
+from .scheduler import ScheduleConfig, Scheduler
 from . import zotero_smoke
 from .zotero_local import ZoteroFailure
 
@@ -79,6 +84,32 @@ def main(argv: list[str] | None = None) -> int:
             action.add_argument("--server-id", default="")
             action.add_argument("--kind", required=True, choices=("candidate", "item", "job", "issue"))
             action.add_argument("--target", required=True)
+    serve = commands.add_parser("serve",
+                                help="Run the regular Worker loop; scheduling stays off unless --enable-schedule")
+    serve.add_argument("--root", required=True, type=Path, help="File Bridge root")
+    serve.add_argument("--ledger", type=Path, help="Defaults to ledger.sqlite3 under the Bridge root")
+    serve.add_argument("--state", type=Path, help="Scheduler state JSON; defaults under the Bridge root")
+    serve.add_argument("--lock", type=Path, help="Single-instance lock; defaults under the Bridge root")
+    serve.add_argument("--status", type=Path, help="Runtime status JSON; defaults under the Bridge root")
+    serve.add_argument("--log", type=Path, help="JSONL runtime log; defaults under the Bridge root")
+    serve.add_argument("--interval", type=float, default=300.0, help="Seconds between cycles")
+    serve.add_argument("--once", action="store_true", help="Run one cycle and exit")
+    serve.add_argument("--max-ticks", type=int, help="Stop after this many cycles (tests)")
+    serve.add_argument("--enable-schedule", action="store_true",
+                       help="Explicitly enable daily issue creation (off by default)")
+    serve.add_argument("--time-zone", default="Asia/Shanghai")
+    serve.add_argument("--lookback-days", type=int, default=7)
+    serve.add_argument("--category", default="cs.AI")
+    serve.add_argument("--profile", type=Path, help="Scoring profile JSON")
+    serve.add_argument("--max-candidates", type=int, default=20)
+    serve.add_argument("--xml", type=Path, help="Offline arXiv Atom fixture; omit to fetch arXiv")
+    serve.add_argument("--flush-pipeline", type=Path,
+                       help="JSON pipeline config used to flush pending writes")
+    serve.add_argument("--resolve-ids", type=Path,
+                       help="JSON map of item keys to isolated numeric IDs")
+    serve.add_argument("--authorization-timeout", type=float, default=240.0)
+    serve.add_argument("--profile-id", default="default")
+    serve.add_argument("--server-id", default="")
     smoke = commands.add_parser("zotero-smoke",
                                 help="Isolated Zotero 10 local API smoke run; dry-run unless --execute")
     zotero_smoke.add_arguments(smoke)
@@ -135,6 +166,72 @@ def main(argv: list[str] | None = None) -> int:
                       "ledger": str(db_path), "bridgeRoot": str(args.root)}
             print(json.dumps(report, indent=2, ensure_ascii=True))
             return 0
+        if args.command == "serve":
+            root = args.root.resolve()
+            db_path = args.ledger or root / "ledger.sqlite3"
+            db_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path = args.state or root / "scheduler-state.json"
+            lock_path = args.lock or root / "worker.lock"
+            status_path = args.status or root / "runtime-status.json"
+            log_path = args.log or root / "runtime.log"
+            with Ledger(db_path, contract) as ledger:
+                flush = (load_pipeline_flush(args.flush_pipeline, ledger,
+                                             resolve_ids=args.resolve_ids,
+                                             authorization_timeout=args.authorization_timeout)
+                         if args.flush_pipeline else None)
+                bridge = Bridge(root, ledger, flush=flush)
+                fixed = (parse_atom(args.xml.read_bytes(), source_id=args.category)
+                         if args.xml else None)
+
+                def fetch(_day: str):
+                    return (fixed if fixed is not None
+                            else fetch_entries(args.category, max_results=args.max_candidates))
+
+                profile = load_profile(args.profile) if args.profile else None
+                issue_profile = IssueProfile(
+                    profile_id=profile.profile_id if profile else args.profile_id,
+                    profile_version=profile.profile_version if profile else "profile-v1",
+                    categories=profile.categories if profile else (args.category,),
+                    max_candidates=args.max_candidates,
+                )
+                scheduler = Scheduler(
+                    ledger,
+                    ScheduleConfig(time_zone=args.time_zone, lookback_days=args.lookback_days,
+                                   enabled=args.enable_schedule),
+                    fetch=fetch, profile=issue_profile,
+                    scorer=profile_scorer(profile) if profile else None,
+                    state_path=state_path, flush=flush,
+                    scope=(args.profile_id, args.server_id))
+                stop = threading.Event()
+                previous = {}
+
+                def _stop(_signum, _frame):
+                    stop.set()
+
+                for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+                    signum = getattr(signal, name, None)
+                    if signum is None:
+                        continue
+                    try:
+                        previous[signum] = signal.signal(signum, _stop)
+                    except (OSError, ValueError):
+                        pass
+                try:
+                    runtime = WorkerRuntime(scheduler, bridge, lock_path=lock_path,
+                                            status_path=status_path, log_path=log_path,
+                                            interval=args.interval, stop_event=stop,
+                                            max_ticks=1 if args.once else args.max_ticks)
+                    report = runtime.run()
+                finally:
+                    for signum, handler in previous.items():
+                        try:
+                            signal.signal(signum, handler)
+                        except (OSError, ValueError):
+                            pass
+                report["bridgeRoot"] = str(root)
+                report["ledger"] = str(db_path)
+                print(json.dumps(report, indent=2, ensure_ascii=True))
+                return 0
         if args.command == "demo":
             report = demo(project, args.root or project / "worker/validation/demo", contract)
         elif args.command == "events":
@@ -165,7 +262,10 @@ def main(argv: list[str] | None = None) -> int:
     except zotero_smoke.GateError as exc:
         print(f"GateError: {exc}", file=sys.stderr)
         return zotero_smoke.GATE_EXIT
-    except (ContractError, OSError, sqlite3.Error, RuntimeError, ZoteroFailure) as exc:
+    except RuntimeBusy as exc:
+        print(f"RuntimeBusy: {exc}", file=sys.stderr)
+        return 3
+    except (ContractError, OSError, sqlite3.Error, RuntimeError, ValueError, ZoteroFailure) as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 

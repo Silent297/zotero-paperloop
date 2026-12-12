@@ -1,6 +1,7 @@
 """M2-1 scheduler tests: idempotent tick, catch-up after downtime, honest flush."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from datetime import datetime
@@ -91,8 +92,9 @@ class SchedulerTests(unittest.TestCase):
         job = self._pending_job()
         calls: list[str] = []
 
-        def flush(job_id: str) -> dict:
+        def flush(job_id: str, scope: tuple[str, str]) -> dict:
             calls.append(job_id)
+            self.assertEqual(scope, SCOPE)
             stored = self.ledger.get_job(job_id)
             stored.update(state="ready", stage="ready",
                           resultItem={"serverId": SCOPE[1], "libraryId": 0, "itemId": 5,
@@ -118,8 +120,8 @@ class SchedulerTests(unittest.TestCase):
     def test_failed_flush_stays_in_the_queue_with_its_reason(self):
         job = self._pending_job()
 
-        result = self.scheduler(flush=lambda _job: {"status": "pending_write",
-                                                    "reason": "not_authorized"}).flush_pending()
+        result = self.scheduler(flush=lambda _job, _scope: {"status": "pending_write",
+                                                            "reason": "not_authorized"}).flush_pending()
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["failed"], [{"jobId": job, "status": "pending_write",
                                              "reason": "not_authorized"}])
@@ -190,12 +192,62 @@ class BridgeFlushTests(unittest.TestCase):
     def test_command_calls_the_real_flush(self):
         seen: list[str] = []
         bridge = Bridge(self.root / "bridge", self.ledger,
-                        flush=lambda job_id: (seen.append(job_id), {"status": "ready"})[1])
+                        flush=lambda job_id, _scope: (seen.append(job_id), {"status": "ready"})[1])
         bridge.submit(self.command("job.flushPendingWrite", "req-flush"))
         ack, = bridge.poll()
         self.assertEqual(seen, ["job-pending-1"])
         self.assertEqual(ack["payload"]["reason"], None)
         self.assertEqual([entry["status"] for entry in ack["payload"]["flushed"]], ["ready"])
+
+    def test_crash_after_external_write_replays_without_a_second_write(self):
+        marker = self.root / "external-writes.jsonl"
+
+        class SimulatedCrash(RuntimeError):
+            pass
+
+        def mark_ready(job_id: str) -> None:
+            stored = self.ledger.get_job(job_id)
+            stored.update(state="ready", stage="ready", pendingWriteReason=None,
+                          resultItem={"serverId": "SERVER01", "libraryId": 0, "itemId": 5,
+                                      "itemKey": "ABCD2345", "version": 7, "exists": True,
+                                      "deleted": False},
+                          artifacts=[{"artifactId": "artifact-bilingual", "jobId": job_id,
+                                      "role": "bilingual_pdf", "status": "ready",
+                                      "pathRef": "build/main.pdf", "sha256": "a" * 64,
+                                      "bytes": 10, "pages": {"original": None, "bilingual": 30},
+                                      "quality": {"counts": True, "englishIntact": True},
+                                      "attachmentId": 7, "attachmentKey": "BILI2345"}],
+                          updatedAt="2026-12-12T00:00:00Z")
+            self.ledger.update_job(stored)
+
+        def crashing(job_id: str, scope: tuple[str, str]) -> dict:
+            with marker.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"jobId": job_id, "scope": list(scope)}) + "\n")
+            mark_ready(job_id)
+            raise SimulatedCrash("crash before the ACK commit")
+
+        bridge = Bridge(self.root / "bridge", self.ledger, flush=crashing)
+        bridge.submit(self.command("job.flushPendingWrite", "req-crash"))
+        with self.assertRaises(SimulatedCrash):
+            bridge.poll()
+        self.assertIsNone(self.ledger.get_ack("req-crash"))
+        self.assertEqual(self.ledger.get_job("job-pending-1")["state"], "pending_write")
+        self.assertEqual(len(marker.read_text(encoding="utf-8").splitlines()), 1)
+
+        calls: list[tuple[str, tuple[str, str]]] = []
+
+        def replay(job_id: str, scope: tuple[str, str]) -> dict:
+            calls.append((job_id, scope))
+            mark_ready(job_id)
+            return {"status": "ready"}
+
+        restarted = Bridge(self.root / "bridge", self.ledger, flush=replay)
+        ack, = restarted.poll()
+        self.assertEqual(ack["status"], "completed")
+        self.assertFalse(ack["duplicate"])
+        self.assertEqual(calls, [("job-pending-1", ("live-demo", "SERVER01"))])
+        self.assertEqual(len(marker.read_text(encoding="utf-8").splitlines()), 1)
+        self.assertEqual(self.ledger.get_job("job-pending-1")["state"], "ready")
 
 
 if __name__ == "__main__":

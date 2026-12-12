@@ -24,7 +24,7 @@ from .ledger import Ledger
 from .source_arxiv import ArxivEntry, Scorer
 
 Fetcher = Callable[[str], Iterable[ArxivEntry]]
-Flusher = Callable[[str], dict]
+Flusher = Callable[[str, tuple[str, str]], dict]
 Clock = Callable[[], datetime]
 
 
@@ -156,7 +156,7 @@ class Scheduler:
                     "flushed": [], "remaining": pending}
         flushed, failed = [], []
         for job_id in pending:
-            outcome = self.flush(job_id) or {}
+            outcome = self.flush(job_id, self.scope) or {}
             entry = {"jobId": job_id, "status": outcome.get("status"),
                      "reason": outcome.get("reason")}
             if outcome.get("status") == "ready":

@@ -1,0 +1,226 @@
+"""Regular Worker runtime: daemon loop, single-instance lock and JSONL status.
+
+The daily scheduler is still **off by default**. The runtime therefore always does
+two things per cycle:
+
+* poll the File Bridge so commands are acknowledged even when scheduling is off;
+* flush pending writes, so queued work is not silently stranded by a disabled timer.
+
+Enabling scheduled issue creation requires an explicit ``ScheduleConfig(enabled=True)``
+from the caller (the CLI exposes ``--enable-schedule``). A second process for the same
+Bridge root is refused by an OS-level lock, and a crashed cycle leaves the outbox in
+place for replay instead of pretending the ACK was written.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from .bridge import Bridge, atomic_json
+from .scheduler import Scheduler
+
+Clock = Callable[[], datetime]
+
+
+class RuntimeBusy(RuntimeError):
+    """Another Worker runtime already owns this Bridge root."""
+
+    def __init__(self, lock_path: Path, holder: str | None):
+        self.lock_path = lock_path
+        self.holder = holder
+        detail = f" (holder pid {holder})" if holder else ""
+        super().__init__(f"Worker runtime already running for {lock_path}{detail}")
+
+
+class InstanceLock:
+    """Non-blocking OS file lock plus a separate owner file for diagnostics."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.owner_path = path.with_name(path.name + ".owner")
+        self._file = None
+        self._acquired = False
+        self._holder: str | None = None
+
+    def acquire(self) -> bool:
+        if self._acquired:
+            return True
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = open(self.path, "a+b")
+        try:
+            self._file.seek(0, os.SEEK_END)
+            if self._file.tell() == 0:
+                self._file.write(b"0")
+                self._file.flush()
+            self._file.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(self._file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self._file.close()
+            self._file = None
+            return False
+        self._acquired = True
+        self._holder = str(os.getpid())
+        try:
+            self.owner_path.write_text(self._holder + "\n", encoding="ascii")
+        except OSError:
+            pass
+        return True
+
+    def release(self) -> None:
+        if not self._acquired or self._file is None:
+            return
+        try:
+            self._file.seek(0)
+            try:
+                self.owner_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(self._file.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._file.fileno(), fcntl.LOCK_UN)
+        finally:
+            self._file.close()
+            self._file = None
+            self._acquired = False
+            self._holder = None
+
+    def holder(self) -> str | None:
+        if self._holder:
+            return self._holder
+        try:
+            raw = self.owner_path.read_text(encoding="ascii", errors="ignore").strip()
+        except OSError:
+            return None
+        return raw or None
+
+    def __enter__(self) -> "InstanceLock":
+        if not self.acquire():
+            raise RuntimeBusy(self.path, self.holder())
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.release()
+
+
+class WorkerRuntime:
+    """One loop that polls Bridge commands, ticks the scheduler and flushes writes."""
+
+    def __init__(
+        self,
+        scheduler: Scheduler,
+        bridge: Bridge,
+        *,
+        lock_path: Path,
+        status_path: Path | None = None,
+        log_path: Path | None = None,
+        interval: float = 300.0,
+        stop_event: threading.Event | None = None,
+        now: Clock | None = None,
+        max_ticks: int | None = None,
+    ):
+        if interval < 0:
+            raise ValueError("interval must not be negative")
+        self.scheduler = scheduler
+        self.bridge = bridge
+        self.lock_path = lock_path
+        self.status_path = status_path
+        self.log_path = log_path
+        self.interval = interval
+        self.stop_event = stop_event or threading.Event()
+        self.now = now or (lambda: datetime.now(timezone.utc))
+        self.max_ticks = max_ticks
+        self.lock = InstanceLock(lock_path)
+        self.ticks = 0
+        self.started_at: str | None = None
+        self.last_result: dict | None = None
+
+    @staticmethod
+    def _iso(value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc).isoformat()
+
+    def _write_status(self, status: str, **extra) -> None:
+        if self.status_path is None:
+            return
+        payload = {
+            "status": status,
+            "pid": os.getpid(),
+            "startedAt": self.started_at,
+            "updatedAt": self._iso(self.now()),
+            "ticks": self.ticks,
+            "intervalSeconds": self.interval,
+            "lockPath": str(self.lock_path),
+            "lastResult": self.last_result,
+            **extra,
+        }
+        atomic_json(self.status_path, payload)
+
+    def _append_log(self, record: dict) -> None:
+        if self.log_path is None:
+            return
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.log_path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    @staticmethod
+    def _ack_summary(acks: list[dict]) -> list[dict]:
+        return [{"requestId": ack.get("requestId"), "status": ack.get("status"),
+                 "duplicate": bool(ack.get("duplicate"))} for ack in acks]
+
+    def step(self) -> dict:
+        """One cycle: ACK bridge commands, tick once, publish and record status."""
+        at = self.now()
+        acks = self.bridge.poll()
+        tick = self.scheduler.tick(now=at)
+        if tick.get("status") == "disabled":
+            # A disabled timer must not strand pending writes: flush on every cycle.
+            tick["flush"] = self.scheduler.flush_pending()
+        self.bridge.publish()
+        self.ticks += 1
+        self.last_result = {"at": self._iso(at), "acks": self._ack_summary(acks), "tick": tick}
+        self._write_status("running")
+        self._append_log({"event": "tick", **self.last_result})
+        return self.last_result
+
+    def run(self) -> dict:
+        if not self.lock.acquire():
+            raise RuntimeBusy(self.lock_path, self.lock.holder())
+        self.started_at = self._iso(self.now())
+        try:
+            self._write_status("starting")
+            self._append_log({"event": "start", "pid": os.getpid(),
+                              "startedAt": self.started_at, "intervalSeconds": self.interval})
+            if self.max_ticks is not None and self.max_ticks <= 0:
+                self._write_status("stopped", reason="max_ticks")
+                return {"status": "stopped", "ticks": self.ticks, "reason": "max_ticks"}
+            while not self.stop_event.is_set():
+                self.step()
+                if self.max_ticks is not None and self.ticks >= self.max_ticks:
+                    break
+                if self.stop_event.wait(self.interval):
+                    break
+            reason = "signal" if self.stop_event.is_set() else "max_ticks"
+            self._write_status("stopped", reason=reason)
+            self._append_log({"event": "stop", "reason": reason, "ticks": self.ticks})
+            return {"status": "stopped", "ticks": self.ticks, "reason": reason,
+                    "lastResult": self.last_result}
+        except BaseException as exc:
+            self._write_status("failed", error=f"{type(exc).__name__}: {exc}")
+            self._append_log({"event": "failed", "error": f"{type(exc).__name__}: {exc}",
+                              "ticks": self.ticks})
+            raise
+        finally:
+            self.lock.release()

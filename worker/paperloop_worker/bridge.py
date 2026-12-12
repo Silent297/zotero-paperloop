@@ -52,7 +52,7 @@ def read_events(root: Path, since: int, contract) -> list[dict]:
 
 
 class Bridge:
-    def __init__(self, root: Path, ledger: Ledger, *, flush: Callable[[str], dict] | None = None):
+    def __init__(self, root: Path, ledger: Ledger, *, flush: Callable[[str, tuple[str, str]], dict] | None = None):
         self.root = root
         self.ledger = ledger
         # A flush callback is the only thing that may report a pending write as
@@ -158,7 +158,7 @@ class Bridge:
                         "reason": "flush_not_configured"}
             flushed, failed = [], []
             for pending_id in pending:
-                outcome = self.flush(pending_id) or {}
+                outcome = self.flush(pending_id, scope) or {}
                 entry = {"jobId": pending_id, "status": outcome.get("status"),
                          "reason": outcome.get("reason")}
                 (flushed if outcome.get("status") == "ready" else failed).append(entry)
