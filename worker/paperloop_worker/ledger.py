@@ -42,7 +42,13 @@ _MIGRATION_2 = (
         requested_at TEXT NOT NULL, requested_by TEXT)""",
     "CREATE INDEX leases_expiry ON leases (expires_at)",
 )
-SCHEMA_VERSION = 2
+
+# M2-2c: a Job's resume point. Losing a process must not replay paid stages.
+_MIGRATION_3 = (
+    """CREATE TABLE checkpoints (job_id TEXT PRIMARY KEY REFERENCES jobs(id),
+        next_stage TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL)""",
+)
+SCHEMA_VERSION = 3
 
 
 def now() -> str:
@@ -67,6 +73,11 @@ class Ledger:
                         self.db.execute(statement)
                     self.db.execute("PRAGMA user_version = 2")
                     version = 2
+                if version == 2:
+                    for statement in _MIGRATION_3:
+                        self.db.execute(statement)
+                    self.db.execute("PRAGMA user_version = 3")
+                    version = 3
                 if version != SCHEMA_VERSION:
                     raise RuntimeError(f"Unsupported SQLite ledger version {version}")
         except BaseException:
@@ -81,6 +92,11 @@ class Ledger:
 
     @contextmanager
     def transaction(self):
+        # Re-entrant: a command dispatch already opened a transaction, and its
+        # helpers (retry, cancel, checkpoints) must join it instead of failing.
+        if self.db.in_transaction:
+            yield
+            return
         self.db.execute("BEGIN IMMEDIATE")
         try:
             yield
@@ -198,12 +214,64 @@ class Ledger:
             if row is None:
                 return None
             job = self._job(*row)
+            checkpoint = self.checkpoint(job["jobId"])
+            if checkpoint and checkpoint.get("nextStage"):
+                stage = checkpoint["nextStage"]
             job.update(state="running", stage=stage, attempt=int(job["attempt"]) + 1,
                        error=None, pendingWriteReason=None, updatedAt=now())
             self._validate_job(job)
             self._write_job(job)
             self.emit("job.updated", self.job_payload(job))
             return job
+
+    # ---- M2-2c checkpoints and retry ------------------------------------
+    def save_checkpoint(self, job_id: str, next_stage: str, data: dict | None = None,
+                        *, at: str | None = None) -> None:
+        if not next_stage:
+            raise ValueError("next_stage must be non-empty")
+        stamp = at or now()
+        encoded = json_text(data or {})
+        with self.transaction():
+            self.db.execute(
+                "INSERT INTO checkpoints VALUES (?, ?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET "
+                "next_stage = excluded.next_stage, data = excluded.data, updated_at = excluded.updated_at",
+                (job_id, next_stage, encoded, stamp))
+            # No public event: a checkpoint is an internal resume pointer and the v0.1
+            # event enum has no name for it. The Job's own transitions stay visible.
+
+    def checkpoint(self, job_id: str) -> dict | None:
+        row = self.db.execute("SELECT next_stage, data, updated_at FROM checkpoints WHERE job_id = ?",
+                              (job_id,)).fetchone()
+        if row is None:
+            return None
+        return {"nextStage": row[0], "data": json.loads(row[1]), "updatedAt": row[2]}
+
+    def clear_checkpoint(self, job_id: str) -> None:
+        with self.transaction():
+            self.db.execute("DELETE FROM checkpoints WHERE job_id = ?", (job_id,))
+
+    def retry(self, job_id: str, *, max_attempts: int = 3, at: str | None = None) -> dict:
+        """Re-queue a failed Job at its checkpoint; refuse once attempts are spent."""
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
+        stamp = at or now()
+        with self.transaction():
+            job = self.get_job(job_id)
+            if job is None:
+                return {"status": "refused", "reason": "unknown_job"}
+            if job["state"] not in {"failed", "pending_write"}:
+                return {"status": "refused", "reason": f"state_{job['state']}"}
+            if int(job["attempt"]) >= max_attempts:
+                return {"status": "refused", "reason": "attempts_exhausted",
+                        "attempt": job["attempt"], "maxAttempts": max_attempts}
+            checkpoint = self.checkpoint(job_id) or {}
+            job.update(state="queued", stage=checkpoint.get("nextStage") or "confirming_paper",
+                       error=None, pendingWriteReason=None, updatedAt=stamp)
+            self._validate_job(job)
+            self._write_job(job)
+            self.emit("job.updated", {**self.job_payload(job), "retried": True})
+            return {"status": "queued", "jobId": job_id, "stage": job["stage"],
+                    "attempt": job["attempt"]}
 
     # ---- M2-2 leases -----------------------------------------------------
     def acquire_lease(self, job_id: str, owner: str, ttl_seconds: float, *,

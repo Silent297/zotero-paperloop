@@ -150,7 +150,7 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 
 - **M2-2a 租约/回收**：ledger v2 迁移新增 `leases` 与 `cancels`；`acquire_lease`/`heartbeat`/`release_lease`/`reclaim_expired`。没有有效租约的 running Job 判定为崩溃：回到 `queued/confirming_paper`、保留 `attempt`，原因写入 `job.updated` 事件（v0.1 ErrorInfo 无租约码，不擅自扩枚举）。
 - **M2-2b 取消**：`request_cancel` 持久化取消意图，`JobRunner` 默认读它并在阶段边界取消、随后清除意图；runner 持租约、每次阶段边界心跳、任何退出路径释放租约。证据：`worker/tests/test_recovery.py`、`test_job_runner.py`。Worker **144/144**。
-- **M2-2c 待做**：重试上限、阶段 checkpoint 续跑、费用/时间上限。
+- **M2-2c 完成（2026-12-12）**：ledger v3 增加 `checkpoints`；阶段成功后写续跑点，失败时保留失败阶段，`job.retry` 从 checkpoint 续跑并在 `attempt >= max_attempts` 时拒绝（不改契约、不伪造错误码）；`JobRunner(max_seconds=...)` 在阶段边界检查时间预算并停止。取消/重试已接 `job.cancel`/`job.retry` 命令。证据 [m2-recovery-result.json](../integration/evidence/m2-recovery-result.json)：失败→checkpoint→重试→ready（`scaffolding` 只再执行一次、attempt=2、ready 后 checkpoint 清空）、重试上限 `attempts_exhausted`、预算 `time budget exceeded (1s)`。Worker **156/156**。
 
 ### M2-1 自动化核心（2026-12-12 完成，默认仍关闭）
 

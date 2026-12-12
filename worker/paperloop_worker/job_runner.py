@@ -63,6 +63,7 @@ class JobRunner:
         correlation_id: str = "job-runner",
         lease_owner: str | None = None,
         lease_seconds: float = 0.0,
+        max_seconds: float | None = None,
     ):
         self.ledger = ledger
         self.handlers = dict(handlers)
@@ -72,6 +73,7 @@ class JobRunner:
         self.cancel_requested = cancel_requested or ledger.cancel_requested
         self.lease_owner = lease_owner
         self.lease_seconds = lease_seconds
+        self.max_seconds = max_seconds
         self.max_steps = max_steps
         self.correlation_id = correlation_id
 
@@ -100,7 +102,13 @@ class JobRunner:
                 self.ledger.release_lease(job["jobId"], self.lease_owner)
 
     def _steps(self, job: dict) -> dict:
+        checkpoint = self.ledger.checkpoint(job["jobId"]) or {}
+        started = (checkpoint.get("data") or {}).get("startedAt") or now()
+        self.ledger.save_checkpoint(job["jobId"], job["stage"], {"startedAt": started})
         for _ in range(self.max_steps):
+            if self.max_seconds is not None and self._elapsed(started) > self.max_seconds:
+                return self._fail(job, "INTERNAL_ERROR",
+                                  f"time budget exceeded ({self.max_seconds:.0f}s)", retryable=False)
             if self.cancel_requested and self.cancel_requested(job["jobId"]):
                 return self._cancel(job)
             if self.lease_owner and not self.ledger.heartbeat(job["jobId"], self.lease_owner,
@@ -134,10 +142,16 @@ class JobRunner:
             job.update(state="running", stage=output.next_stage, error=None,
                        pendingWriteReason=None, updatedAt=now())
             self.ledger.update_job(job)
+            self.ledger.save_checkpoint(job["jobId"], output.next_stage,
+                                        {"startedAt": started,
+                                         "completedStage": job["stage"]})
 
         return self._fail(job, "INTERNAL_ERROR", "阶段数超过 max_steps", retryable=False)
 
     def _write(self, job: dict) -> dict:
+        self.ledger.save_checkpoint(job["jobId"], "writing",
+                                    {"startedAt": (self.ledger.checkpoint(job["jobId"]) or {})
+                                     .get("data", {}).get("startedAt") or now()})
         job.update(state="writing", stage="writing", error=None,
                    pendingWriteReason=None, updatedAt=now())
         self.ledger.update_job(job)
@@ -152,6 +166,7 @@ class JobRunner:
 
         if not isinstance(result_item, dict):
             return self._fail(job, "INTERNAL_ERROR", "writer 未返回 LibraryItemRef", retryable=False)
+        self.ledger.clear_checkpoint(job["jobId"])
         job.update(state="ready", stage="ready", resultItem=result_item, error=None,
                    pendingWriteReason=None, updatedAt=now())
         try:
@@ -185,11 +200,27 @@ class JobRunner:
         return {"status": "cancelled", "job": job}
 
     def _fail(self, job: dict, code: str, message: str, *, retryable: bool) -> dict:
+        # Keep a resume point at the failing stage so a retry does not replay the
+        # stages that already succeeded.
+        self.ledger.save_checkpoint(job["jobId"], job["stage"],
+                                    {"startedAt": (self.ledger.checkpoint(job["jobId"]) or {})
+                                     .get("data", {}).get("startedAt") or now(),
+                                     "failedCode": code})
         job.update(state="failed", stage=job["stage"],
                    error=self._error(code, message, retryable, job["stage"]),
                    updatedAt=now())
         self.ledger.update_job(job)
         return {"status": "failed", "job": job, "error": job["error"]}
+
+    @staticmethod
+    def _elapsed(started: str) -> float:
+        from datetime import datetime
+
+        try:
+            began = datetime.fromisoformat(started)
+            return (datetime.now(began.tzinfo) - began).total_seconds()
+        except (TypeError, ValueError):
+            return 0.0
 
     def _error(self, code: str, message: str, retryable: bool, stage: str) -> dict:
         return {"code": code, "message": message, "retryable": retryable,

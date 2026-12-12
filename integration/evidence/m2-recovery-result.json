@@ -1,0 +1,52 @@
+{
+  "task": "M2-2c",
+  "jobId": "job-3dc1128188124aa99753a12173f33542",
+  "firstRun": {
+    "status": "failed",
+    "error": "SOURCE_UNAVAILABLE"
+  },
+  "checkpointAfterFailure": {
+    "nextStage": "scaffolding",
+    "data": {
+      "failedCode": "SOURCE_UNAVAILABLE",
+      "startedAt": "2026-12-12T06:04:59.763936+00:00"
+    },
+    "updatedAt": "2026-12-12T06:04:59.769615+00:00"
+  },
+  "artifactCountAfterFailure": 0,
+  "retry": {
+    "status": "queued",
+    "jobId": "job-3dc1128188124aa99753a12173f33542",
+    "stage": "scaffolding",
+    "attempt": 1
+  },
+  "secondRun": {
+    "status": "ready",
+    "state": "ready",
+    "stage": "ready",
+    "attempt": 2,
+    "resultItem": {
+      "deleted": false,
+      "exists": true,
+      "itemId": 5,
+      "itemKey": "ABCD2345",
+      "libraryId": 0,
+      "serverId": "synthetic-zotero-instance",
+      "version": 7
+    }
+  },
+  "checkpointAfterReady": null,
+  "scaffoldingCalls": 2,
+  "retryLimit": {
+    "status": "refused",
+    "reason": "attempts_exhausted",
+    "attempt": 2,
+    "maxAttempts": 2
+  },
+  "retryLimitJobState": "failed",
+  "budget": {
+    "status": "failed",
+    "message": "time budget exceeded (1s)",
+    "retryable": false
+  }
+}

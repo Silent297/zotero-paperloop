@@ -124,6 +124,21 @@ class Bridge:
         payload = command["payload"]
         if name == "select.submit":
             return self._select(scope, command)
+        if name == "job.cancel":
+            job_id = payload.get("jobId")
+            if not isinstance(job_id, str) or not job_id:
+                raise ContractError("job.cancel requires a non-empty jobId")
+            if not self.ledger.request_cancel(job_id, by=payload.get("by")):
+                raise ContractError("job.cancel targets an unknown Job")
+            return {"jobId": job_id, "cancelRequested": True}
+        if name == "job.retry":
+            job_id = payload.get("jobId")
+            if not isinstance(job_id, str) or not job_id:
+                raise ContractError("job.retry requires a non-empty jobId")
+            max_attempts = payload.get("maxAttempts", 3)
+            if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or max_attempts < 1:
+                raise ContractError("maxAttempts must be a positive integer")
+            return self.ledger.retry(job_id, max_attempts=max_attempts)
         if name == "feedback.submit":
             feedback = dict(payload)
             # Profile changes are outside the feedback submit operation.

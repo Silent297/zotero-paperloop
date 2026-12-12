@@ -49,7 +49,8 @@
 - [x] M2-0.G 门禁：真实论文候选→选择→构建→写回→双 PDF 打开；默认库未变、重放零新增、失败路径齐全 — 2026-12-12 by dsh:lead → `integration/M2_ACCEPTANCE.md`
 - [x] M2-1 自动化核心：`scheduler.py` 幂等 tick、停机补跑（lookback 约束）、真实 pending flush；默认 `enabled=False`；Worker 134/134 — 2026-12-12 by dsh:lead → `integration/evidence/m2-scheduler-result.json`
 - [x] M2-2a/b 租约与恢复：ledger v2（`leases`/`cancels`）、崩溃回收保留 attempt、持久取消意图 + 阶段边界取消、runner 持租约并心跳 — 2026-12-12 by dsh:lead → `worker/tests/test_recovery.py`
-- [ ] M2-2c 重试上限/checkpoint/费用上限；M2-3 多源与 stale；M2-4 历史与反馈；M2-5 总验收。
+- [x] M2-2c 恢复：ledger v3 checkpoint、按阶段续跑、attempt 上限拒绝、时间预算；`job.cancel`/`job.retry` 命令 — 2026-12-12 by dsh:lead → `integration/evidence/m2-recovery-result.json`
+- [ ] M2-3 多源与 arXiv stale；M2-4 历史与反馈；M2-5 总验收。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 
