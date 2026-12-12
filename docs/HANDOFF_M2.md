@@ -1,156 +1,67 @@
-# PaperLoop M2 交接文档
+# PaperLoop M2 · 接手交接
 
-> 交接时间：2026-12-12 09:50（Asia/Shanghai）
-> 当前 HEAD：`1631c1e docs: record arXiv scaffold and M2 handoff state`
-> 台账：`T0251`（in_progress）
-> 目标：按 `docs/M2_PLAN.md` 推进；**不使用子智能体**；M2-0.G 前不启用每日调度、不写默认文库
+> 交接日期 2026-12-12（Asia/Shanghai）  
+> 项目根 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`  
+> 实现基线 `056779d`（`main`，交接前工作区干净，无 Git 远程）
 
-## 1. 一句话状态
+## 接手时点
 
-**M2-0.1～0.4a 已完成；M2-0.4b 只完成“真实 scaffold + 迷你真实翻译”，真实论文翻译、caption 自动提取、JobRunner 真实接入、Writer/插件链路仍未完成。** 当前可继续，但不能把 M2 标记完成。
+T0251 已结项（原结项事件 `E0656`），DSH 的 M2 目标已完成。历史验收结论为 **M2 Go（附条件）**，每日调度仍关闭。接手时先读本页、[项目断点](../_progress.md)和[总验收](../integration/M2_FINAL_ACCEPTANCE.md)，再按收到的新指令认领工作。预翻译阶段的上一版交接保留在 `git show 82544b5:docs/HANDOFF_M2.md`。
 
-## 2. 已验证结果
-
-| 项 | 结果 |
+| 已有证据 | 核对结果 |
 |---|---|
-| Worker tests | **98/98**，`python -B -m unittest discover -s worker/tests` |
-| fixtures | **9/9** |
-| 插件 tests | 上次 **116/116**；本轮未改插件代码，未重跑 |
-| 默认 Zotero 库 | `42,762,240` bytes，mtime `2026-12-09T23:31:16+08:00`，未变 |
-| Zotero 进程 | **无** |
-| Git | clean；HEAD `1631c1e` |
-| 真实 arXiv scaffold | `2612.17347`：src 21 页 → build 22 页，双 checker 通过；`skip_translation`，**无中文** |
-| 迷你真实翻译 | 本地 OpenAI-compatible 网关翻译迷你文档，1→1 页，双 checker 通过 |
-| 真实日报 | 真实 `cs.AI` 抓取生成不可变 issue；`keyword-profile-v1` 生成 2 个 56/A 可选候选 |
-| 候选→Job | 真实候选 `select.submit` 生成 `queued` Job `job-36cb77587bcf49a9b57934ff16e99bac`，未执行 |
+| [真实单节翻译](../integration/evidence/m2-arxiv-section-result.json) | arXiv `2612.17347` 引言 7/7 段，7,081 token，翻译 63.04 秒，双 checker 通过。产物状态 `degraded`。 |
+| [真实整篇翻译](../integration/evidence/m2-arxiv-full-result.json) · [渲染页](../integration/evidence/m2-arxiv-full-page3.png) | 21→30 页，83 段 `\zh`，13/13 个 `\zhcap`，双 checker 通过。正文 70,909 token，标题 12,317 token，构建约 856 秒。 |
+| [隔离写回](../integration/evidence/m2-pipeline-result.json) · [重放](../integration/evidence/m2-replay-check.json) | Job `job-01c584d7cefc44f091875fe53551a278` 到达 `ready`。父条目 `I66KY99J`（ID `5`），原文 `QI3K8R9B`（ID `6`），双语 `QQ9CVS8I`（ID `7`），导航 note `8VRN3PPT`。重放两次，子项保持 3 个，两份 PDF 均为 `reused/exists`。 |
+| [插件读取](../integration/evidence/plugin-gate-report.json) · [0.G 验收](../integration/M2_ACCEPTANCE.md) | 真实 FileBridge 读到 `ready` Job，两个阅读器调用均返回成功并记录 `openedKeys`。报告中的 `readerTabs` 为空，实际标签或 PDF 页面尚待独立核对。 |
+| [调度与 flush](../integration/evidence/m2-scheduler-result.json) · [恢复](../integration/evidence/m2-recovery-result.json) | 同日 tick 和停机补跑使用合成来源。隔离库中的 `pending_write` 复用测试 Job 通过真实 `LibraryWriter` 到达 `ready`。checkpoint、重试上限和阶段边界超时用离线注入阶段验证。 |
+| [多源](../integration/evidence/m2-multi-source-result.json) · [历史与反馈](../integration/evidence/m2-history-result.json) | OpenAlex 实际抓取 5 条。跨源合并和 v1→v2 失效为合成场景。历史从已有 Worker ledger 回读，反馈应用在画像副本上演练，只变更版本和归因记录。 |
 
-证据索引：[integration/evidence/README.md](../integration/evidence/README.md)
+其余证据见[证据索引](../integration/evidence/README.md)。[M2 计划](M2_PLAN.md)和[就绪审计](../integration/M2_READINESS.md)保留过程记录，其中较早的未完成项以本页的交接核对为准。
 
-## 3. 已完成的 M2 组件
+## 本机现场与边界
 
-| 组件 | 文件 | 状态 |
-|---|---|---|
-| Job 控制原语 | `worker/paperloop_worker/ledger.py` | `claim_next_job`、`update_job`、pending/ready 校验；测试通过 |
-| JobRunner 骨架 | `worker/paperloop_worker/job_runner.py` | 可注入阶段/writer、failed/pending/cancelled；尚未接真实阶段 |
-| arXiv 源 | `worker/paperloop_worker/source_arxiv.py` | Atom 解析、稳定 candidateId、在线抓取 |
-| 不可变日报 | `worker/paperloop_worker/daily_issue.py` | 同日期/内容重放不新增 |
-| 关键词 scorer | `worker/paperloop_worker/scorer.py` | `keyword-profile-v1`，可复算，不伪造 |
-| TeX/双语适配器 | `worker/paperloop_worker/paper_bilingual.py` | 真实 patch/apply/latexmk/双 checker；支持 `source_dir`、arXiv scaffold、caption TSV、`skip_translation` |
-| Codex 翻译适配器 | `worker/paperloop_worker/codex_translator.py` | 提示词/行数保护有单测；**真实 Codex CLI 当前挂起/失败** |
-| OpenAI-compatible 翻译 | `worker/paperloop_worker/http_translator.py` | 窄接口、单请求、行数保护；本地网关真实跑通迷你文档 |
+- 默认库 `C:\Users\35150\Zotero\zotero.sqlite` 只用文件元数据核对，禁止连接。交接核对为 `42,762,240` bytes，mtime `2026-12-09T23:31:16.682264+08:00`，与基线一致。
+- 写入范围只限 `integration/zotero-m1/data`。隔离 profile 位于 `integration/zotero-m1/profile`，验收记录的 Server-ID 为 `GQ8niRhtqV07`。交接时观察到 Zotero 主进程带 M1 profile 和 `-no-remote`。每次续作先重新核对进程和实例身份，Zotero 对话框由用户处理。
+- `worker/validation/m2-pipeline/` 中的 Worker ledger、结果和 FileBridge 快照仍在本机。`worker/validation/m2-arxiv-scaffold/arxiv2612/src/` 是原始 TeX，`worker/validation/m2-arxiv-full/arxiv2612-full/build/main.pdf` 是本机双语 PDF。交接时确认这些目录下的关键文件、隔离数据库和 `plugin/dist/paperloop-0.0.0.xpi` 存在。这些本地产物被 Git 忽略，换电脑时只靠仓库可取得脱敏证据，需另行准备运行数据。
+- 通过显式路径使用只读 skill `C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex`。真实翻译只使用环境提供的 `PAPERLOOP_TRANSLATOR_URL`、`PAPERLOOP_TRANSLATOR_MODEL` 和按需配置的 `PAPERLOOP_TRANSLATOR_KEY`。交接 shell 中三个变量均未配置。Codex CLI 曾实测超时或 MCP 启动失败，历史诊断见[失败记录](../integration/evidence/m2-codex-translator-attempt.json)。密钥不进文件、证据、日志或台账。
+- 续作仍由一位 Agent 串行负责。每日定时须获得用户单独授权。用当前文件、进程和测试结果更新结论，保留失败证据并注明替身覆盖范围。
 
-关键证据：
+## 代码入口
 
-- 真实 scaffold：[m2-arxiv-scaffold-result.json](../integration/evidence/m2-arxiv-scaffold-result.json)
-- 迷你真实翻译：[m2-tex-real-llm-result.json](../integration/evidence/m2-tex-real-llm-result.json)
-- 真实日报：[m2-live-profile-issue.json](../integration/evidence/m2-live-profile-issue.json)
-- 已选择 Job：[m2-live-selected-job.json](../integration/evidence/m2-live-selected-job.json)
-- Codex 失败记录：[m2-codex-translator-attempt.json](../integration/evidence/m2-codex-translator-attempt.json)
+| 入口 | 用于 |
+|---|---|
+| [Worker CLI](../worker/paperloop_worker/__main__.py) · [日刊生成](../worker/paperloop_worker/daily_issue.py) | `daily-issue`、`poll`、fixtures 校验和隔离 smoke。 |
+| [Bridge](../worker/paperloop_worker/bridge.py) · [Scheduler](../worker/paperloop_worker/scheduler.py) | 命令、ACK、事件和快照。`Scheduler.tick` 为单次调用，真实写回需要注入 `flush`。 |
+| [JobRunner](../worker/paperloop_worker/job_runner.py) · [Ledger](../worker/paperloop_worker/ledger.py) | Job 状态、阶段、租约、checkpoint 和 SQLite 迁移。 |
+| [构建适配器](../worker/paperloop_worker/paper_bilingual.py) · [网关翻译](../worker/paperloop_worker/http_translator.py) · [写库链路](../worker/paperloop_worker/pipeline.py) | TeX、双 checker、PDF 产物、`ResultPackage` 和隔离库写回。Zotero local API 回传键，验收另外回读本机数字 ID。 |
+| [插件 FileBridge](../plugin/src/bridge/fileBridge.ts) · [隔离探针](../plugin/src/spike/gate.ts) | Zotero Windows 文件 API 需要原生反斜杠。统一使用 FileBridge 的路径拼接；隔离实验使用 `extensions.zotero.paperloop.*` 预置。 |
+| [多源与 stale](../worker/paperloop_worker/multi_source.py) · [历史和反馈](../worker/paperloop_worker/history.py) | OpenAlex、来源合并、版本比较及失效。历史读取原快照，阅读队列使用独立表，画像更新由显式调用触发。 |
 
-## 4. 未完成/阻塞
+## 接手首轮
 
-### 4.1 M2-0.4b 真实论文翻译与 caption
-
-- **真实 2612.17347 只做了 scaffold，没有翻译**；`skip_translation=True`，build 中无 `\zh`，不能当双语交付。
-- `PaperBilingualBuilder` 支持显式 `captions=(rel, fragment, zh)`，但**没有自动提取 caption** 或自动翻译 caption。
-- Codex CLI 2026-12-12 实测：MCP `codex_apps` 启动超时/`codex_memories_write` 错误后退出 1；后续最小调用 90s 超时。**不要反复重试**，先换翻译通道。
-- 本地 OpenAI-compatible 网关可用于翻译，但不要把网关 key 写入仓库；用环境变量。
-
-### 4.2 M2-0.5 / 0.6 / M2-1～M2-4
-
-- 真实构建产物尚未转 `ResultPackage` 交给 LibraryWriter。
-- 插件仍主要使用 FakeBridge/FileBridge；真实 JobRunner 进度未接。
-- 每日定时、启动补偿、pending_write 真 flush、租约/预算/断点、多源/去重、历史/阅读队列/反馈画像、arXiv stale 均未实现。
-
-## 5. 关键约束（接手必须遵守）
-
-1. **不开子智能体**；主 Agent 串行。
-2. 只写隔离 Zotero `integration/zotero-m1/data`；禁止连接 `C:/Users/35150/Zotero/zotero.sqlite`。
-3. M2-0.G 之前**不启用每日调度**；`health.kick` / `flushPendingWrite` 目前只返回 pending ID，不是真 flush。
-4. 真实论文翻译必须先确认 token/时间预算；2612.17347 为 21 页，整篇翻译成本高，建议先按 section 试跑。
-5. `paper-bilingual-tex` 本体不改；通过 `C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex` 调用。
-6. Codex CLI 当前不可用；不要把它当作唯一翻译路径。
-7. 本地 OpenAI-compatible 网关配置：`PAPERLOOP_TRANSLATOR_URL`、`PAPERLOOP_TRANSLATOR_MODEL`、`PAPERLOOP_TRANSLATOR_KEY`；key 不入库、不进报告、不写 `_progress.md`。
-
-## 6. 复现命令
+在项目根执行下列步骤。前三组检查使用本地 fixture 或测试数据，无需启动 Zotero 或调用网关。
 
 ```powershell
-# Worker 基线
+git status --short
+git log -5 --oneline
 python -B -m unittest discover -s worker/tests
 python -B -m worker.paperloop_worker validate-fixtures
-
-# 真实 arXiv scaffold（不翻译）
-python - <<'PY'
-from pathlib import Path
-from worker.paperloop_worker.paper_bilingual import BuildSpec, PaperBilingualBuilder
-spec = BuildSpec(
-    name="arxiv2612",
-    out_root=Path("worker/validation/m2-arxiv-scaffold"),
-    skill_root=Path(r"C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex"),
-    arxiv_id="2612.17347",
-    skip_translation=True,
-    timeout_seconds=900,
-)
-print(PaperBilingualBuilder(spec).run().to_dict())
-PY
-
-# 迷你真实翻译（env 由本机网关提供，不要提交 key）
-# $env:PAPERLOOP_TRANSLATOR_URL = "http://127.0.0.1:3425/v1"
-# $env:PAPERLOOP_TRANSLATOR_MODEL = "ustc/deepseek-flash-2"
-# $env:PAPERLOOP_TRANSLATOR_KEY = "<local gateway token>"
-python - <<'PY'
-from pathlib import Path
-from worker.paperloop_worker.paper_bilingual import BuildSpec, PaperBilingualBuilder
-from worker.paperloop_worker.http_translator import OpenAIChatTranslator
-spec = BuildSpec(
-    name="mini",
-    out_root=Path("worker/validation/m2-tex-real-llm"),
-    skill_root=Path(r"C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex"),
-    source_dir=Path("worker/tests/data/tex_mini"),
-    main_tex="main.tex",
-)
-print(PaperBilingualBuilder(spec, OpenAIChatTranslator.from_env()).run().to_dict())
-PY
+Push-Location plugin
+try { npm test } finally { Pop-Location }
+$db = Get-Item -LiteralPath "$env:USERPROFILE/Zotero/zotero.sqlite"
+$db | Select-Object Length, LastWriteTimeUtc
 ```
 
-## 7. 建议的下一步顺序
+基线为 Worker **190/190**、fixtures **9/9**、插件 **117/117**。若 Worker 出现新建临时目录后 `WinError 5` 或 SQLite `unable to open database file`，先定位 Windows 沙箱权限；初次交接曾遇到这种环境问题。之后按需查阅[总验收](../integration/M2_FINAL_ACCEPTANCE.md)的隔离复现入口。部分 `worker/tools/m2_*` 脚本会更改验证 ledger、隔离库、插件配置或证据输出，复跑前先读脚本并保全已有产物。尤其是 [gate 采集脚本](../worker/tools/m2_gate_capture.py)，退出码为 0 只代表读到并归档报告，检查其中的 `jobFound`、两条角色及对应附件 ID 后再判断结果。
 
-1. **M2-0.4b-1：caption 自动提取**
-   - 从 `src/**/*.tex` 提取 `\caption{...}`（含嵌套花括号）；
-   - 生成 `(rel, unique fragment, zh)`；
-   - 用 `http_translator` 的 caption 模式翻译；
-   - 用 `add_captions.py` 的 `插入 N/N` 断言；
-   - 在 mini caption 文档上测试 built，不伪造 missing caption。
-2. **M2-0.4b-2：真实单节翻译**
-   - 取 2612.17347 的**一个 section**，用 `OpenAIChatTranslator` 翻译；
-   - 只在该 section 上跑 apply + 编译 + 双 checker；
-   - 记录 token/耗时；不要直接整篇 21 页。
-3. **M2-0.4b-3：整篇真实论文**
-   - 通过 section loop；逐节编译；确认 `\zh` 数、caption 数、英文 N/N；
-   - 生成 `交付说明.md` 和双语 PDF；这是 M2-0.G 的核心证据。
-4. **M2-0.5**：把 builder 的 `sourcePdf`/`bilingualPdf`/pages/quality 转 `ResultPackage`，接 `LibraryWriter`，在隔离 Zotero 重放。
-5. **M2-0.6**：插件读真实 FileBridge 的 issue/job/events，显示真实阶段；不要用 FakeBridge 冒充。
-6. 之后才做 M2-1 定时、M2-2 租约/预算、M2-3 多源、M2-4 历史/反馈。
+## 下一阶段优先复核
 
-## 8. 现场细节
+1. **隔离实机可用性**。独立确认原文和双语两个 Reader 实例或标签确实显示 PDF，记录附件 ID、打开结果和页面截图。验证后关闭验收探针预置，避免启动时自动打开历史附件。
+2. **常规运行入口**。当前 CLI 没有后台调度守护命令，`Scheduler.tick` 和真实 flush 在验证脚本中调用。启用前要接通正常 Worker 入口，验证退出重启、同日并发 tick 和启动补跑。Bridge 当前在命令事务中调用可选 flush，接入前应验证外部写入成功但 ACK 未落盘时重放的行为，并验证实际写入与作用域绑定。
+3. **并发恢复及预算**。现有时间预算和心跳在阶段边界执行，货币、token、turn 的硬上限及长调用的中途取消尚无端到端证据。补测租约过期后旧 owner 无法再提交、写入阶段恢复、重试作用域和 Job/续跑点的原子性。
+4. **来源版本与用户入口**。OpenAlex 可通过 `extra_fetches` 注入 tick，默认仍走单源。验证常规运行中的版本查询、构建版本落盘与 `stale` 联动。历史、阅读队列和显式反馈已有 Worker 接口，常规插件界面入口和联验需独立确认。
 
-- 隔离 M1 实例：`integration/zotero-m1/profile`，Server-ID `GQ8niRhtqV07`，当前停止。
-- M0 插件 profile：`integration/zotero-m0/profile`，插件已重装 active，`lifecycleAction=none`。
-- 真实 arXiv 2612.17347 的 scaffold 根：`worker/validation/m2-arxiv-scaffold/arxiv2612/`（`validation/` 被 `.gitignore`）。
-- 真实日报/选择：`worker/validation/m2-live-profile/`（含 issue + queued Job）。
-- 默认库保护记录：[default-db-after.json](../integration/evidence/default-db-after.json)。
+### 可直接发给接手 Agent
 
-## 9. Git / 台账
-
-- 当前 HEAD：`1631c1e`
-- 最近关键提交：`c463992` TeX adapter、`8ce269c` mini evidence、`367a0fd` Codex translator、`105a2c5` HTTP translator、`55a6260` scaffold-only、`1631c1e` handoff docs。
-- 无远程；M1 标签 `m1-2026-12-11` 仍在 `348f8f1`；M2 尚未打标签。
-- 台账 `T0251` 仍为 `in_progress`；完成后追加 `done` 并刷新 `_tasklog/BOARD.md`。
-
-## 10. 交接检查表
-
-- [ ] 读 `docs/M2_PLAN.md` 与 `integration/M2_READINESS.md`
-- [ ] 跑 98/98 tests 与 9/9 fixtures
-- [ ] 确认无 Zotero 进程、默认库 mtime 未变
-- [ ] 从 M2-0.4b-1 caption 提取开始
-- [ ] 不启用每日调度、不写默认文库、不开子智能体
+> 接手 PaperLoop，工作目录为 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`。先完整读 `docs/HANDOFF_M2.md`、`_progress.md` 和 `integration/M2_FINAL_ACCEPTANCE.md`，只读核对 Git、隔离环境和现有证据，按交接中的首轮命令复测。T0251 是历史结项，后续工作按我的新指令登记。仍由主 Agent 串行执行，只允许写 `integration/zotero-m1/data`，禁止连接默认库、修改外部 `paper-bilingual-tex` 或记录密钥。每日调度保持关闭，真实验收以可复核证据为准。

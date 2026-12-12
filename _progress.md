@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 10:32 by dsh:lead ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 17:56 by dsh:lead（M2 交接） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
 
 ## 目标
 
@@ -66,7 +66,7 @@
 
 ## 下一步
 
-M1 收尾完成，结论 Go；M2-0.1～0.4a 与 M2-0.4b-1（caption 自动提取/翻译/插入）完成，Worker 102/102。OpenAI-compatible 本地网关已真实翻译迷你文档，真实 arXiv scaffold 21→22 页通过；引言已完成真实单节试跑。整篇双语版已完成（21→30 页、双 checker 通过）、M2-0.5 Writer、M2-0.6 插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
+2026-12-12 by dsh:lead — T0251 已结项。历史 M2 验收为 **Go（附条件）**，每日调度保持关闭。接手 Agent 从 [M2 交接](docs/HANDOFF_M2.md) 开始，按用户的新指令认领；首轮只读核对基线和证据，优先复核 Reader 实机与常规 Worker 入口。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 
@@ -76,3 +76,6 @@ M1 收尾完成，结论 Go；M2-0.1～0.4a 与 M2-0.4b-1（caption 自动提取
 - `add_captions.py` 只能给**单行** `\caption{`/`\captionof{` 行插入 `\zhcap`；`\caption*` 与跨行 caption 会 `unsupported`，构建只能 `degraded`，不要绕过。
 - Zotero 10 local API 已支持写与文件上传；旧 zotero skill 的“只读”说明不适用于本方案的 Zotero 10 基线。
 - 2026-12-10 全库 `tasklog check` 报 261 个既有历史路径/旧任务错误，均不指向本项目；未修改无关台账，当前项目注册与 `_progress.md` 已单独验证。
+- Zotero 的 Windows 文件 API 只接受原生反斜杠，混用 `/` 会 `NS_ERROR_FILE_UNRECOGNIZED_PATH`；插件的 `FileBridge` 已统一规范化，改路径拼接时别绕开它。
+- 把 XPI 放进 `profile/extensions/` 不会被新版 Zotero 自动安装；必须按已安装条目的完整字段写 `extensions.json`（`worker/tools/m2_install_plugin.py` 从 M0 条目克隆）。
+- 隔离实例的 `prefs.js` 要在 Zotero 完全退出后再改，否则会被退出时的事务覆盖；插件读 `extensions.zotero.paperloop.*`。
