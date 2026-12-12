@@ -50,6 +50,7 @@
 
 | `m2-scheduler-result.json` | `worker/validation/m2-scheduler/result.json`（脚本 [m2_schedule_evidence.py](../../worker/tools/m2_schedule_evidence.py)） | M2-1：默认关闭；同日重放同 issue；停机补跑 3 天；`lookback=2` 生效；真实 flush 把 pending Job 推到 ready、队列清零、复用 `I66KY99J` 与附件 6/7 |
 | `m2-runtime-result.json` | `worker/validation/m2-runtime/result.json`（脚本 [m2_runtime_evidence.py](../../worker/tools/m2_runtime_evidence.py)） | 常规入口：默认关闭不抓取；同日重启重放；停机补跑 2 天；单实例锁；ACK 崩溃重放只保留 1 次外部写；profile/server 作用域不匹配拒绝；CLI 两次运行 `created`/`replayed` |
+| `m2-runtime-real-flush.json` | `worker/validation/m2-runtime-real/result.json`（真实隔离运行） | 真实 daemon flush：`serve --once --flush-pipeline` 将 `job-schedule-flush-1` 推到 `ready`，复用父条目 `I66KY99J` 与附件 6/7，回读子项 3 个；默认库大小/mtime 未变 |
 
 | `m2-recovery-result.json` | `worker/validation/m2-recovery/result.json`（脚本 [m2_recovery_evidence.py](../../worker/tools/m2_recovery_evidence.py)） | M2-2c：失败→checkpoint(`scaffolding`)→retry→ready（attempt=2、ready 后清空）；重试上限 `attempts_exhausted`；预算 `time budget exceeded (1s)` |
 

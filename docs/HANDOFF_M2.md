@@ -4,7 +4,7 @@
 > 项目根 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`  
 > 实现基线 `056779d`（`main`，交接前工作区干净，无 Git 远程）
 >
-> 2026-12-12 21:05 更新：T0252 已完成 Reader 实机复核并关闭 gate 探针；T0253 已接通常规 `serve` 入口（离线验证锁/重启/补跑/ACK 重放，真实隔离 flush 待复跑）。
+> 2026-12-12 21:15 更新：T0252 已完成 Reader 实机复核并关闭 gate 探针；T0253 已接通 `serve` 入口，离线验证锁/重启/补跑/ACK 重放，并完成真实隔离 daemon flush。
 
 ## 接手时点
 
@@ -18,7 +18,7 @@ T0251 已结项（原结项事件 `E0656`），DSH 的 M2 目标已完成。历�
 | [插件读取](../integration/evidence/plugin-gate-report.json) · [0.G 验收](../integration/M2_ACCEPTANCE.md) | 真实 FileBridge 读到 `ready` Job，两个阅读器调用均返回成功并记录 `openedKeys`。`readerTabs` 为空是内部探测限制，已由下一行的实机截图解释。 |
 | [Reader 实机复核](../integration/evidence/m2-reader-verification.json) · [双语页](../integration/evidence/m2-reader-bilingual-page9.png) · [原版页](../integration/evidence/m2-reader-original-page1.png) | 双语 `QQ9CVS8I`（30 页，9/30，中文对照）真实渲染；用户确认只需单个双语对照标签，不要求双标签；原版 `QI3K8R9B`（21 页，1/21）也已单独验证。Zotero 10 复用单个 Reader 标签，符合要求；gate 探针已关闭并重启验证无自动打开。 |
 | [调度与 flush](../integration/evidence/m2-scheduler-result.json) · [恢复](../integration/evidence/m2-recovery-result.json) | 同日 tick 和停机补跑使用合成来源。隔离库中的 `pending_write` 复用测试 Job 通过真实 `LibraryWriter` 到达 `ready`。checkpoint、重试上限和阶段边界超时用离线注入阶段验证。 |
-| [常规 Worker 入口](../integration/evidence/m2-runtime-result.json) | 新增 `serve` 守护循环（Bridge 轮询 + tick + flush）、单实例锁、状态 JSON/JSONL；离线验证同日重启重放、停机补跑、锁冲突退出码 3、ACK 崩溃重放（外部写仍为 1 次）与 profile/server 作用域拒绝。真实隔离 daemon flush 尚未复跑。 |
+| [常规 Worker 入口](../integration/evidence/m2-runtime-result.json) · [真实 flush](../integration/evidence/m2-runtime-real-flush.json) | 新增 `serve` 守护循环（Bridge 轮询 + tick + flush）、单实例锁、状态 JSON/JSONL；离线验证同日重启重放、停机补跑、锁冲突退出码 3、ACK 崩溃重放（外部写仍为 1 次）与 profile/server 作用域拒绝；并已在隔离实例完成真实 daemon flush：`job-schedule-flush-1` → `ready`，复用 `I66KY99J` 与附件 6/7，回读 3 个子项，默认库未变。 |
 | [多源](../integration/evidence/m2-multi-source-result.json) · [历史与反馈](../integration/evidence/m2-history-result.json) | OpenAlex 实际抓取 5 条。跨源合并和 v1→v2 失效为合成场景。历史从已有 Worker ledger 回读，反馈应用在画像副本上演练，只变更版本和归因记录。 |
 
 其余证据见[证据索引](../integration/evidence/README.md)。[M2 计划](M2_PLAN.md)和[就绪审计](../integration/M2_READINESS.md)保留过程记录，其中较早的未完成项以本页的交接核对为准。
@@ -62,7 +62,7 @@ $db | Select-Object Length, LastWriteTimeUtc
 ## 下一阶段优先复核
 
 1. ~~隔离实机可用性~~ **已完成（2026-12-12，T0252）**：用户确认只需打开一个双语对照标签，不要求两个标签页；双语 9/30 截图确认，原版 1/21 也已单独验证。附件 ID 6/`QI3K8R9B` 与 7/`QQ9CVS8I`。Zotero 10 复用单个 Reader 标签，符合要求；gate 探针已关闭，重启无自动打开。证据见 [m2-reader-verification.json](../integration/evidence/m2-reader-verification.json)。
-2. **常规运行入口（2026-12-12 已接通 `serve`）**：守护循环、单实例锁、状态/JSONL 日志、同日重启重放、停机补跑、ACK 未落盘重放与作用域拒绝均已离线验证（`m2-runtime-result.json`）。`--enable-schedule` 才抓取，默认关闭。尚未在隔离实例上跑 `--flush-pipeline` 的真实 daemon flush；插件端仍走 FileBridge 命令队列。
+2. **常规运行入口（2026-12-12 已接通 `serve`）**：守护循环、单实例锁、状态/JSONL 日志、同日重启重放、停机补跑、ACK 未落盘重放与作用域拒绝均已验证（`m2-runtime-result.json`）。`--enable-schedule` 才抓取，默认关闭。已在隔离实例用 `--flush-pipeline` 完成真实 daemon flush：`job-schedule-flush-1` → `ready`，复用 `I66KY99J` 与附件 6/7，回读子项 3 个，默认库未变（`m2-runtime-real-flush.json`）；插件端仍走 FileBridge 命令队列。
 3. **并发恢复及预算**。现有时间预算和心跳在阶段边界执行，货币、token、turn 的硬上限及长调用的中途取消尚无端到端证据。补测租约过期后旧 owner 无法再提交、写入阶段恢复、重试作用域和 Job/续跑点的原子性。
 4. **来源版本与用户入口**。OpenAlex 可通过 `extra_fetches` 注入 tick，默认仍走单源。验证常规运行中的版本查询、构建版本落盘与 `stale` 联动。历史、阅读队列和显式反馈已有 Worker 接口，常规插件界面入口和联验需独立确认。
 

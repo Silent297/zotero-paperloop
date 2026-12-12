@@ -1,0 +1,87 @@
+{
+  "task": "M2 regular runtime: real isolated daemon flush",
+  "generatedAt": "2026-12-12T13:12:46.251588+00:00",
+  "profile": "C:/Users/35150/Desktop/Agentic Coding/zotero-daily-paper/integration/zotero-m1/profile",
+  "serverId": "GQ8niRhtqV07",
+  "command": "python -B -m worker.paperloop_worker serve --once --flush-pipeline ... --profile-id live-demo --server-id GQ8niRhtqV07",
+  "schedulingEnabled": false,
+  "jobBefore": {
+    "state": "ready",
+    "stage": "ready",
+    "pendingWriteReason": null
+  },
+  "jobAfter": {
+    "state": "ready",
+    "stage": "ready",
+    "pendingWriteReason": null,
+    "resultItem": {
+      "deleted": false,
+      "exists": true,
+      "itemId": 5,
+      "itemKey": "I66KY99J",
+      "itemType": "journalArticle",
+      "libraryId": 0,
+      "serverId": "GQ8niRhtqV07",
+      "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+      "version": 7
+    },
+    "artifacts": [
+      {
+        "role": "original_pdf",
+        "attachmentId": 6,
+        "attachmentKey": "QI3K8R9B",
+        "status": "ready"
+      },
+      {
+        "role": "bilingual_pdf",
+        "attachmentId": 7,
+        "attachmentKey": "QQ9CVS8I",
+        "status": "ready"
+      }
+    ]
+  },
+  "flush": {
+    "failed": [],
+    "flushed": [
+      {
+        "jobId": "job-schedule-flush-1",
+        "reason": null,
+        "status": "ready"
+      }
+    ],
+    "pendingJobIds": [
+      "job-schedule-flush-1"
+    ],
+    "remaining": [],
+    "status": "ok"
+  },
+  "readback": {
+    "parentKey": "I66KY99J",
+    "childrenCount": 3,
+    "childrenKeys": [
+      "8VRN3PPT",
+      "QI3K8R9B",
+      "QQ9CVS8I"
+    ],
+    "libraryItemTitles": [
+      "",
+      "",
+      "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+      "[PaperLoop M0] Synthetic upload test",
+      "main.pdf",
+      "main.pdf",
+      "paperloop_m0_bilingual_pdf.pdf",
+      "paperloop_m0_original_pdf.pdf"
+    ]
+  },
+  "defaultDb": {
+    "bytes": 42762240,
+    "mtime": "2026-12-09T15:31:16.682264+00:00"
+  },
+  "notes": [
+    "The runtime used the real LibraryWriter and the isolated Zotero instance; no default library contact.",
+    "The job was already ready from earlier M2 evidence and was reset to pending_write only for this daemon flush.",
+    "No authorization prompt was observed; the isolated instance reused its earlier Always Allow authorization.",
+    "No secret or local API key is recorded in this report."
+  ]
+}
