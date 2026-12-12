@@ -16,6 +16,7 @@ Zotero 10 内的论文闭环工作台：每日候选 → 用户选择 → `paper
 - [M1 门禁验收](integration/M1_ACCEPTANCE.md)
 - [M2 执行规划](docs/M2_PLAN.md)
 - [M2 就绪审计](integration/M2_READINESS.md)
+- [M2 交接文档](docs/HANDOFF_M2.md)
 - [项目断点](_progress.md)
 
 ## 目录

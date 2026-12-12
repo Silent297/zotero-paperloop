@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 09:45 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 09:50 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
 
 ## 目标
 
@@ -42,6 +42,7 @@
 - [ ] M2-0.4b 真实翻译通道：Codex CLI 不可用（MCP error/超时），改用 OpenAI-compatible 本地网关真实翻译迷你文档，1→1 页、双 checker 通过；真实 arXiv scaffold/自动 caption 未完成；Worker 98/98；真实 arXiv 2612.17347 scaffold 21→22 页、双 checker（skip_translation）— 2026-12-12 by qoder → `worker/paperloop_worker/http_translator.py`、`integration/evidence/m2-tex-real-llm-result.json`、`m2-arxiv-scaffold-result.json`
 - [ ] 修复/替换真实翻译通道后，接真实 arXiv scaffold、caption 自动提取、M2-0.5 Writer、M2-0.6 插件真实链路。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
+- [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 
 ## Git 基线（T0250）
 
