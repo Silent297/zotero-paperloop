@@ -113,4 +113,4 @@ M2 不需要立刻改公共 schema；优先把控制面放进 Worker 私有表�
 
 **M2-1 自动化核心（完成，默认关闭）**：[scheduler.py](../worker/paperloop_worker/scheduler.py) 提供幂等 `tick()`、停机补跑（受 `lookback_days` 约束）与 pending flush；[bridge.py](../worker/paperloop_worker/bridge.py) 的 `flush` 回调让 `job.flushPendingWrite` 真正写回，未配置时明确 `flush_not_configured`。证据 [scheduler result](evidence/m2-scheduler-result.json)：同日重放同 id、补跑 3 天、真实 flush 复用 `I66KY99J` 且队列清零。
 
-**仍未完成**：M2-2 租约/恢复、M2-3 多源、M2-4 历史与反馈、M2-5 总验收；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。
+**M2-2a/b 故障恢复（完成）**：ledger v2 增加 `leases`/`cancels`；无租约的 running Job 被判崩溃并回收（保留 attempt，原因进事件）；取消意图持久化且 runner 在阶段边界执行。**仍未完成**：M2-2c 重试上限/checkpoint/费用上限、M2-3 多源、M2-4 历史与反馈、M2-5 总验收；Codex CLI 当前不可用，翻译改走环境变量提供的 OpenAI-compatible 网关。默认 `source-only-v1` 候选 `gatePassed=false`，不可选择，不得把它当成推荐。

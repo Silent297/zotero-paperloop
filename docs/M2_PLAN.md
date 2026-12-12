@@ -146,6 +146,12 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - 失败路径至少覆盖一个构建失败与一个授权/pending_write；
 - 全部证据写入 `integration/M2_ACCEPTANCE.md`（新建）。
 
+### M2-2 故障恢复（a/b 完成，c 待做）
+
+- **M2-2a 租约/回收**：ledger v2 迁移新增 `leases` 与 `cancels`；`acquire_lease`/`heartbeat`/`release_lease`/`reclaim_expired`。没有有效租约的 running Job 判定为崩溃：回到 `queued/confirming_paper`、保留 `attempt`，原因写入 `job.updated` 事件（v0.1 ErrorInfo 无租约码，不擅自扩枚举）。
+- **M2-2b 取消**：`request_cancel` 持久化取消意图，`JobRunner` 默认读它并在阶段边界取消、随后清除意图；runner 持租约、每次阶段边界心跳、任何退出路径释放租约。证据：`worker/tests/test_recovery.py`、`test_job_runner.py`。Worker **144/144**。
+- **M2-2c 待做**：重试上限、阶段 checkpoint 续跑、费用/时间上限。
+
 ### M2-1 自动化核心（2026-12-12 完成，默认仍关闭）
 
 - `scheduler.py`：`ScheduleConfig(enabled=False)` 为默认；`tick()` 只对缺失日期逐日生成 issue，`catchUpDays` 受 `lookback_days` 限制；同日重复 tick 直接返回既有 issue（不重新抓取）。
