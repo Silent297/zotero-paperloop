@@ -161,7 +161,10 @@ class WorkerTests(unittest.TestCase):
             bridge = Bridge(self.root, restarted)
             first, = bridge.poll()
             second, = bridge.poll()
-            self.assertEqual(first["payload"], {"pendingJobIds": [job["jobId"]]})
+            # Listing is not flushing: without a flush callback the payload says so.
+            self.assertEqual(first["payload"]["pendingJobIds"], [job["jobId"]])
+            self.assertEqual(first["payload"]["flushed"], [])
+            self.assertEqual(first["payload"]["reason"], "flush_not_configured")
             self.assertEqual(second, {**first, "duplicate": True})
             self.assertEqual(restarted.get_job(job["jobId"]), job)
             self.assertEqual(read_json(bridge.snapshot_path)["jobs"], [job])

@@ -1,0 +1,75 @@
+{
+  "task": "M2-1",
+  "timeZone": "Asia/Shanghai",
+  "enabledByDefault": false,
+  "firstTick": {
+    "created": [
+      "issue-2026-12-09-m2-scheduler-evidence-f0eea9d9"
+    ],
+    "replayed": []
+  },
+  "sameDayReplay": {
+    "created": [],
+    "replayed": [
+      "issue-2026-12-09-m2-scheduler-evidence-f0eea9d9"
+    ]
+  },
+  "catchUp": {
+    "days": 2,
+    "created": [
+      "issue-2026-12-10-m2-scheduler-evidence-4700baa1",
+      "issue-2026-12-11-m2-scheduler-evidence-0b606fa3",
+      "issue-2026-12-12-m2-scheduler-evidence-490ba192"
+    ]
+  },
+  "boundedCatchUp": {
+    "lookbackDays": 2,
+    "first": [
+      "issue-2026-12-01-m2-scheduler-bounded-2faed1f6"
+    ],
+    "caught": [
+      "issue-2026-12-11-m2-scheduler-bounded-bace4652",
+      "issue-2026-12-12-m2-scheduler-bounded-c01594af"
+    ]
+  },
+  "flush": {
+    "status": "ok",
+    "pendingJobIds": [
+      "job-schedule-flush-1"
+    ],
+    "flushed": [
+      {
+        "jobId": "job-schedule-flush-1",
+        "status": "ready",
+        "reason": null
+      }
+    ],
+    "failed": [],
+    "remaining": []
+  },
+  "flushedJob": {
+    "jobId": "job-schedule-flush-1",
+    "state": "ready",
+    "resultItem": {
+      "deleted": false,
+      "exists": true,
+      "itemId": 5,
+      "itemKey": "I66KY99J",
+      "itemType": "journalArticle",
+      "libraryId": 0,
+      "serverId": "GQ8niRhtqV07",
+      "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+      "version": 7
+    },
+    "attachments": [
+      [
+        "original_pdf",
+        6
+      ],
+      [
+        "bilingual_pdf",
+        7
+      ]
+    ]
+  }
+}

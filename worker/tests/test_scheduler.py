@@ -1,0 +1,180 @@
+"""M2-1 scheduler tests: idempotent tick, catch-up after downtime, honest flush."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from worker.paperloop_worker.bridge import Bridge
+from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
+from worker.paperloop_worker.daily_issue import IssueProfile
+from worker.paperloop_worker.ledger import Ledger
+from worker.paperloop_worker.scheduler import ScheduleConfig, Scheduler
+
+SCOPE = ("live-demo", "SERVER01")
+TZ = "Asia/Shanghai"
+
+
+def at(day: str, hour: int = 10) -> datetime:
+    year, month, date = map(int, day.split("-"))
+    return datetime(year, month, date, hour, tzinfo=ZoneInfo(TZ))
+
+
+def entries(day: str):
+    from worker.paperloop_worker.source_arxiv import ArxivEntry
+
+    stamp = day.replace("-", "")
+    return [ArxivEntry(arxiv_id=f"2612.{stamp[-4:]}", version="v1", title=f"Paper for {day}",
+                       abstract="s", authors=("A",), published=f"{day}T00:00:00Z",
+                       updated=f"{day}T00:00:00Z", primary_category="cs.AI",
+                       categories=("cs.AI",),
+                       abs_url=f"https://arxiv.org/abs/2612.{stamp[-4:]}",
+                       pdf_url=None, doi=None)]
+
+
+class SchedulerTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.ledger = self.enterContext(Ledger(self.root / "ledger.sqlite3",
+                                               Contract(PROJECT_ROOT / "contracts")))
+        self.state = self.root / "scheduler-state.json"
+        self.fetched: list[str] = []
+
+    def scheduler(self, *, enabled: bool = True, flush=None, lookback: int = 7) -> Scheduler:
+        def fetch(day: str):
+            self.fetched.append(day)
+            return entries(day)
+
+        return Scheduler(self.ledger, ScheduleConfig(time_zone=TZ, enabled=enabled, lookback_days=lookback),
+                         fetch=fetch, profile=IssueProfile(profile_id="live-demo"),
+                         state_path=self.state, flush=flush, scope=SCOPE)
+
+    def test_disabled_by_default_does_no_work(self):
+        result = self.scheduler(enabled=False).tick(now=at("2026-12-12"))
+        self.assertEqual(result["status"], "disabled")
+        self.assertEqual(result["created"], [])
+        self.assertEqual(self.fetched, [])
+
+    def test_second_tick_on_the_same_day_replays_the_issue(self):
+        first = self.scheduler().tick(now=at("2026-12-12"))
+        second = self.scheduler().tick(now=at("2026-12-12", hour=22))
+        self.assertEqual(len(first["created"]), 1)
+        self.assertEqual(second["created"], [])
+        self.assertEqual(second["replayed"], first["created"])
+        self.assertEqual(self.fetched, ["2026-12-12"])
+
+    def test_downtime_is_caught_up_once_per_missing_day(self):
+        self.scheduler().tick(now=at("2026-12-09"))
+        result = self.scheduler().tick(now=at("2026-12-12"))
+        self.assertEqual(result["caughtUpDays"], 2)
+        self.assertEqual(len(result["created"]), 3)  # 12-10, 12-11, 12-12
+        self.assertEqual(self.fetched, ["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"])
+
+    def test_catch_up_is_bounded_by_lookback(self):
+        self.scheduler().tick(now=at("2026-12-01"))
+        result = self.scheduler(lookback=2).tick(now=at("2026-12-12"))
+        self.assertEqual(len(result["created"]), 2)
+        self.assertEqual(self.fetched[-2:], ["2026-12-11", "2026-12-12"])
+
+    def test_flush_reports_not_configured_and_keeps_the_queue(self):
+        job = self._pending_job()
+        flush = self.scheduler().flush_pending()
+        self.assertEqual(flush["status"], "flush_not_configured")
+        self.assertEqual(flush["pendingJobIds"], [job])
+        self.assertEqual(self.ledger.pending_jobs(SCOPE), [job])
+
+    def test_configured_flush_marks_ready_and_clears_the_queue(self):
+        job = self._pending_job()
+        calls: list[str] = []
+
+        def flush(job_id: str) -> dict:
+            calls.append(job_id)
+            stored = self.ledger.get_job(job_id)
+            stored.update(state="ready", stage="ready",
+                          resultItem={"serverId": SCOPE[1], "libraryId": 0, "itemId": 5,
+                                      "itemKey": "ABCD2345", "version": 7, "exists": True,
+                                      "deleted": False},
+                          artifacts=[{"artifactId": "artifact-bilingual", "jobId": job_id,
+                                      "role": "bilingual_pdf", "status": "ready",
+                                      "pathRef": "build/main.pdf", "sha256": "a" * 64,
+                                      "bytes": 10, "pages": {"original": None, "bilingual": 30},
+                                      "quality": {"counts": True, "englishIntact": True},
+                                      "attachmentId": 7, "attachmentKey": "BILI2345"}],
+                          pendingWriteReason=None, updatedAt="2026-12-12T00:00:00Z")
+            self.ledger.update_job(stored)
+            return {"status": "ready"}
+
+        scheduler = self.scheduler(flush=flush)
+        result = scheduler.flush_pending()
+        self.assertEqual(calls, [job])
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual([entry["jobId"] for entry in result["flushed"]], [job])
+        self.assertEqual(self.ledger.pending_jobs(SCOPE), [])
+
+    def test_failed_flush_stays_in_the_queue_with_its_reason(self):
+        job = self._pending_job()
+
+        result = self.scheduler(flush=lambda _job: {"status": "pending_write",
+                                                    "reason": "not_authorized"}).flush_pending()
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["failed"], [{"jobId": job, "status": "pending_write",
+                                             "reason": "not_authorized"}])
+        self.assertEqual(result["remaining"], [job])
+
+    def _pending_job(self) -> str:
+        job = {
+            "jobId": "job-pending-1", "candidateId": "arxiv:2612.17347", "issueId": "issue-1",
+            "kind": "build_bilingual", "state": "pending_write", "stage": "pending_write",
+            "attempt": 1, "idempotencyKey": "idem-1", "progress": None, "error": None,
+            "pendingWriteReason": "not_authorized", "artifacts": [], "resultItem": None,
+            "cost": None, "createdAt": "2026-12-12T00:00:00Z", "updatedAt": "2026-12-12T00:00:00Z",
+        }
+        self.ledger.seed_job(job, SCOPE)
+        return job["jobId"]
+
+
+class BridgeFlushTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.contract = Contract(PROJECT_ROOT / "contracts")
+        self.ledger = self.enterContext(Ledger(self.root / "ledger.sqlite3", self.contract))
+        self.ledger.seed_job({
+            "jobId": "job-pending-1", "candidateId": "arxiv:2612.17347", "issueId": "issue-1",
+            "kind": "build_bilingual", "state": "pending_write", "stage": "pending_write",
+            "attempt": 1, "idempotencyKey": "idem-1", "progress": None, "error": None,
+            "pendingWriteReason": "not_authorized", "artifacts": [], "resultItem": None,
+            "cost": None, "createdAt": "2026-12-12T00:00:00Z", "updatedAt": "2026-12-12T00:00:00Z",
+        }, ("live-demo", "SERVER01"))
+
+    def command(self, name: str, request_id: str) -> dict:
+        return {"contractVersion": "0.1", "requestId": request_id, "correlationId": "t",
+                "producer": "paperloop-worker/tests", "occurredAt": "2026-12-12T00:00:00Z",
+                "name": name, "idempotencyKey": f"idem-{request_id}",
+                "profileId": "live-demo", "serverId": "SERVER01", "payload": {}}
+
+    def test_command_lists_without_a_flush_callback(self):
+        bridge = Bridge(self.root / "bridge", self.ledger)
+        bridge.submit(self.command("job.flushPendingWrite", "req-flush"))
+        ack, = bridge.poll()
+        self.assertEqual(ack["payload"]["remaining"], ["job-pending-1"])
+        self.assertEqual(ack["payload"]["reason"], "flush_not_configured")
+
+    def test_command_calls_the_real_flush(self):
+        seen: list[str] = []
+        bridge = Bridge(self.root / "bridge", self.ledger,
+                        flush=lambda job_id: (seen.append(job_id), {"status": "ready"})[1])
+        bridge.submit(self.command("job.flushPendingWrite", "req-flush"))
+        ack, = bridge.poll()
+        self.assertEqual(seen, ["job-pending-1"])
+        self.assertEqual(ack["payload"]["reason"], None)
+        self.assertEqual([entry["status"] for entry in ack["payload"]["flushed"]], ["ready"])
+
+
+if __name__ == "__main__":
+    unittest.main()

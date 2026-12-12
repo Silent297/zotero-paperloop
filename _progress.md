@@ -47,7 +47,8 @@
 - [x] M2-0.5 写回：真实 Job → 隔离库 `I66KY99J`（itemId 5），双 PDF + 导航 note，Job `ready`；同一结果包重放两次零新增，回读 3 子项 — 2026-12-12 by dsh:lead → `integration/evidence/m2-pipeline-result.json`、`m2-replay-check.json`
 - [x] M2-0.6 插件真实链路：真实 FileBridge 读到 `ready` Job（`I66KY99J`），按 `attachmentId 6/7` 打开原版与双语 PDF（`openedKeys` 两条、notice=info）；插件 117/117 — 2026-12-12 by dsh:lead → `integration/evidence/plugin-gate-report.json`
 - [x] M2-0.G 门禁：真实论文候选→选择→构建→写回→双 PDF 打开；默认库未变、重放零新增、失败路径齐全 — 2026-12-12 by dsh:lead → `integration/M2_ACCEPTANCE.md`
-- [ ] M2-1～M2-5：每日定时/幂等 tick、租约与恢复、多源去重、历史与反馈、总验收。
+- [x] M2-1 自动化核心：`scheduler.py` 幂等 tick、停机补跑（lookback 约束）、真实 pending flush；默认 `enabled=False`；Worker 134/134 — 2026-12-12 by dsh:lead → `integration/evidence/m2-scheduler-result.json`
+- [ ] M2-2 租约/心跳/崩溃回收、取消/重试/断点、费用上限；M2-3 多源与 stale；M2-4 历史与反馈；M2-5 总验收。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 

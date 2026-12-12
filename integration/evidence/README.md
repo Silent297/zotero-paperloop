@@ -40,4 +40,6 @@
 | `m2-pipeline-zotero-stopped.json` | 第三次写入尝试 | 失败路径：`pending_write / zotero_not_running` |
 | `plugin-gate-report-blocked.json` | `worker/validation/m2-pipeline/gate-report.json` | 插件真实链路：`bridgeKind=file`，但 Zotero 路径 API 阻塞，`jobFound=false`（未标 PASS） |
 
+| `m2-scheduler-result.json` | `worker/validation/m2-scheduler/result.json`（脚本 [m2_schedule_evidence.py](../../worker/tools/m2_schedule_evidence.py)） | M2-1：默认关闭；同日重放同 issue；停机补跑 3 天；`lookback=2` 生效；真实 flush 把 pending Job 推到 ready、队列清零、复用 `I66KY99J` 与附件 6/7 |
+
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

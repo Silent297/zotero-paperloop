@@ -146,6 +146,12 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - 失败路径至少覆盖一个构建失败与一个授权/pending_write；
 - 全部证据写入 `integration/M2_ACCEPTANCE.md`（新建）。
 
+### M2-1 自动化核心（2026-12-12 完成，默认仍关闭）
+
+- `scheduler.py`：`ScheduleConfig(enabled=False)` 为默认；`tick()` 只对缺失日期逐日生成 issue，`catchUpDays` 受 `lookback_days` 限制；同日重复 tick 直接返回既有 issue（不重新抓取）。
+- `Bridge` 新增可选 `flush`：配置后 `job.flushPendingWrite`/`health.kick` 真正调用写回；未配置时返回 `reason=flush_not_configured` 并保留队列，绝不再把 `pendingJobIds` 当成已写。
+- 证据 [m2-scheduler-result.json](../integration/evidence/m2-scheduler-result.json)：默认关闭；12-09 首次建 1 个 issue；同日重放同 id；停机后补跑 2 天建 3 个；`lookback=2` 只补 2 个；对隔离库的**真实 flush** 把 `job-schedule-flush-1` 从 `pending_write` 推到 `ready`，队列清零，复用父条目 `I66KY99J` 与附件 6/7（未新建）。Worker **134/134**。
+
 ## 4. M2-1 至 M2-4 的验收要点
 
 | 阶段 | 必须证明 |

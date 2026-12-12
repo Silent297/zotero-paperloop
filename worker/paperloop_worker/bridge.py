@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from typing import Callable
 from uuid import uuid4
 
 from .contracts import ContractError, PRODUCER, VERSION, file_id, json_text, read_json
@@ -51,9 +52,12 @@ def read_events(root: Path, since: int, contract) -> list[dict]:
 
 
 class Bridge:
-    def __init__(self, root: Path, ledger: Ledger):
+    def __init__(self, root: Path, ledger: Ledger, *, flush: Callable[[str], dict] | None = None):
         self.root = root
         self.ledger = ledger
+        # A flush callback is the only thing that may report a pending write as
+        # written; without it the command lists the queue and says so.
+        self.flush = flush
         self.outbox = root / "commands" / "outbox"
         self.ack_dir = root / "commands" / "ack"
         self.events_dir = root / "events"
@@ -133,7 +137,18 @@ class Bridge:
             job_id = payload.get("jobId")
             if job_id is not None and (not isinstance(job_id, str) or not job_id):
                 raise ContractError("jobId must be a non-empty string")
-            return {"pendingJobIds": self.ledger.pending_jobs(scope, job_id)}
+            pending = self.ledger.pending_jobs(scope, job_id)
+            if self.flush is None:
+                return {"pendingJobIds": pending, "flushed": [], "remaining": pending,
+                        "reason": "flush_not_configured"}
+            flushed, failed = [], []
+            for pending_id in pending:
+                outcome = self.flush(pending_id) or {}
+                entry = {"jobId": pending_id, "status": outcome.get("status"),
+                         "reason": outcome.get("reason")}
+                (flushed if outcome.get("status") == "ready" else failed).append(entry)
+            return {"pendingJobIds": pending, "flushed": flushed, "failed": failed,
+                    "remaining": self.ledger.pending_jobs(scope, job_id), "reason": None}
         raise ContractError("Command is unsupported by the M0 Worker")
 
     @staticmethod
