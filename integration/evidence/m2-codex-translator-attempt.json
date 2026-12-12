@@ -1,0 +1,18 @@
+{
+  "attemptedAt": "2026-12-12T09:13:54+08:00",
+  "adapter": "worker/paperloop_worker/codex_translator.py",
+  "model": "qoder-cn/mmodel_latest",
+  "status": "not_verified",
+  "translationProduced": false,
+  "attempts": [
+    {
+      "result": "exit 1",
+      "details": "WARN codex_mcp_startup: MCP server unavailable server_name=\"codex_apps\" reason=\"startup timed out\"; ERROR codex_memories_write::phase2: Phase 2 no changes"
+    },
+    {
+      "result": "timeout",
+      "details": "minimal Codex exec with an inline prompt exceeded 90 seconds; no last message"
+    }
+  ],
+  "conclusion": "translator wrapper and line-count guard are unit-tested; real Codex translation is not verified and M2-0.4b remains open"
+}
