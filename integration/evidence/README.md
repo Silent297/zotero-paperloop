@@ -24,5 +24,6 @@
 | `m2-tex-mini-result.json` | `worker/validation/m2-tex-mini/result.json` | 真实 pdflatex/ctex 迷你构建：源/双语均 1 页，双 checker 通过；translator 为测试替身，不代表真实论文翻译 |
 | `m2-codex-translator-attempt.json` | 2026-12-12 真实 Codex 调用记录 | 适配器单测通过；真实 Codex 调用 MCP error/超时，未产出译文 |
 | `m2-tex-real-llm-result.json` | `worker/validation/m2-tex-real-llm/result.json` | 真实 OpenAI-compatible 本地网关翻译迷你文档：1→1 页，双 checker 通过；仍非真实论文 |
+| `m2-arxiv-scaffold-result.json` | `worker/validation/m2-arxiv-scaffold/arxiv2612/result.json` | 真实 arXiv `2612.17347` scaffold/build/双 checker：21→22 页；`skip_translation`，无中文内容 |
 
 这些快照只含脱敏结果和绝对路径，不含 API key、cookie、local API 写 key 或 uploadKey。

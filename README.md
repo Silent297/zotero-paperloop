@@ -6,7 +6,7 @@ Zotero 10 内的论文闭环工作台：每日候选 → 用户选择 → `paper
 
 **M0 与 M1 门禁已完成；M2 自动化与故障恢复启动中。M1 的手动完整闭环仍未完成（真实 Agent 翻译/caption、真实 Writer 注入与插件真实链路尚未接上），因此当前仍不可用于默认文库，也不启用每日定时。**
 
-已验证：契约 9/9、插件 116/116、Worker 97/97；真实 arXiv `cs.AI` 抓取可生成不可变日报（重放不新增），`keyword-profile-v1` 可产生可选候选；迷你 TeX 经真实 pdflatex/ctex 构建并通过双 checker，本地 OpenAI-compatible 网关可产出真实中文译文；真实 arXiv `2504.19413` 的 src/build 均编译为 23 页且零错误/缺字；FileBridge 跨端联调通过；隔离 Zotero 10.0.10 中真实完成 local API 授权/父条目/双 PDF 上传/重放，以及插件停用、卸载和多窗口探针；Codex `exec` 的并发 resume 被 active-writer 拒绝，取消后可恢复。M2 先补 M1 手动闭环，详见 [M2 规划](docs/M2_PLAN.md) 与 [M2 就绪审计](integration/M2_READINESS.md)。
+已验证：契约 9/9、插件 116/116、Worker 98/98；真实 arXiv `cs.AI` 抓取可生成不可变日报（重放不新增），`keyword-profile-v1` 可产生可选候选；迷你 TeX 经真实 pdflatex/ctex 构建并通过双 checker，本地 OpenAI-compatible 网关可产出真实中文译文；真实 arXiv 2612.17347 scaffold 21→22 页且双 checker 通过（未译）；真实 arXiv `2504.19413` 的 src/build 均编译为 23 页且零错误/缺字；FileBridge 跨端联调通过；隔离 Zotero 10.0.10 中真实完成 local API 授权/父条目/双 PDF 上传/重放，以及插件停用、卸载和多窗口探针；Codex `exec` 的并发 resume 被 active-writer 拒绝，取消后可恢复。M2 先补 M1 手动闭环，详见 [M2 规划](docs/M2_PLAN.md) 与 [M2 就绪审计](integration/M2_READINESS.md)。
 
 - [调研报告](调研-Zotero每日论文推送插件.md)
 - [产品与技术构思](设计构思-Zotero一体化论文工作流.md)

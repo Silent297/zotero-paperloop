@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 09:35 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 09:45 by qoder ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251
 
 ## 目标
 
@@ -39,7 +39,7 @@
 - [x] M2-0.3a 单一 arXiv 源/日报：Atom 解析、稳定 candidateId、不可变 issue、重复 tick 不新增；离线与真实 arXiv 均跑通 — 2026-12-11 by qoder → `worker/paperloop_worker/source_arxiv.py`、`daily_issue.py`、`integration/evidence/m2-daily-issue.json`、`m2-live-daily-issue.json`
 - [x] M2-0.3b 画像 scorer：`keyword-profile-v1` 可复算评分；真实 arXiv + profile 生成 2 个 56/A 可选候选；Worker 86/86 — 2026-12-11 by qoder → `worker/paperloop_worker/scorer.py`、`integration/evidence/m2-live-profile-issue.json`
 - [x] M2-0.4a TeX 适配器：可注入 translator；真实 `patch→apply_zh2→latexmk→双 checker` 迷你文档通过（源/双语 1 页）；caption 插入通过；无 caption 返回 degraded — 2026-12-12 by qoder → `worker/paperloop_worker/paper_bilingual.py`、`integration/evidence/m2-tex-mini-result.json`
-- [ ] M2-0.4b 真实翻译通道：Codex CLI 不可用（MCP error/超时），改用 OpenAI-compatible 本地网关真实翻译迷你文档，1→1 页、双 checker 通过；真实 arXiv scaffold/自动 caption 未完成；Worker 97/97 — 2026-12-12 by qoder → `worker/paperloop_worker/http_translator.py`、`integration/evidence/m2-tex-real-llm-result.json`
+- [ ] M2-0.4b 真实翻译通道：Codex CLI 不可用（MCP error/超时），改用 OpenAI-compatible 本地网关真实翻译迷你文档，1→1 页、双 checker 通过；真实 arXiv scaffold/自动 caption 未完成；Worker 98/98；真实 arXiv 2612.17347 scaffold 21→22 页、双 checker（skip_translation）— 2026-12-12 by qoder → `worker/paperloop_worker/http_translator.py`、`integration/evidence/m2-tex-real-llm-result.json`、`m2-arxiv-scaffold-result.json`
 - [ ] 修复/替换真实翻译通道后，接真实 arXiv scaffold、caption 自动提取、M2-0.5 Writer、M2-0.6 插件真实链路。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 
@@ -52,7 +52,7 @@
 
 ## 下一步
 
-M1 收尾完成，结论 Go；M2-0.1～0.4a 完成，M2-0.4b 翻译适配器已写但真实 Codex 调用失败（MCP error/超时），Worker 97/97。OpenAI-compatible 本地网关已真实翻译迷你文档；下一步接真实 arXiv scaffold、caption 自动提取、Writer 与插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
+M1 收尾完成，结论 Go；M2-0.1～0.4a 完成，M2-0.4b 翻译适配器已写但真实 Codex 调用失败（MCP error/超时），Worker 98/98。OpenAI-compatible 本地网关已真实翻译迷你文档，真实 arXiv scaffold 21→22 页通过；下一步真实论文翻译、caption 自动提取、Writer 与插件真实链路。按用户要求不再开子智能体；M2-0.G 通过前不启用每日推送、不写默认文库。
 
 ## 已知坑
 
