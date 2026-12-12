@@ -35,28 +35,27 @@ export async function runGate(options: GateOptions): Promise<Record<string, unkn
     expectedJobId: options.jobId,
     roles: [...ROLES],
   };
-  let bridgeRoot = options.bridgeRoot;
-  if (options.configPath) {
-    // Read the bridge root from a small JSON file: a pref edited while Zotero is
-    // shutting down can be overwritten by its own prefs.js flush.
-    try {
-      const raw = await ioUtils().readUTF8(options.configPath);
-      const config = JSON.parse(raw) as { bridgeRoot?: string; jobId?: string };
-      if (typeof config.bridgeRoot === 'string' && config.bridgeRoot) bridgeRoot = config.bridgeRoot;
-      if (typeof config.jobId === 'string' && config.jobId) options = { ...options, jobId: config.jobId };
-      report.configPath = options.configPath;
-    } catch (error) {
-      report.configError = String(error);
-    }
-  }
-  report.bridgeRoot = bridgeRoot;
+  const bridgeRoot = options.bridgeRoot;
+  report.bridgeRoot = bridgeRoot.replace(/\\/g, '/');
   const bridge = new FileBridge(bridgeRoot, new ZoteroFs());
-  let mark = async (suffix: string, text: string): Promise<void> => {
+  // Zotero's file API wants native separators; the Worker hands out POSIX-style
+  // paths everywhere else, so convert only at the write/read boundary.
+  const native = (value: string): string => value.replace(/\//g, '\\');
+  const writeText = async (path: string, text: string): Promise<boolean> => {
     try {
-      await ioUtils().writeUTF8(`${options.reportPath}${suffix}`, text);
+      await ioUtils().writeUTF8(native(path), text);
+      return true;
     } catch {
-      /* markers are best effort */
+      try {
+        await ioUtils().writeUTF8(path, text);
+        return true;
+      } catch {
+        return false;
+      }
     }
+  };
+  let mark = async (suffix: string, text: string): Promise<void> => {
+    await writeText(`${options.reportPath}${suffix}`, text);
   };
   await mark('.started', new Date().toISOString());
   const controller = new WorkbenchController({
@@ -119,13 +118,8 @@ export async function runGate(options: GateOptions): Promise<Record<string, unkn
     report.error = String(error);
   }
   report.finishedAt = new Date().toISOString();
-  try {
-    await ioUtils().writeUTF8(options.reportPath, `${JSON.stringify(report, null, 2)}\n`);
-    report.reportWritten = true;
-  } catch (error) {
-    report.reportWritten = false;
-    report.writeError = String(error);
-  }
+  const written = await writeText(options.reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  report.reportWritten = written;
   await controller.dispose().catch(() => undefined);
   return report;
 }

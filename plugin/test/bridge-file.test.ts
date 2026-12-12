@@ -18,6 +18,30 @@ function command(overrides: Partial<Command> = {}): Command {
 }
 
 describe('FileBridge', () => {
+  test('normalizes a Windows root so Zotero never sees mixed separators', async () => {
+    const root = await tempRoot();
+    await mkdir(path.join(root, 'snapshots'), { recursive: true });
+    await writeFile(path.join(root, 'snapshots', LATEST_SNAPSHOT_FILE),
+                    JSON.stringify(buildScenarioSnapshot('ready')), 'utf8');
+    const seen: string[] = [];
+    const inner = nodeFs();
+    const bridge = new FileBridge(`${root}\\nested\\..\\`, {
+      ...inner,
+      readText: async (file: string) => {
+        seen.push(file);
+        return inner.readText(file);
+      },
+    });
+    const snapshot = await bridge.readSnapshot();
+    assert.equal(snapshot.ok, true);
+    assert.equal(seen.length, 1);
+    // Zotero requires native separators on Windows; a POSIX drive path is rejected.
+    assert.ok(!/^[A-Za-z]:\//.test(seen[0]), `path is not native: ${seen[0]}`);
+    assert.ok(!/\\\//.test(seen[0]), `path mixes separators: ${seen[0]}`);
+    assert.ok(seen[0].endsWith('snapshots\\latest.json') || seen[0].endsWith('snapshots/latest.json'),
+              `unexpected snapshot path: ${seen[0]}`);
+  });
+
   test('reads the fixed snapshots/latest.json', async () => {
     const root = await tempRoot();
     await mkdir(path.join(root, 'snapshots'), { recursive: true });

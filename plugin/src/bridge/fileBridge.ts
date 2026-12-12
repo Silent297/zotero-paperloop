@@ -53,6 +53,7 @@ export class FileBridge implements WorkerBridge {
   readonly kind = 'file' as const;
 
   private readonly root: string;
+  private readonly windows: boolean;
   private readonly fs: FsLike;
   private readonly ackTimeoutMs: number;
   private readonly ackPollMs: number;
@@ -60,7 +61,12 @@ export class FileBridge implements WorkerBridge {
   private started = false;
 
   constructor(root: string, fs: FsLike, options: FileBridgeOptions = {}) {
-    this.root = root.replace(/[\\/]+$/, '');
+    // Zotero's file API needs native separators on Windows and rejects any mixed or
+    // POSIX-style drive path (NS_ERROR_FILE_UNRECOGNIZED_PATH), so normalize once.
+    this.windows = /^[A-Za-z]:[\\/]/.test(root) || root.startsWith('\\\\');
+    this.root = this.windows
+      ? root.replace(/\//g, '\\').replace(/\\+$/, '')
+      : root.replace(/\\/g, '/').replace(/\/+$/, '');
     this.fs = fs;
     this.ackTimeoutMs = options.ackTimeoutMs ?? 0;
     this.ackPollMs = options.ackPollMs ?? 100;
@@ -80,11 +86,12 @@ export class FileBridge implements WorkerBridge {
   }
 
   private dir(relative: string): string {
-    return `${this.root}/${relative}`;
+    const joined = `${this.root}/${relative}`;
+    return this.windows ? joined.replace(/\//g, '\\') : joined;
   }
 
   async readSnapshot(): Promise<Validated<Snapshot>> {
-    const path = `${this.dir(SNAPSHOT_DIR)}/${LATEST_SNAPSHOT_FILE}`;
+    const path = this.dir(`${SNAPSHOT_DIR}/${LATEST_SNAPSHOT_FILE}`);
 
     let exists: boolean;
     try {
@@ -132,7 +139,7 @@ export class FileBridge implements WorkerBridge {
     const events: Event[] = [];
     const skipped: SkippedFile[] = [];
     for (const name of names.filter((entry) => entry.endsWith('.json')).sort()) {
-      const path = `${dir}/${name}`;
+      const path = this.dir(`${EVENT_DIR}/${name}`);
       const seqFromName = Number.parseInt(name.split('-')[0] ?? '', 10);
       if (Number.isFinite(seqFromName) && seqFromName <= sinceSeq) continue;
 
@@ -167,7 +174,7 @@ export class FileBridge implements WorkerBridge {
     const validated = validateCommand(command);
     if (!validated.ok) return validated;
 
-    const outboxPath = `${this.dir(OUTBOX_DIR)}/${command.requestId}.json`;
+    const outboxPath = this.dir(`${OUTBOX_DIR}/${command.requestId}.json`);
     const idempotencyKey = command.idempotencyKey ?? `${command.name}:${command.requestId}`;
     let replayed = false;
 
@@ -182,7 +189,7 @@ export class FileBridge implements WorkerBridge {
       return { ok: false, issues: [issue(outboxPath, 'io_error', `写入 outbox 失败：${String(error)}`)] };
     }
 
-    const ackPath = `${this.dir(ACK_DIR)}/${command.requestId}.json`;
+    const ackPath = this.dir(`${ACK_DIR}/${command.requestId}.json`);
     const deadline = Date.now() + this.ackTimeoutMs;
     for (;;) {
       const ack = await this.readAck(ackPath, command, idempotencyKey, replayed);

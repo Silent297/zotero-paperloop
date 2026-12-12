@@ -135,7 +135,10 @@ claim(jobId|next) → run(stage callbacks) → completed|failed|pending_write|ca
 - 按 attachmentId 打开原/双语 PDF；
 - 不使用 FakeBridge 冒充真实链路。
 
-### M2-0.G 门禁
+### M2-0.G 门禁（2026-12-12 通过，附条件）
+
+验收记录见 [integration/M2_ACCEPTANCE.md](../integration/M2_ACCEPTANCE.md)：真实论文候选→选择→构建→写回→插件按 `attachmentId` 打开双 PDF；默认库未变；重放零新增；失败路径含授权 pending_write 与构建期超时。已知限制：`readerTabs` 未观察到，双 PDF 打开以插件 `openPdf` 的 `openedKeys` 为证。
+
 
 - 一篇真实论文：候选 → 选择 → 构建 → 写回 → 双 PDF 打开；
 - 默认库大小/mtime 不变；

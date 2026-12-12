@@ -1,0 +1,85 @@
+{
+  "startedAt": "2026-12-12T05:21:37.166Z",
+  "bridgeRoot": "C:/Users/35150/Desktop/Agentic Coding/zotero-daily-paper/worker/validation/m2-pipeline/bridge",
+  "expectedJobId": "job-01c584d7cefc44f091875fe53551a278",
+  "roles": [
+    "original_pdf",
+    "bilingual_pdf"
+  ],
+  "bridgeSnapshot": {
+    "ok": true,
+    "jobs": 1
+  },
+  "bridgeEvents": {
+    "ok": true,
+    "events": 11,
+    "skipped": []
+  },
+  "contractDetail": null,
+  "bridgeKind": "file",
+  "status": "ready",
+  "issueIds": [
+    "issue-2026-12-11-live-demo-9121fcf9"
+  ],
+  "jobs": [
+    {
+      "jobId": "job-01c584d7cefc44f091875fe53551a278",
+      "state": "ready",
+      "stage": "ready"
+    }
+  ],
+  "jobFound": true,
+  "jobState": "ready",
+  "jobStage": "ready",
+  "resultItem": {
+    "deleted": false,
+    "exists": true,
+    "itemId": 5,
+    "itemKey": "I66KY99J",
+    "itemType": "journalArticle",
+    "libraryId": 0,
+    "serverId": "GQ8niRhtqV07",
+    "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+    "version": 7
+  },
+  "artifacts": [
+    {
+      "role": "original_pdf",
+      "status": "ready",
+      "attachmentId": 6,
+      "attachmentKey": "QI3K8R9B",
+      "pathRef": "src/main.pdf"
+    },
+    {
+      "role": "bilingual_pdf",
+      "status": "ready",
+      "attachmentId": 7,
+      "attachmentKey": "QQ9CVS8I",
+      "pathRef": "build/main.pdf"
+    }
+  ],
+  "reads": {
+    "original_pdf": {
+      "settled": "ok",
+      "openedKeys": [
+        "job-01c584d7cefc44f091875fe53551a278:original_pdf:6"
+      ],
+      "notice": {
+        "kind": "info",
+        "text": "已打开附件 6"
+      }
+    },
+    "bilingual_pdf": {
+      "settled": "ok",
+      "openedKeys": [
+        "job-01c584d7cefc44f091875fe53551a278:bilingual_pdf:7"
+      ],
+      "notice": {
+        "kind": "info",
+        "text": "已打开附件 7"
+      }
+    }
+  },
+  "readerTabs": [],
+  "finishedAt": "2026-12-12T05:21:37.636Z"
+}

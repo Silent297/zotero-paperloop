@@ -45,8 +45,9 @@
 - [x] M2-0.4b-3 真实整篇：13 个正文文件、`\zh` 83、`\zhcap` 13/13（含跨行标题）、21→30 页、双 checker 通过；正文 70,909 token + 标题 12,317 token — 2026-12-12 by dsh:lead → `integration/evidence/m2-arxiv-full-result.json`
 - [x] M2-0.5 适配层：`pipeline.py` 把 Job 串成 `selected→confirming_paper→scaffolding→translating_sections→verifying→writing`，artifact 带 checker 质量、writer 返回真实 resultItem；真实 Job 构建已完成（13/13 译文缓存命中、`built`、30 页、双 checker）— 2026-12-12 by dsh:lead → `worker/paperloop_worker/pipeline.py`
 - [x] M2-0.5 写回：真实 Job → 隔离库 `I66KY99J`（itemId 5），双 PDF + 导航 note，Job `ready`；同一结果包重放两次零新增，回读 3 子项 — 2026-12-12 by dsh:lead → `integration/evidence/m2-pipeline-result.json`、`m2-replay-check.json`
-- [ ] M2-0.6 插件真实链路：新 XPI（含 gate 探针）已在隔离实例加载，报告 `bridgeKind=file`；探针被 Zotero 路径 API 阻塞，`jobFound` 证据待补
-- [ ] M2-0.G 双 PDF 打开与最终验收，然后 M2-1～M2-5。
+- [x] M2-0.6 插件真实链路：真实 FileBridge 读到 `ready` Job（`I66KY99J`），按 `attachmentId 6/7` 打开原版与双语 PDF（`openedKeys` 两条、notice=info）；插件 117/117 — 2026-12-12 by dsh:lead → `integration/evidence/plugin-gate-report.json`
+- [x] M2-0.G 门禁：真实论文候选→选择→构建→写回→双 PDF 打开；默认库未变、重放零新增、失败路径齐全 — 2026-12-12 by dsh:lead → `integration/M2_ACCEPTANCE.md`
+- [ ] M2-1～M2-5：每日定时/幂等 tick、租约与恢复、多源去重、历史与反馈、总验收。
 - [ ] M2-0.G 与 M2-1～M2-5 按规划推进；M2-0.G 通过前不启用每日定时。
 - [x] M2 交接文档：当前能力、阻塞、复现命令、下一步顺序与安全边界 — 2026-12-12 by qoder → `docs/HANDOFF_M2.md`
 
