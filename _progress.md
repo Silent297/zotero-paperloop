@@ -92,7 +92,7 @@
 
 - [x] Snapshot 增加可选 `queues {machine, reading}`；`Ledger.snapshot()` 发布机器队列与阅读队列 — 2026-12-13 by dsh:lead → `contracts/v0.1/paperloop.schema.json`、`plugin/src/contracts/paperloop.schema.json`、`worker/paperloop_worker/ledger.py`
 - [x] 工作台新增历史/阅读队列只读面板；Job 卡新增“有帮助/没帮助”评分按钮，提交 `feedback.submit`（`appliedToProfile=false`）— 2026-12-13 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`
-- [x] 测试与构建：Worker 213/213、插件 119/119、typecheck 通过、XPI `930ee26f…` 构建成功 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-activity.json`
+- [x] 测试与构建：Worker 213/213、插件 119/119、typecheck 通过、XPI `b9418215…` 构建成功（T0261 FTL 修复后）— 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-activity.json`
 - [x] 真实 Zotero 截图已取得：FTL 根 `locale/` 修复后菜单/工作台可见，见 T0261 与 `m2-plugin-menu.png`、`m2-plugin-activity-ui.png`。
 
 ## 插件真实 UI 复核（T0261）
@@ -112,7 +112,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick；T0260 新增插件历史/阅读队列面板与评分反馈（单测通过，真实 Zotero 截图未取得）。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：真实 Zotero 插件 UI 截图、真实 translator 预算与单次 HTTP 内取消、真实联网 OpenAlex tick。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-13 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick；T0260 新增插件历史/阅读队列面板与评分反馈；T0261 修复 FTL 加载并取得真实 Zotero UI 截图。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：阅读队列入队/出队命令、真实 translator 预算与单次 HTTP 内取消、真实联网 OpenAlex tick。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 
