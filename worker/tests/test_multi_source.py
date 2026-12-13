@@ -57,6 +57,19 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(record.authors, ("A. Author", "B. Author"))
         self.assertEqual(record.url, "https://example.org/paper")
 
+    def test_openalex_ids_arxiv_is_mapped_for_cross_source_matching(self):
+        record = from_openalex_work(openalex_work(
+            doi="https://doi.org/10.48550/arxiv.2612.17347",
+            ids={"arxiv": "https://arxiv.org/abs/2612.17347v2"}))
+        self.assertEqual(record.arxiv_id, "2612.17347")
+        self.assertEqual(record.arxiv_version, "v2")
+
+    def test_openalex_arxiv_doi_fallback_when_ids_are_missing(self):
+        record = from_openalex_work(openalex_work(
+            doi="https://doi.org/10.48550/arxiv.2612.17336", ids={}))
+        self.assertEqual(record.arxiv_id, "2612.17336")
+        self.assertIsNone(record.arxiv_version)
+
     def test_abstract_inverted_index_is_rebuilt_in_order(self):
         self.assertEqual(reconstruct_abstract({"b": [1], "a": [0], "c": [2]}), "a b c")
         self.assertEqual(reconstruct_abstract(None), "")

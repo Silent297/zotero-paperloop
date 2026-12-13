@@ -105,6 +105,25 @@ def from_openalex_work(work: dict) -> PaperRecord:
                f"https://openalex.org/{openalex_id}")
     pdf_url = (location.get("pdf_url") or None)
     concept = ((work.get("primary_topic") or {}).get("field") or {}).get("display_name")
+    # OpenAlex carries the arXiv identity in ids.arxiv (or the DataCite arXiv DOI).
+    # Without it a cross-source merge can only fall back to a title match.
+    ids = work.get("ids") or {}
+    arxiv_id = None
+    arxiv_version = None
+    arxiv_raw = ids.get("arxiv")
+    if isinstance(arxiv_raw, str) and arxiv_raw:
+        match = re.search(r"arxiv\.org/abs/([^/?#]+)", arxiv_raw)
+        if match:
+            raw_id = match.group(1)
+            arxiv_id = normalize_arxiv_id(raw_id)
+            version_match = re.search(r"(v\d+)$", raw_id)
+            arxiv_version = version_match.group(1) if version_match else None
+    if not arxiv_id:
+        doi_value = normalize_doi(work.get("doi"))
+        if doi_value:
+            match = re.match(r"10\.48550/arxiv\.(.+)$", doi_value)
+            if match:
+                arxiv_id = normalize_arxiv_id(match.group(1))
     return PaperRecord(
         source="openalex", external_id=openalex_id,
         title=(work.get("title") or work.get("display_name") or "").strip(),
@@ -115,7 +134,7 @@ def from_openalex_work(work: dict) -> PaperRecord:
         primary_category=concept,
         categories=(),
         url=str(landing), pdf_url=pdf_url, doi=normalize_doi(work.get("doi")),
-        arxiv_id=None, arxiv_version=None, openalex_id=openalex_id)
+        arxiv_id=arxiv_id, arxiv_version=arxiv_version, openalex_id=openalex_id)
 
 
 def reconstruct_abstract(index: dict | None) -> str:
