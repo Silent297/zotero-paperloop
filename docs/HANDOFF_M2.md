@@ -3,11 +3,11 @@
 > 交接日期 2026-12-13 17:52（Asia/Shanghai）
 > 项目根 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`
 > 基线 `1266efe`（`main`，工作区干净，无 Git 远程）
-> 历史结项 T0251；接手后 T0252–T0273 已完成，T0276 打通真实日更全链路；每日调度仍关闭
+> 历史结项 T0251；接手后 T0252–T0273 已完成，T0276–T0277 打通真实日更链路与新论文获取；每日调度仍关闭
 
 ## 接手时点
 
-M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 补齐了阅读队列实机、真实 translator、真实 OpenAlex 与整篇真实构建；T0276 打通了真实日更全链路（真实译文进入 Job → runtime flush 写回 → 插件打开双 PDF）。剩余工作集中在**按真实日期的工作日 tick 与论文源获取、启用调度、M2 契约遗留与文档刷新**。
+M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 补齐了阅读队列实机、真实 translator、真实 OpenAlex 与整篇真实构建；T0276 打通了真实译文 → Job → runtime flush → 插件打开；T0277 让**只给 arXiv id 的新论文**能抓源码并整篇构建，且 tick 改为按被 tick 的日期取当日 feed。剩余工作集中在**启用调度（需授权）、网关模型/预算策略、M2 契约遗留与文档刷新**。
 
 接手顺序：
 
@@ -18,8 +18,8 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 
 ## 当前状态
 
-- **Worker**：226/226 单测通过；fixtures 9/9。
-- **插件**：120/120 通过（含 typecheck；T0276 复跑 2026-12-13 17:47，插件代码未改）。
+- **Worker**：234/234 单测通过；fixtures 9/9。
+- **插件**：120/120 通过（含 typecheck；T0277 复跑 2026-12-13 18:38，含 `ErrorCode` 新增 `QUALITY_DEGRADED`）。
 - **XPI**：`plugin/dist/paperloop-0.0.0.xpi`，SHA-256 `4d9b8376…df95`；隔离 profile 中的同名 XPI 与它一致。
 - **隔离 Zotero**：当前**已停止**；profile `integration/zotero-m1/profile`，data `integration/zotero-m1/data`，Server-ID `GQ8niRhtqV07`，Zotero 10.0.10；`extensions.zotero.paperloop.gate.enabled=false`；无 spike prefs。
 - **插件启动**：**普通启动可加载**（两次干净重启确认 `bootstrap startup` 与 `register main window`）；带 `-jsconsole` 启动会因 `Zotero.Plugins.init()` 与 AddonManager 激活的时序竞争而**不加载**。日常启动不要加 `-jsconsole`。
@@ -43,12 +43,16 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 | T0272 定向设为默认 | `serve --openalex` 现默认定向；`--openalex-day-dump` 保留旧日抓取；同 feed 日抓取仅 2/200 | `m2-targeted-openalex.json` |
 | T0273 OpenAlex 重试 | `IncompleteRead`/`URLError` 最多重试 3 次；旧 day dump tick 由失败变为成功 | `worker/paperloop_worker/multi_source.py` |
 | T0276 真实日更全链路 | 真实译文进 Job（60 次调用 / 30,519 tokens，13 节中 10 节新译、`\zhcap` 13/13）→ `pending_write` → `serve --once --flush-pipeline` 两阶段 → `ready` → 插件打开附件 6/7；复用 `I66KY99J` 无重复条目 | `integration/evidence/m2-daily-real-chain.json`、`worker/tools/m2_daily_real_chain.py` |
+| T0277 新论文获取 | 只给 arXiv id：`scaffold.ps1` 抓 e-print → 基线编译 → 真实翻译 26→34 页 → 两阶段 flush → `ready` → 插件打开附件 11/12；新父条目 `4LAAWENN` | `integration/evidence/m2-new-paper-chain.json`、`worker/tools/m2_daily_new_paper.py` |
+| T0277 工作日 tick | `submittedDate:[YYYYMMDD0000 TO YYYYMMDD2359]` 取当日 feed；2026-12-10 真实 200 篇、`localDate=2026-12-10`、同日重放 `created=false` | `integration/evidence/m2-weekday-tick.json`、`worker/tools/m2_weekday_tick.py` |
+| T0277 崩溃恢复 | 无租约的 `writing` 回收为 `pending_write`；`runtime.step` 每轮调用回收（此前从不调用） | `integration/evidence/m2-crash-recovery.json` |
 
 ## 已有证据
 
 完整索引见 [integration/evidence/README.md](../integration/evidence/README.md)。本轮新增：
 
 - 真实日更链路：`m2-daily-real-chain.json`（T0276：真实译文 → Job → 两阶段 flush → 插件打开双 PDF）
+- 新论文与 tick：`m2-new-paper-chain.json`、`m2-weekday-tick.json`、`m2-crash-recovery.json`（T0277）
 - 阅读队列：`m2-reading-queue-live.json`、`m2-queue-two-items.png`、`m2-queue-after-dequeue.png`、`m2-add-to-reading-queue.png`
 - 插件加载：`m2-plugin-load-rootcause.json`
 - OpenAlex：`m2-openalex-topic-filter.json`、`m2-weekday-dedupe.json`、`m2-targeted-openalex.json`
@@ -61,10 +65,11 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 ### P0：日常可用闭环（启用调度前必须）
 
 1. **真实日更全链路（已完成，T0276）**：真实译文进入 Job（60 次调用 / 30,519 tokens）→ `pending_write` → `serve --once --flush-pipeline` 两阶段 → `ready` → 插件打开附件 6/7；默认库与 WAL 未变，证据 `integration/evidence/m2-daily-real-chain.json`。
-2. **论文源获取缺失**：`BuildSpec.source_dir` 必须已存在，管线没有 arXiv e-print 下载/解包步骤，新论文无法直接入链 —— 这是真实日更的下一个硬缺口。
-3. **启用每日调度**：需用户单独授权，并完成 `ScheduleConfig(enabled=True)`、时区/lookback、Bridge `flush` 回调、首次真实 tick 与首次真实 flush 的观察（见 M2 总验收 §7）。
-4. **按真实日期的工作日 tick**：当前 targeted tick 用真实工作日 feed，但 issue 的 `localDate` 是今天；需要真正按当天日期跑一次，核验日期窗口、候选截断与去重。
+2. **论文源获取（已完成，T0277）**：`source_dir=None` + `arxiv_id` 时由 `scaffold.ps1` 抓 e-print 并基线编译；新论文实跑 26→34 页，见 `integration/evidence/m2-new-paper-chain.json`。
+3. **按真实日期的工作日 tick（已完成，T0277）**：`fetch_entries_for_day` 用 `submittedDate` 窗口取当日 feed，`serve` 与 `daily-issue` 都按被 tick 的日期取数；2026-12-10 实跑 200 篇，见 `integration/evidence/m2-weekday-tick.json`。
+4. **启用每日调度**：需用户单独授权，并完成 `ScheduleConfig(enabled=True)`、时区/lookback、Bridge `flush` 回调、首次真实 tick 与首次真实 flush 的观察（见 M2 总验收 §7）。
 5. **模型/预算策略**：`group/paper-translation` 在 `4_proposed` 上 600s 超时重试、20 分钟未完成；`ustc/qwen-flash` 需 `PAPERLOOP_TRANSLATOR_CHUNK=1`（默认 8 会并段/折行）。网关 $30/3h 会耗尽，仍无预算告警。
+6. **Zotero 写入授权是人工步骤**：实例每次重启后首次写入会弹本地授权框，`--authorization-timeout` 内无人点击即 `not_authorized`；真日更需先确认 Always Allow 的持久性。
 
 ### P1：M2 契约遗留（§5）
 
@@ -102,7 +107,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 ```powershell
 git status --short
 git log -10 --oneline
-python -B -m unittest discover -s worker/tests            # 期望 226/226
+python -B -m unittest discover -s worker/tests            # 期望 234/234
 python -B -m worker.paperloop_worker validate-fixtures     # 期望 9/9
 Push-Location plugin
 try { npm test } finally { Pop-Location }                  # 期望 120/120
@@ -118,7 +123,7 @@ Get-FileHash plugin/dist/paperloop-0.0.0.xpi -Algorithm SHA256
 Select-String -Path integration/zotero-m1/profile/prefs.js -Pattern "paperloop.gate.enabled"
 ```
 
-当前基线：Worker **226/226**、fixtures **9/9**、插件 **120/120**；默认库 `42,762,240` bytes / `2026-12-09T23:31:16.6822641+08:00`。
+当前基线：Worker **234/234**、fixtures **9/9**、插件 **120/120**；默认库 `42,762,240` bytes / `2026-12-09T23:31:16.6822641+08:00`。
 
 若 Worker 在新建临时目录时出现 `WinError 5` 或 SQLite `unable to open database file`，先查 DSH/Windows 沙箱权限；不要改测试逻辑。
 
@@ -144,7 +149,13 @@ Select-String -Path integration/zotero-m1/profile/prefs.js -Pattern "paperloop.g
 - **网关预算**：$30/3h；超限返回 HTTP 422 `budget_exceeded`。`group/paper-translation` 在 8 段大请求上会 600s 超时；可降 `PAPERLOOP_TRANSLATOR_CHUNK` 或改用 `ustc/qwen-flash`（本轮整篇即后者）。
 - **qwen 会并段/折行**：`ustc/qwen-flash` 把 7 段请求并成 4 行（`TRANSLATION_COUNT_MISMATCH`），也会把长段落折成两行；`http_translator` 现对**单段请求**的多行结果合并为一行并计入 `usage().joinedBlocks`，多段错位仍按原契约失败，不要放宽。
 - **`group/paper-translation` 会挂**：在 27 段的 `4_proposed.tex` 上按 2 段一请求仍触发 600s 超时重试，20 分钟未完成；整篇构建用 `ustc/qwen-flash` + `PAPERLOOP_TRANSLATOR_CHUNK=1`（8 分钟）。
-- **插件 prefs 前缀**：插件读 `Zotero.Prefs.get("paperloop.x")`，实际落在 `extensions.zotero.paperloop.x`；`worker/tools/m2_set_plugin_prefs.py` 写的是裸 `paperloop.x`，对插件不可见（本轮已在新工具里直写带前缀键）。
+- **插件 prefs 前缀**：插件读 `Zotero.Prefs.get("paperloop.x")`，实际落在 `extensions.zotero.paperloop.x`；`worker/tools/m2_set_plugin_prefs.py` 写的是裸 `paperloop.x`，对插件不可见（T0277 已改为直写带前缀键）。
+- **长 caption 会被当正文**：技能的行段检测把长 caption 当散文段，`apply_zh2` 于是把 `\zh{}` 插进 `\caption{}`，既破坏标题又让 caption 守卫失败。构建器现在用 `caption_line_ranges` 跳过 caption 覆盖的 run，并按空白归一化比较 caption 签名；别把这两层去掉。
+- **重试不能复用已改写的 build/**：`_prepare_build` 现一律从 `src/` 重建，否则重试会在已插入 `\zh` 的文件上重复插入。
+- **`writing` 崩溃**：Worker 在写回阶段被杀会留下无租约的 `writing`（`flush_pending` 只捞 `pending_write`）；`reclaim_expired` 已扩展回收为 `pending_write`，且 `runtime.step` 每轮调用回收。改这块时保持“不重放已付费的构建”。
+- **`QUALITY_DEGRADED` 必须在契约枚举里**：否则降级构建 `_fail` 落盘时 `Job /error` 校验失败，runner 直接抛异常（T0277 已加入 canonical + plugin schema + `types.ts`）。
+- **Zotero 授权是人工步骤**：隔离实例每次重启后的首次写入会弹本地授权框；无人点击就等到 `--authorization-timeout` 后 `not_authorized`。批量脚本要预留这个时间，或先确认 Always Allow 的持久性。
+- **按日期取 feed**：`fetch_entries_for_day` 用 `submittedDate` 窗口；空日（周末/镜像无数据）会生成空 issue，这是正确行为，不要用“最新 feed”顶替。
 - **OpenAlex OR 过滤**：`doi:` 前缀不能每个值重复（会 400 “OR between filters”）；用 `ids.arxiv:<id>|<id>|…`。`serve --openalex` 现默认定向；`--openalex-day-dump` 是旧日抓取。`_read_url` 对 `IncompleteRead`/`URLError` 重试 3 次。
 - **新建 Zotero profile 的 `user.js` 必须双反斜杠**：单反斜杠会解析失败并回落默认库。启动前核对生成的 `prefs.js` 中 `extensions.zotero.dataDir`。
 - **默认库只应读元数据**：本项目两次误连（09:25 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效）使 WAL 从 393KB 涨到 4.8MB（主库未变）；用户选择保持现状。

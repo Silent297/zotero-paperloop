@@ -1,0 +1,30 @@
+{
+  "task": "T0277 crash recovery: a Worker killed during writing resumes at pending_write",
+  "generatedAt": "2026-12-13T19:02:58+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "observedJob": "job-2ae78e8e46cf4a66a905d7ebf9649fca",
+  "observedStateBefore": {
+    "state": "writing",
+    "stage": "writing",
+    "lease": null,
+    "checkpointStage": "writing",
+    "source": "worker/validation/m2-new-paper/arxiv2612_17336/ledger.sqlite3 (read-only)"
+  },
+  "runtimeCycle": {
+    "capturedIn": "runtime.jsonl tick event",
+    "at": "2026-12-13T10:49:38.931360+00:00",
+    "reclaimed": [
+      "job-2ae78e8e46cf4a66a905d7ebf9649fca"
+    ],
+    "flush": "partial",
+    "jobOutcome": "reclaimed to pending_write in that cycle; the flush of the same cycle was refused for authorization and the retry (after the one-time Zotero allow) wrote it"
+  },
+  "fix": {
+    "ledger.reclaim_expired": "also reclaims state=writing, returning it to pending_write instead of replaying the build",
+    "runtime.WorkerRuntime.step": "calls reclaim_expired at the start of every cycle; it was never called in production before"
+  },
+  "tests": [
+    "worker/tests/test_recovery.py::test_a_crash_during_writing_resumes_at_pending_write"
+  ],
+  "noSecrets": true
+}

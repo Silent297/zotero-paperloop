@@ -15,8 +15,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
-from worker.paperloop_worker.job_runner import PendingWrite, StageFailure
+from worker.paperloop_worker.bridge import Bridge
+from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract, read_json
+from worker.paperloop_worker.job_runner import (JobRunner, PendingWrite, StageFailure,
+                                                StageOutput)
+from worker.paperloop_worker.ledger import Ledger
 from worker.paperloop_worker.paper_bilingual import BuildResult, BuildSpec
 from worker.paperloop_worker.pipeline import (
     PaperMeta,
@@ -32,6 +35,7 @@ from worker.paperloop_worker.zotero_local import ExpectedTarget
 
 SKILL = Path(r"C:\Users\35150\Desktop\Research\.dsh\skills\paper-bilingual-tex")
 MINI = Path(__file__).parent / "data/tex_mini"
+FIXTURES = PROJECT_ROOT / "fixtures"
 
 
 def translator(dump: str, relative: str) -> list[str]:
@@ -265,6 +269,54 @@ class BuildHandlerTests(unittest.TestCase):
             stage_handlers(config)["confirming_paper"]({"jobId": "job-1"})
         self.assertEqual(caught.exception.code, "PAPER_MISMATCH")
         self.assertFalse(caught.exception.retryable)
+
+
+class DegradedBuildPersistenceTests(unittest.TestCase):
+    """A degraded build must fail the Job instead of crashing the runner.
+
+    ``make_verify_handler`` refuses a degraded artifact with ``QUALITY_DEGRADED``.
+    Until that code was part of ``ErrorInfo``, persisting the failure raised a
+    contract error from inside ``_fail``, so a degraded paper killed the runner
+    rather than leaving a retryable-looking failed Job behind.
+    """
+
+    def test_quality_degraded_is_part_of_the_error_contract(self):
+        Contract(PROJECT_ROOT / "contracts").validate("ErrorInfo", {
+            "code": "QUALITY_DEGRADED",
+            "message": "bilingual artifact is degraded; refusing ready",
+            "retryable": False, "stage": "verifying", "correlationId": "t-degraded"})
+
+    def test_a_degraded_job_fails_with_its_own_code(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        ledger = self.enterContext(Ledger(root / "ledger.sqlite3",
+                                         Contract(PROJECT_ROOT / "contracts")))
+        ledger.seed_issue(read_json(FIXTURES / "issues/today.json"))
+        bridge = Bridge(root, ledger)
+        bridge.submit(read_json(FIXTURES / "commands/select.json"))
+        ack, = bridge.poll()
+        job_id = ack["payload"]["jobId"]
+
+        def degraded(_job):
+            raise StageFailure("QUALITY_DEGRADED", "bilingual artifact is degraded",
+                               retryable=False)
+
+        def advance(stage: str):
+            return lambda _job: StageOutput(next_stage=stage)
+
+        runner = JobRunner(ledger, {"selected": advance("confirming_paper"),
+                                    "confirming_paper": advance("scaffolding"),
+                                    "scaffolding": advance("translating_sections"),
+                                    "translating_sections": advance("verifying"),
+                                    "verifying": degraded},
+                           lambda _job: {}, correlation_id="t-degraded", max_steps=6)
+        result = runner.run_next(job_id=job_id)
+        self.assertEqual(result["status"], "failed")
+        stored = ledger.get_job(job_id)
+        self.assertEqual(stored["state"], "failed")
+        self.assertEqual(stored["error"]["code"], "QUALITY_DEGRADED")
+        self.assertFalse(stored["error"]["retryable"])
 
 
 if __name__ == "__main__":

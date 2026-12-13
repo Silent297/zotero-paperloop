@@ -88,6 +88,16 @@ class LeaseTests(unittest.TestCase):
         self.assertEqual(self.ledger.reclaim_expired(at=stamp()), ["job-lease-1"])
         self.assertEqual(self.ledger.get_job("job-lease-1")["state"], "queued")
 
+    def test_a_crash_during_writing_resumes_at_pending_write(self):
+        job = self.ledger.get_job("job-lease-1")
+        job.update(state="writing", stage="writing", updatedAt=stamp(1))
+        self.ledger.update_job(job)
+        self.assertEqual(self.ledger.reclaim_expired(at=stamp(2)), ["job-lease-1"])
+        after = self.ledger.get_job("job-lease-1")
+        self.assertEqual(after["state"], "pending_write")
+        self.assertEqual(after["stage"], "pending_write")
+        self.assertEqual(after["pendingWriteReason"], "other")
+
     def test_lease_and_cancel_intent_survive_a_restart(self):
         self.ledger.acquire_lease("job-lease-1", "worker-a", 600, at=stamp())
         self.assertTrue(self.ledger.request_cancel("job-lease-1", by="user", at=stamp()))

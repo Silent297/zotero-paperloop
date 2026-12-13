@@ -19,6 +19,8 @@ from worker.paperloop_worker.paper_bilingual import (
     BuildFailure,
     BuildSpec,
     PaperBilingualBuilder,
+    caption_line_ranges,
+    caption_signature,
     scan_captions,
 )
 
@@ -47,6 +49,23 @@ class CaptionExtractionTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return path
+
+    def test_caption_line_ranges_cover_a_wrapped_caption(self):
+        self._write("sections/wrapped.tex", "\n".join([
+            r"\begin{figure}",
+            r"\caption{A caption that",
+            r"wraps over two lines.}",
+            r"\end{figure}",
+        ]))
+        self.assertEqual(caption_line_ranges(self.root).get("sections/wrapped.tex"), [(2, 3)])
+
+    def test_whitespace_reformatting_keeps_the_caption_signature(self):
+        path = self._write("sections/wrap.tex", "\\caption{A caption that wraps\n   over two lines.}\n")
+        before = caption_signature(scan_captions(self.root).matches)
+        path.write_text("\\caption{A caption that wraps over   two lines.}\n", encoding="utf-8")
+        self.assertEqual(before, caption_signature(scan_captions(self.root).matches))
+        path.write_text("\\caption{A caption that says something else.}\n", encoding="utf-8")
+        self.assertNotEqual(before, caption_signature(scan_captions(self.root).matches))
 
     def test_nested_braces_comments_and_caption_variants(self):
         self._write("sections/a.tex", "\n".join([
@@ -289,6 +308,29 @@ class PaperBilingualTests(unittest.TestCase):
             PaperBilingualBuilder(spec, fake_translator).run()
         self.assertEqual(caught.exception.code, "PAPER_MISMATCH")
         self.assertEqual(caught.exception.stage, "translating_sections")
+
+
+class RetryPreparationTests(unittest.TestCase):
+    """A retry must translate a pristine copy, never an already-patched build."""
+
+    def test_build_is_rebuilt_from_src_on_every_attempt(self):
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name) / "retry"
+        shutil.copytree(MINI, root / "src")
+        stale = root / "build"
+        stale.mkdir(parents=True)
+        (stale / "main.tex").write_text("% stale translated copy\n", encoding="utf-8")
+        (stale / "leftover.tex").write_text("\\zh{旧译文}\n", encoding="utf-8")
+
+        spec = BuildSpec(name="retry", out_root=Path(temp.name), skill_root=SKILL,
+                         arxiv_id="0000.00000", main_tex="main.tex")
+        builder = PaperBilingualBuilder(spec, fake_translator)
+        builder._prepare_build("main.tex")
+
+        self.assertFalse((root / "build/leftover.tex").exists())
+        self.assertIn("BILINGUAL PATCH",
+                      (root / "build/main.tex").read_text(encoding="utf-8", errors="replace"))
 
 
 if __name__ == "__main__":

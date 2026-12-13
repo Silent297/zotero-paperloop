@@ -187,6 +187,33 @@ def extract_captions(source_dir: Path) -> list[CaptionMatch]:
     return scan_captions(source_dir).matches
 
 
+def caption_signature(matches: list[CaptionMatch]) -> list[tuple[str, str]]:
+    """Identify captions by their text, not by the whitespace around it.
+
+    ``apply_zh2`` rewrites the .tex files, which can collapse or reflow the
+    spaces inside a caption without touching a single word. Comparing raw
+    fragments made that harmless reformatting look like a caption change, so the
+    guard compares whitespace-normalised text instead.
+    """
+    return [(item.path, " ".join(item.fragment.split())) for item in matches]
+
+
+def caption_line_ranges(source_dir: Path) -> dict[str, list[tuple[int, int]]]:
+    """Line spans of every caption argument, per file.
+
+    The skill's run detector counts a long caption as a prose paragraph. Translating
+    that run puts ``\\zh{...}`` *inside* ``\\caption{...}``, which corrupts the
+    caption and makes the "caption source changed" guard fail. Runs overlapping one
+    of these spans are skipped, exactly like the preamble runs above.
+    """
+    ranges: dict[str, list[tuple[int, int]]] = {}
+    for match in scan_captions(source_dir).matches:
+        text = (source_dir / match.path).read_bytes().decode("utf-8", errors="replace")
+        end = text.count("\n", 0, match.end) + 1
+        ranges.setdefault(match.path, []).append((match.line, end))
+    return ranges
+
+
 @dataclass(frozen=True)
 class BuildSpec:
     name: str
@@ -265,6 +292,7 @@ class PaperBilingualBuilder:
         self.skill_root = spec.skill_root.resolve()
         self.logs: list[str] = []
         self.sections: list[dict] = []
+        self.caption_ranges: dict[str, list[tuple[int, int]]] = {}
         self.caption_rows: list[tuple[str, str, str]] = []
         self.caption_inserted = 0
         self.caption_cache = {"hit": 0, "miss": 0}
@@ -281,6 +309,9 @@ class PaperBilingualBuilder:
         self._check_cancel("scaffolding")
         self._compile(self.src, main, "source")
         self._prepare_build(main)
+        # Captions are translated by their own pass; prose runs that sit inside a
+        # caption argument must stay untouched, so remember their line spans.
+        self.caption_ranges = caption_line_ranges(self.build)
         self._check_cancel("translating_sections")
         scan = scan_captions(self.src)
         if not self.spec.skip_translation:
@@ -348,10 +379,13 @@ class PaperBilingualBuilder:
 
     # ---- build / patch -----------------------------------------------------
     def _prepare_build(self, main: str) -> None:
-        if self.spec.source_dir is not None or not self.build.exists():
-            if self.build.exists():
-                shutil.rmtree(self.build)
-            shutil.copytree(self.src, self.build)
+        # Always rebuild from the pristine source. The arXiv path used to keep a
+        # build/ left behind by scaffold (and by any earlier failed attempt), so
+        # a retry translated files that already carried \zh insertions and
+        # double-applied them. src/ is the immutable input on both paths.
+        if self.build.exists():
+            shutil.rmtree(self.build)
+        shutil.copytree(self.src, self.build)
         patch = self.skill_root / "scripts/patch_bilingual.py"
         main_path = self.build / main
         self._run([sys.executable, "-B", str(patch), str(main_path)], self.build, "patch")
@@ -424,13 +458,22 @@ class PaperBilingualBuilder:
                                        f"{relative}: expected {count} single-line translations, got {len(translated)}")
                 cached.write_text("\n".join(line.strip() for line in translated) + "\n", encoding="utf-8")
                 stamp.write_text(digest + "\n", encoding="utf-8")
-            zh = cached
+            # Apply exactly what the guards decided: the cache file may still hold
+            # translations for runs that are now skipped (preamble, caption).
+            apply_source = work_dir / f"{stem}.zh.apply.txt"
+            apply_source.write_text("\n".join(line.strip() for line in translated) + "\n",
+                                    encoding="utf-8")
             out = work_dir / f"{stem}.out.tex"
             applied = self._run([sys.executable, "-B", str(self.skill_root / "scripts/apply_zh2.py"),
-                                 "apply", str(path), str(zh), str(out)], self.build, "translate:apply")
+                                 "apply", str(path), str(apply_source), str(out)], self.build,
+                                "translate:apply")
             inserted = re.search(r"已插入\s+(\d+)\s+段中文", applied.stdout)
             skipped = sum(line.strip() in {"-", "[skip]", "SKIP"} for line in translated)
-            if not inserted or int(inserted.group(1)) != count - skipped:
+            # A file whose every run is skipped (preamble-only, or a caption the
+            # run detector swallowed) legitimately inserts nothing, and apply_zh2
+            # prints no count in that case.
+            applied_count = int(inserted.group(1)) if inserted else 0
+            if applied_count != count - skipped:
                 raise BuildFailure("TRANSLATION_COUNT_MISMATCH", "translating_sections",
                                    f"{relative}: expected {count - skipped} applied translations")
             shutil.copyfile(out, path)
@@ -446,17 +489,14 @@ class PaperBilingualBuilder:
         return str(value).replace("\\", "/").strip("/")
 
     def _skip_preamble_runs(self, path: Path, relative: str, translated: list[str]) -> list[str]:
-        """Never insert ``\\zh`` before ``\\begin{document}`` (e.g. ``\\title{}``).
+        """Never insert ``\\zh`` before ``\\begin{document}`` or inside a caption.
 
         The skill's run detector counts a long title line as prose; inserting a
-        paragraph macro there would break the preamble. Runs are identified by the
+        paragraph macro there would break the preamble. A long caption is prose to
+        the same detector, and inserting ``\\zh`` inside ``\\caption{...}`` would
+        corrupt the caption and trip the caption guard. Runs are identified by the
         dump's ``### [n] Ls-e`` markers, which are line numbers of this file.
         """
-        source = path.read_bytes().decode("utf-8", errors="replace")
-        lines = source.splitlines()
-        begin = next((index + 1 for index, line in enumerate(lines) if "\\begin{document}" in line), 0)
-        if not begin:
-            return translated
         dump = self.work / Path(relative).parent / f"{Path(relative).stem}.dump.txt"
         if not dump.is_file():
             return translated
@@ -464,9 +504,16 @@ class PaperBilingualBuilder:
                  re.finditer(r"^### \[\d+\] L(\d+)-(\d+)", dump.read_text(encoding="utf-8"), re.MULTILINE)]
         if len(spans) != len(translated):
             return translated
+        source = path.read_bytes().decode("utf-8", errors="replace")
+        lines = source.splitlines()
+        begin = next((index + 1 for index, line in enumerate(lines) if "\\begin{document}" in line), 0)
+        caption_spans = self.caption_ranges.get(relative, [])
         guarded = list(translated)
-        for index, (_first, last) in enumerate(spans):
-            if last < begin:
+        for index, (first, last) in enumerate(spans):
+            if begin and last < begin:
+                guarded[index] = "-"
+                continue
+            if any(first <= end and last >= start for start, end in caption_spans):
                 guarded[index] = "-"
         return guarded
 
@@ -518,7 +565,7 @@ class PaperBilingualBuilder:
 
     def _apply_automatic_captions(self, scan: CaptionScan) -> None:
         current = scan_captions(self.build)
-        if [(m.path, m.fragment) for m in scan.matches] != [(m.path, m.fragment) for m in current.matches]:
+        if caption_signature(scan.matches) != caption_signature(current.matches):
             raise BuildFailure("CAPTION_INCOMPLETE", "translating_captions",
                                "caption source changed during prose translation")
 

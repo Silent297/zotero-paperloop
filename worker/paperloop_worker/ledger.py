@@ -429,22 +429,32 @@ class Ledger:
         return {"owner": row[0], "expiresAt": row[1], "updatedAt": row[2]} if row else None
 
     def reclaim_expired(self, *, at: str | None = None) -> list[str]:
-        """Queue running Jobs whose lease lapsed (a crash), preserving attempts."""
+        """Queue Jobs whose lease lapsed (a crash), preserving attempts.
+
+        A crash during ``writing`` already has verified artifacts, so it goes back
+        to ``pending_write`` instead of replaying the build; a crash in any other
+        stage is re-queued at the first stage.
+        """
         stamp = at or now()
         reclaimed: list[str] = []
         with self.transaction():
             rows = self.db.execute(
-                """SELECT j.id FROM jobs j LEFT JOIN leases l ON l.job_id = j.id
-                   WHERE j.state = 'running' AND (l.job_id IS NULL OR l.expires_at <= ?)
+                """SELECT j.id, j.state FROM jobs j LEFT JOIN leases l ON l.job_id = j.id
+                   WHERE j.state IN ('running', 'writing')
+                     AND (l.job_id IS NULL OR l.expires_at <= ?)
                    ORDER BY j.id""", (stamp,)).fetchall()
-            for (job_id,) in rows:
+            for job_id, state in rows:
                 job = self.get_job(job_id)
                 previous = job["stage"]
                 # A crash is not a stage failure, so the Job is re-queued clean and the
                 # reason goes into the event instead of inventing an error code that the
                 # v0.1 ErrorInfo enum does not define.
-                job.update(state="queued", stage="confirming_paper",
-                           error=None, pendingWriteReason=None, updatedAt=stamp)
+                if state == "writing":
+                    job.update(state="pending_write", stage="pending_write",
+                               error=None, pendingWriteReason="other", updatedAt=stamp)
+                else:
+                    job.update(state="queued", stage="confirming_paper",
+                               error=None, pendingWriteReason=None, updatedAt=stamp)
                 self._validate_job(job)
                 self._write_job(job)
                 self.db.execute("DELETE FROM leases WHERE job_id = ?", (job_id,))

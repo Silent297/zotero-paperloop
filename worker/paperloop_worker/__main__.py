@@ -19,7 +19,7 @@ from .preflight import check_environment
 from .runtime import RuntimeBusy, WorkerRuntime
 from .runtime_flush import load_pipeline_flush
 from .scorer import load_profile, profile_scorer
-from .source_arxiv import fetch_entries, parse_atom
+from .source_arxiv import fetch_entries_for_day, parse_atom
 from .scheduler import ScheduleConfig, Scheduler
 from . import zotero_smoke
 from .zotero_local import ZoteroFailure
@@ -150,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
             db_path = args.ledger or args.root / "ledger.sqlite3"
             db_path.parent.mkdir(parents=True, exist_ok=True)
             entries = (parse_atom(args.xml.read_bytes(), source_id=args.category)
-                       if args.xml else fetch_entries(args.category, max_results=args.max_candidates))
+                       if args.xml else fetch_entries_for_day(args.category, args.local_date,
+                                                              max_results=args.max_candidates))
             profile = load_profile(args.profile) if args.profile else None
             issue_profile = IssueProfile(
                 profile_id=profile.profile_id if profile else args.profile_id,
@@ -196,9 +197,11 @@ def main(argv: list[str] | None = None) -> int:
 
                 def fetch(day: str):
                     if day not in arxiv_by_day:
+                        # Fetch the day being ticked, not "whatever is newest now";
+                        # otherwise a catch-up tick labels today's feed as that day.
                         arxiv_by_day[day] = (fixed if fixed is not None
-                                             else fetch_entries(args.category,
-                                                                max_results=args.max_candidates))
+                                             else fetch_entries_for_day(args.category, day,
+                                                                        max_results=args.max_candidates))
                     return arxiv_by_day[day]
 
                 profile = load_profile(args.profile) if args.profile else None

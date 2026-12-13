@@ -110,6 +110,32 @@ def fetch_entries(category: str, *, max_results: int = 50, timeout: int = 30,
         return parse_atom(response.read(), source_id=category)
 
 
+def fetch_entries_for_day(category: str, day: str, *, max_results: int = 50, timeout: int = 30,
+                          api_url: str = DEFAULT_API) -> list[ArxivEntry]:
+    """Fetch one category's submissions for a specific day (``YYYY-MM-DD``).
+
+    A daily tick has to fetch the day it is ticking, not "whatever is newest
+    right now": without that, a catch-up tick for last Thursday silently labels
+    today's feed as Thursday's issue. arXiv filters ``submittedDate`` in UTC, so
+    a local-day tick is bounded to within a few hours of the local midnight.
+    """
+    if max_results < 1 or max_results > 200:
+        raise ValueError("max_results must be between 1 and 200")
+    stamp = day.replace("-", "")
+    if len(stamp) != 8 or not stamp.isdigit():
+        raise ValueError("day must be YYYY-MM-DD")
+    query = urllib.parse.urlencode({
+        "search_query": f"cat:{category} AND submittedDate:[{stamp}0000 TO {stamp}2359]",
+        "start": 0,
+        "max_results": max_results,
+        "sortBy": "submittedDate",
+        "sortOrder": "descending",
+    })
+    request = urllib.request.Request(f"{api_url}?{query}", headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return parse_atom(response.read(), source_id=category)
+
+
 def source_only_score(entry: ArxivEntry, computed_at: str) -> dict:
     """A deliberately unscored candidate: valid contract shape, no fake quality claim."""
     dimensions = {name: 0 for name in ("topic", "method", "source", "network", "application", "archive")}

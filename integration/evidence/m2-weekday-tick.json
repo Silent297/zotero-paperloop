@@ -1,0 +1,97 @@
+{
+  "task": "T0277 weekday tick",
+  "generatedAt": "2026-12-13T18:13:10+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "query": "cat:cs.AI AND submittedDate:[<day>0000 TO <day>2359]",
+  "category": "cs.AI",
+  "maxResults": 200,
+  "ticks": {
+    "2026-12-10": {
+      "status": "ok",
+      "localDate": "2026-12-10",
+      "enabled": true,
+      "created": [
+        "issue-2026-12-10-weekday-profile-1e40d580"
+      ],
+      "replayed": [],
+      "caughtUpDays": 0,
+      "stale": [],
+      "flush": {
+        "status": "flush_not_configured",
+        "pendingJobIds": [],
+        "flushed": [],
+        "remaining": []
+      }
+    },
+    "2026-12-10-replay": {
+      "status": "ok",
+      "localDate": "2026-12-10",
+      "enabled": true,
+      "created": [],
+      "replayed": [
+        "issue-2026-12-10-weekday-profile-1e40d580"
+      ],
+      "caughtUpDays": 0,
+      "stale": [],
+      "flush": {
+        "status": "flush_not_configured",
+        "pendingJobIds": [],
+        "flushed": [],
+        "remaining": []
+      }
+    },
+    "2026-12-11": {
+      "status": "ok",
+      "localDate": "2026-12-11",
+      "enabled": true,
+      "created": [
+        "issue-2026-12-11-weekday-profile-8666d63b"
+      ],
+      "replayed": [],
+      "caughtUpDays": 0,
+      "stale": [],
+      "flush": {
+        "status": "flush_not_configured",
+        "pendingJobIds": [],
+        "flushed": [],
+        "remaining": []
+      }
+    }
+  },
+  "issueSummary": {
+    "first": {
+      "issueId": "issue-2026-12-10-weekday-profile-1e40d580",
+      "localDate": "2026-12-10",
+      "candidates": 200
+    },
+    "replay": {
+      "issueId": "issue-2026-12-10-weekday-profile-1e40d580",
+      "localDate": "2026-12-10",
+      "candidates": 200
+    },
+    "second": {
+      "issueId": "issue-2026-12-11-weekday-profile-8666d63b",
+      "localDate": "2026-12-11",
+      "candidates": 0
+    }
+  },
+  "feedSpan": {
+    "2026-12-10": {
+      "count": 200,
+      "earliest": "2026-12-10T04:09:08Z",
+      "latest": "2026-12-10T18:59:59Z",
+      "ids": [
+        "2612.17347",
+        "2612.17336",
+        "2612.17333"
+      ]
+    },
+    "2026-12-11": {
+      "count": 0,
+      "earliest": null,
+      "latest": null,
+      "ids": []
+    }
+  },
+  "zoteroContact": false
+}

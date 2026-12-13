@@ -1,0 +1,177 @@
+{
+  "task": "T0277 new paper chain: arXiv id only -> real translation -> flush -> plugin opens it",
+  "generatedAt": "2026-12-13T19:01:30+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "arxivId": "2612.17336",
+  "jobId": "job-2ae78e8e46cf4a66a905d7ebf9649fca",
+  "sourceDirSupplied": false,
+  "acquisition": {
+    "scaffoldScript": "paper-bilingual-tex/scripts/scaffold.ps1",
+    "ePrintInSrc": true,
+    "texFiles": 11,
+    "srcTop": [
+      "00README.json",
+      "cvpr.sty",
+      "eprint.tar.gz",
+      "figs",
+      "ieeenat_fullname.bst",
+      "main.aux",
+      "main.bbl",
+      "main.bib"
+    ]
+  },
+  "build": {
+    "skipTranslation": false,
+    "elapsedSeconds": 378.94,
+    "proseUsage": {
+      "calls": 0,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "seconds": 0.0,
+      "joinedBlocks": 0
+    },
+    "captionUsage": {
+      "calls": 5,
+      "promptTokens": 3643,
+      "completionTokens": 10036,
+      "totalTokens": 13679,
+      "seconds": 361.08,
+      "joinedBlocks": 0
+    },
+    "pages": {
+      "original_pdf": {
+        "bilingual": null,
+        "original": 26
+      },
+      "bilingual_pdf": {
+        "bilingual": 34,
+        "original": null
+      }
+    },
+    "artifacts": [
+      {
+        "role": "original_pdf",
+        "status": "ready",
+        "sha256": "cd989f2829a6a24fd43ae042d7efe53183d6c8212b8ec10aeb4d7af704611b3b",
+        "bytes": 24205206,
+        "pages": {
+          "bilingual": null,
+          "original": 26
+        },
+        "attachmentId": 11,
+        "attachmentKey": "4RRDIILB",
+        "checker": {
+          "counts": null,
+          "englishIntact": null,
+          "captions": null
+        }
+      },
+      {
+        "role": "bilingual_pdf",
+        "status": "ready",
+        "sha256": "d2efe96e70879aec11a939a26da356abada6cbfa412f64c1087e3651223a9bc4",
+        "bytes": 25099724,
+        "pages": {
+          "bilingual": 34,
+          "original": null
+        },
+        "attachmentId": 12,
+        "attachmentKey": "J3XHK4YE",
+        "checker": {
+          "counts": true,
+          "englishIntact": true,
+          "captions": {
+            "cache": {
+              "hit": 0,
+              "miss": 5
+            },
+            "insertable": 23,
+            "inserted": 23,
+            "provided": 23,
+            "required": 23,
+            "translated": true,
+            "unsupported": []
+          }
+        }
+      }
+    ]
+  },
+  "flush": {
+    "pass1": {
+      "state": "pending_write",
+      "reason": "other",
+      "seconds": 269.23
+    },
+    "pass2": {
+      "state": "ready",
+      "reason": null,
+      "seconds": 1.11
+    }
+  },
+  "numericIds": {
+    "4LAAWENN": 9,
+    "J3XHK4YE": 12,
+    "4RRDIILB": 11
+  },
+  "resultItem": {
+    "deleted": false,
+    "exists": true,
+    "itemId": 9,
+    "itemKey": "4LAAWENN",
+    "itemType": "journalArticle",
+    "libraryId": 0,
+    "serverId": "GQ8niRhtqV07",
+    "title": "Agentic Video Motion Editing with Point Tracks",
+    "version": 26
+  },
+  "plugin": {
+    "jobFound": true,
+    "jobState": "ready",
+    "bridgeKind": "file",
+    "reads": {
+      "original_pdf": {
+        "settled": "ok",
+        "openedKeys": [
+          "job-2ae78e8e46cf4a66a905d7ebf9649fca:original_pdf:11"
+        ]
+      },
+      "bilingual_pdf": {
+        "settled": "ok",
+        "openedKeys": [
+          "job-2ae78e8e46cf4a66a905d7ebf9649fca:bilingual_pdf:12"
+        ]
+      }
+    }
+  },
+  "readback": {
+    "parentKey": "4LAAWENN",
+    "children": 3,
+    "childTypes": [
+      "attachment",
+      "note"
+    ],
+    "attachmentKeys": [
+      "4RRDIILB",
+      "8WBUMWCP",
+      "J3XHK4YE"
+    ]
+  },
+  "defaultLibrary": {
+    "path": "C:\\Users\\35150\\Zotero\\zotero.sqlite",
+    "bytes": 42762240,
+    "mtime": "2026-12-09T23:31:16"
+  },
+  "findings": [
+    "A paper the pipeline had never built is fetched by arXiv id and compiled: 26 -> 34 pages.",
+    "The canonical parent is new (4LAAWENN / item 9) and does not collide with the earlier paper.",
+    "Zotero prompts for the local write authorization once per instance restart; the write waits up to --authorization-timeout for the click.",
+    "A Worker killed mid-write leaves state=writing with no lease; the runtime now reclaims it to pending_write (see m2-crash-recovery.json)."
+  ],
+  "limitations": [
+    "One paper; the daily timer is still off and this run was driven phase by phase.",
+    "The 2026-12-11/12 arXiv mirror has no submissions, so those days produce empty issues by design."
+  ],
+  "noSecrets": true,
+  "noZoteroContactOutsideIsolated": true
+}

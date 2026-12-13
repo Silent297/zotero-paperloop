@@ -181,13 +181,16 @@ class WorkerRuntime:
                  "duplicate": bool(ack.get("duplicate"))} for ack in acks]
 
     def step(self) -> dict:
-        """One cycle: ACK bridge commands, tick once, publish and record status."""
+        """One cycle: recover crashed Jobs, ACK bridge commands, tick, publish."""
         at = self.now()
+        reclaimed = self.scheduler.ledger.reclaim_expired()
         acks = self.bridge.poll()
         tick = self.scheduler.tick(now=at)
         if tick.get("status") == "disabled":
             # A disabled timer must not strand pending writes: flush on every cycle.
             tick["flush"] = self.scheduler.flush_pending()
+        if reclaimed:
+            tick["reclaimed"] = reclaimed
         self.bridge.publish()
         self.ticks += 1
         self.last_result = {"at": self._iso(at), "acks": self._ack_summary(acks), "tick": tick}

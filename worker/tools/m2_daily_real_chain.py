@@ -509,7 +509,12 @@ def main() -> int:
     parser.add_argument("--chunk", type=int, default=8)
     parser.add_argument("--allow-authorization-prompt", action="store_true")
     parser.add_argument("--authorization-timeout", type=float, default=240.0)
+    parser.add_argument("--run-dir", type=Path,
+                        help="operate on another run root that already has build.json/pipeline.json")
     args = parser.parse_args()
+    if args.run_dir is not None:
+        global WORK
+        WORK = args.run_dir.resolve()
     WORK.mkdir(parents=True, exist_ok=True)
     return {"build": phase_build, "flush": phase_flush, "ids": phase_ids,
             "gate": phase_gate, "verify": phase_verify,

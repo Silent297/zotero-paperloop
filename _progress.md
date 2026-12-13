@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 17:52 by dsh:lead（T0264–T0276） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 19:05 by dsh:lead（T0264–T0277） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277
 
 ## 目标
 
@@ -142,6 +142,18 @@
 - [x] 翻译容错：`ustc/qwen-flash` 在 7 段请求上并成 4 行、长段落折成两行都会触发 `TRANSLATION_COUNT_MISMATCH`；翻译层改为单段多行合并并计入 `joinedBlocks`（多段错位仍按原契约失败），新增 2 条用例，Worker 224→226 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/http_translator.py`、`worker/tests/test_http_translator.py`
 - [x] 模型策略实测：`group/paper-translation` 在 `4_proposed` 上 600s 超时重试、20 分钟未完成；改用 `ustc/qwen-flash` + `PAPERLOOP_TRANSLATOR_CHUNK=1` 后 8 分钟完成整篇 — 2026-12-13 by dsh:lead
 
+## 新论文获取、工作日 tick 与崩溃恢复（T0277）
+
+- [x] 按 arXiv id 获取并构建新论文：`m2_daily_new_paper.py` 只给 `arxiv_id`、不给 `source_dir`，走 `scaffold.ps1` 抓 e-print 并基线编译，再走真实翻译（chunk=1）；26→34 页、11 个 tex、Job 到 `pending_write` — 2026-12-13 by dsh:lead → `worker/tools/m2_daily_new_paper.py`、`integration/evidence/m2-new-paper-chain.json`
+- [x] 新论文写回与打开：两阶段 flush 后 `ready`（父条目 `4LAAWENN` / itemId 9，附件 11/12），插件 gate 打开双 PDF；与旧论文不冲突，默认库未变 — 2026-12-13 by dsh:lead
+- [x] 按真实日期的工作日 tick：`fetch_entries_for_day` 用 `submittedDate:[YYYYMMDD0000 TO YYYYMMDD2359]` 取当日 feed，`serve`/`daily-issue` 都改为按被 tick 的日期取数；2026-12-10 真实 200 篇、`localDate=2026-12-10`，同日重放 `created=false`，12-11 镜像无投稿 → 空 issue — 2026-12-13 by dsh:lead → `worker/tools/m2_weekday_tick.py`、`integration/evidence/m2-weekday-tick.json`
+- [x] 契约补 `QUALITY_DEGRADED`：降级构建此前无法落盘（`Job /error` anyOf 失败、runner 直接崩），现按该码干净 `failed`；canonical + plugin schema + `types.ts` 同步 — 2026-12-13 by dsh:lead → `contracts/v0.1/paperloop.schema.json`
+- [x] 构建重试幂等：`_prepare_build` 一律从 `src/` 重建，避免重试时在已插入 `\zh` 的 `build/` 上重复插入 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/paper_bilingual.py`
+- [x] 长标题被当正文：caption 覆盖的 run 一律跳过（`caption_line_ranges`），且守卫改为按空白归一化比较；`apply_zh2` 改用“守卫后”的行文件 — 2026-12-13 by dsh:lead
+- [x] 崩溃回收：`reclaim_expired` 回收无租约的 `writing`（回 `pending_write`，不重放构建），`runtime.step` 每轮调用回收（此前生产路径从不调用）— 2026-12-13 by dsh:lead → `integration/evidence/m2-crash-recovery.json`
+- [x] 插件 prefs 前缀缺陷：`m2_set_plugin_prefs.py` 原写裸 `paperloop.*`（插件不可见），改为直写 `extensions.zotero.paperloop.*` — 2026-12-13 by dsh:lead
+- [x] 测试：Worker 226→**234/234**、fixtures 9/9、插件 120/120 — 2026-12-13 by dsh:lead
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -151,7 +163,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0276 完成：真实译文进入 Job → `serve --once --flush-pipeline` 两阶段写回 → `ready` → 插件打开附件 6/7，P0-1 打通（默认库未变、调度仍关闭）。历史 M2 验收仍为 **Go（附条件）**。当前断点：① 真实日更还差**按真实日期的工作日 tick**，且管线只能构建已有 `source_dir`，缺 arXiv e-print 下载/解包这一步（新论文无法直接入链）；② 每日调度启用需用户单独授权（`ScheduleConfig(enabled=True)`、Bridge flush 回调、首次真实 tick/flush 观察）；③ 网关模型/预算策略（`group/paper-translation` 大请求 600s 超时、qwen 需 chunk=1、$30/3h 预算无告警）；④ M2 契约遗留（错误码/stale/数字 ID/多源开关/ctex）；⑤ `M2_FINAL_ACCEPTANCE.md` §3 数字与 §5 多源描述待刷新。交接文档 `docs/HANDOFF_M2.md` 已同步 P0-1。本节为当前断点，早期记录保留供追溯。
+2026-12-13 by dsh:lead — T0277 完成：新论文只凭 arXiv id 获取并整篇构建（26→34 页）→ 两阶段 flush → 插件打开；tick 改为按被 tick 的日期取当日 feed 并实跑工作日；补 `QUALITY_DEGRADED` 契约、构建重试幂等、caption 内散文跳过、崩溃回收与插件 prefs 前缀五个缺陷。历史 M2 验收仍为 **Go（附条件）**。当前断点：① **启用每日调度需用户单独授权**（`ScheduleConfig(enabled=True)`、时区/lookback、Bridge flush 回调、首次真实 tick/flush 观察）；② 网关模型/预算策略（`group/paper-translation` 大请求 600s 超时、qwen 需 chunk=1、$30/3h 无预算告警）；③ M2 契约遗留（租约/预算错误码、`stale` 状态、数字 ID、多源开关、ctex 文本层）；④ `M2_FINAL_ACCEPTANCE.md` §3 数字与 §5 多源描述待刷新。交接文档 `docs/HANDOFF_M2.md` 已同步。本节为当前断点，早期记录保留供追溯。
 
 ## 已知坑
 

@@ -5,14 +5,16 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.parse
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from worker.paperloop_worker.__main__ import main
 from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
 from worker.paperloop_worker.daily_issue import IssueProfile, build_issue, ensure_issue
 from worker.paperloop_worker.ledger import Ledger
-from worker.paperloop_worker.source_arxiv import parse_atom
+from worker.paperloop_worker.source_arxiv import fetch_entries_for_day, parse_atom
 
 XML = Path(__file__).parent / "data/arxiv_sample.xml"
 
@@ -123,6 +125,24 @@ class DailyIssueTests(unittest.TestCase):
     def test_malformed_xml_is_rejected(self):
         with self.assertRaises(ValueError):
             parse_atom(b"<feed><entry></feed>")
+
+
+class DayFetchTests(unittest.TestCase):
+    """A tick must fetch the day it claims, not the newest page of the feed."""
+
+    def test_fetch_for_day_queries_that_exact_day(self):
+        with patch("worker.paperloop_worker.source_arxiv.urllib.request.urlopen",
+                   return_value=io.BytesIO(XML.read_bytes())) as opened:
+            entries = fetch_entries_for_day("cs.AI", "2026-12-10", max_results=5)
+        query = urllib.parse.unquote_plus(opened.call_args.args[0].full_url)
+        self.assertIn("cat:cs.AI AND submittedDate:[202612100000 TO 202612102359]", query)
+        self.assertTrue(entries)
+
+    def test_fetch_for_day_rejects_a_bad_date(self):
+        with self.assertRaises(ValueError):
+            fetch_entries_for_day("cs.AI", "2026-12")
+        with self.assertRaises(ValueError):
+            fetch_entries_for_day("cs.AI", "2026-12-10", max_results=0)
 
 
 if __name__ == "__main__":
