@@ -145,6 +145,38 @@ class FetchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             openalex_topic_filter(categories=[])
 
+    def test_targeted_fetch_queries_arxiv_dois_and_dedupes(self):
+        import json as jsonlib
+
+        from worker.paperloop_worker.multi_source import fetch_openalex_for_arxiv
+
+        seen: list[str] = []
+
+        def opener(url: str, _timeout: int) -> bytes:
+            seen.append(url)
+            return jsonlib.dumps({"results": [
+                {"id": "https://openalex.org/W1", "title": "One",
+                 "ids": {"arxiv": "https://arxiv.org/abs/2612.17347"}},
+                {"id": "https://openalex.org/W1", "title": "One duplicate"},
+            ]}).encode("utf-8")
+
+        records = fetch_openalex_for_arxiv(["2612.17347", "2612.17347v2", "2612.17336"],
+                                           opener=opener, batch_size=2)
+        self.assertEqual(len(seen), 1)
+        self.assertIn("2612.17347", seen[0])
+        self.assertIn("2612.17336", seen[0])
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].openalex_id, "W1")
+        self.assertEqual(records[0].arxiv_id, "2612.17347")
+
+    def test_targeted_fetch_without_ids_never_calls_the_network(self):
+        from worker.paperloop_worker.multi_source import fetch_openalex_for_arxiv
+
+        def opener(_url: str, _timeout: int) -> bytes:
+            raise AssertionError("the network must not be used")
+
+        self.assertEqual(fetch_openalex_for_arxiv([], opener=opener), [])
+
 
 class MergeTests(unittest.TestCase):
     def test_same_doi_from_two_sources_keeps_one_record(self):

@@ -107,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--openalex-per-page", type=int, default=25)
     serve.add_argument("--openalex-json", type=Path,
                        help="Offline OpenAlex works payload; mutually exclusive with --openalex")
+    serve.add_argument("--openalex-targeted", action="store_true",
+                       help="Fetch OpenAlex by this tick's arXiv ids instead of a day dump")
     serve.add_argument("--xml", type=Path, help="Offline arXiv Atom fixture; omit to fetch arXiv")
     serve.add_argument("--flush-pipeline", type=Path,
                        help="JSON pipeline config used to flush pending writes")
@@ -188,9 +190,14 @@ def main(argv: list[str] | None = None) -> int:
                 fixed = (parse_atom(args.xml.read_bytes(), source_id=args.category)
                          if args.xml else None)
 
-                def fetch(_day: str):
-                    return (fixed if fixed is not None
-                            else fetch_entries(args.category, max_results=args.max_candidates))
+                arxiv_by_day: dict[str, list] = {}
+
+                def fetch(day: str):
+                    if day not in arxiv_by_day:
+                        arxiv_by_day[day] = (fixed if fixed is not None
+                                             else fetch_entries(args.category,
+                                                                max_results=args.max_candidates))
+                    return arxiv_by_day[day]
 
                 profile = load_profile(args.profile) if args.profile else None
                 issue_profile = IssueProfile(
@@ -202,7 +209,16 @@ def main(argv: list[str] | None = None) -> int:
                 extra_fetches = ()
                 if args.openalex and args.openalex_json:
                     parser.error("--openalex and --openalex-json are mutually exclusive")
-                if args.openalex_json:
+                if args.openalex_targeted and args.openalex_json:
+                    parser.error("--openalex-targeted and --openalex-json are mutually exclusive")
+                if args.openalex_targeted:
+                    from .multi_source import fetch_openalex_for_arxiv
+
+                    def targeted(day: str):
+                        return fetch_openalex_for_arxiv([entry.arxiv_id for entry in fetch(day)])
+
+                    extra_fetches = (("openalex", targeted),)
+                elif args.openalex_json:
                     from .multi_source import parse_openalex_response
 
                     payload = json.loads(args.openalex_json.read_text(encoding="utf-8"))

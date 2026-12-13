@@ -1,0 +1,37 @@
+{
+  "task": "OpenAlex targeted enrichment inside a scheduled tick",
+  "generatedAt": "2026-12-13T14:20:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "command": "python -B -m worker.paperloop_worker serve --once --enable-schedule --xml integration/zotero-m1/data/weekday-feed.xml --openalex-targeted --max-candidates 200 --root integration/zotero-m1/data/targeted-tick/bridge --ledger integration/zotero-m1/data/targeted-tick/ledger.sqlite3 --state/--lock/--status/--log under the same directory --time-zone Asia/Shanghai --profile-id targeted-weekday --category cs.AI --profile worker/validation/m2-profile.json",
+  "feed": "real arXiv Atom for 2026-12-10 (200 cs.AI submissions fetched from export.arxiv.org)",
+  "issue": {
+    "issueId": "issue-2026-12-13-live-demo-f9907e27",
+    "localDate": "2026-12-13",
+    "profileId": "live-demo",
+    "sources": [["arxiv", "ok"], ["openalex", "ok"]]
+  },
+  "result": {
+    "candidates": 200,
+    "bySource": {"arxiv": 200},
+    "candidatesWithBothArxivAndOpenalexIds": 200,
+    "samples": [
+      {"candidateId": "arxiv:2612.17347", "arxivId": "2612.17347", "openalexId": "W7250402609", "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search"},
+      {"candidateId": "arxiv:2612.17336", "arxivId": "2612.17336", "openalexId": "W7250327632", "title": "Agentic Video Motion Editing with Point Tracks"},
+      {"candidateId": "arxiv:2612.17333", "arxivId": "2612.17333", "openalexId": "W7250390833", "title": "Mini-Frontier-Lab: Can Agents Automate AI Research and Train Language Models"}
+    ]
+  },
+  "openalexRequests": {
+    "batches": 10,
+    "batchSize": 20,
+    "filter": "ids.arxiv:<id>|<id>|... (bare ids; repeating the key per value makes OpenAlex reject the query as an OR between filters)"
+  },
+  "comparison": "The same arXiv day with the default 25-work OpenAlex dump merged 0 times (see m2-weekday-dedupe.json); the targeted fetch enriched all 200 candidates.",
+  "note": "The issue localDate is 2026-12-13 because the scheduler uses the current clock; the arXiv feed itself is a real weekday submission set.",
+  "limitations": [
+    "Only papers that OpenAlex indexes with ids.arxiv are enriched; unindexed ones simply stay arXiv-only.",
+    "The candidate cap (--max-candidates) still applies after the merge.",
+    "Cross-source identity is exact arXiv id here; title matching still exists as a fallback for records without ids.arxiv."
+  ],
+  "noZoteroContact": true,
+  "noSecrets": true
+}

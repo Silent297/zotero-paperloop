@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field, replace
 from typing import Callable, Iterable
 
@@ -232,8 +234,6 @@ def fetch_openalex(local_date: str, *, per_page: int = 25, timeout: int = 30,
            f"to_publication_date:{local_date},{topic}"
            f"&per-page={per_page}&sort=publication_date")
     if opener is None:
-        import urllib.request
-
         def default_opener(target: str, seconds: int) -> bytes:
             request = urllib.request.Request(target, headers={"User-Agent": "PaperLoop/0.1"})
             with urllib.request.urlopen(request, timeout=seconds) as response:
@@ -241,6 +241,49 @@ def fetch_openalex(local_date: str, *, per_page: int = 25, timeout: int = 30,
 
         opener = default_opener
     return parse_openalex_response(json.loads(opener(url, timeout).decode("utf-8")))
+
+
+def fetch_openalex_for_arxiv(arxiv_ids: Iterable[str], *, timeout: int = 30,
+                             opener: Callable[[str, int], bytes] | None = None,
+                             batch_size: int = 20) -> list[PaperRecord]:
+    """Fetch the OpenAlex records that correspond to the given arXiv ids.
+
+    A day dump is far too shallow to reach the arXiv papers of that day (25 of
+    ~1,500 works), so this asks OpenAlex for the DataCite arXiv DOIs in batches.
+    ``opener`` is injectable so tests stay offline.
+    """
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    ids: list[str] = []
+    seen: set[str] = set()
+    for value in arxiv_ids:
+        normalized = normalize_arxiv_id(value)
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            ids.append(normalized)
+    if not ids:
+        return []
+    if opener is None:
+        def default_opener(target: str, seconds: int) -> bytes:
+            request = urllib.request.Request(target, headers={"User-Agent": "PaperLoop/0.1"})
+            with urllib.request.urlopen(request, timeout=seconds) as response:
+                return response.read()
+
+        opener = default_opener
+    records: list[PaperRecord] = []
+    for start in range(0, len(ids), batch_size):
+        chunk = ids[start:start + batch_size]
+        # One filter key with an OR over bare values; repeating the key per value
+        # makes OpenAlex reject the query as an OR between different filters.
+        filters = "ids.arxiv:" + "|".join(chunk)
+        query = urllib.parse.urlencode({"filter": filters, "per-page": max(len(chunk) * 2, 25)})
+        payload = json.loads(opener(f"{OPENALEX_URL}?{query}", timeout).decode("utf-8"))
+        records.extend(parse_openalex_response(payload))
+    unique: dict[str, PaperRecord] = {}
+    for record in records:
+        if record.openalex_id:
+            unique.setdefault(record.openalex_id, record)
+    return list(unique.values())
 
 
 def _identity_keys(record: PaperRecord) -> list[tuple[str, str]]:
