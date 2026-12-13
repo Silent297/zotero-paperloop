@@ -13,8 +13,8 @@
   },
   "pluginTypecheck": "pass",
   "xpi": {
-    "builtSha256": "930ee26f7d94fb4143c77b521816c07b5c6fe6dedb22937862f18c70932ec940",
-    "bytes": 72629
+    "builtSha256": "b94182156dd575246a965cae9f48cee97240b4506edd244c00b5cd33bc8d136d",
+    "bytes": 72802
   },
   "schema": {
     "snapshotQueues": "optional queues {machine, reading} added to the canonical and plugin Snapshot schemas",
@@ -23,19 +23,34 @@
   "realZoteroAttempt": {
     "installedNewXpi": true,
     "addonActive": true,
-    "spikeRan": true,
-    "workbenchScreenshot": false,
-    "failure": "The Tools menu never surfaced the PaperLoop item. The FTL resource was reported missing, and moving it to the package-root locale/ tree did not unblock the menu. No workbench screenshot was captured.",
-    "restoredOldXpiSha256": "2d31c0e71f3be240b8e99069efe582a335e126947d12adbd942b5481bc35ba97",
-    "restoredOldXpiBytes": 71155,
-    "newXpiSha256": "191aafbb9cbf06894f33626455194fe0f2a97b465b6d41758231224639bd97a9",
-    "nativeSpikePath": "With native backslashes the spike report wrote successfully and reported one paperloop tab plus a standalone window; hosts were closed by cleanup, so no visible workbench remained.",
-    "ftlDiagnosis": "Browser Console reported: Missing resource in locale zh-CN: chrome://paperloop/content/locale/zh-CN/paperloop.ftl. A package-root locale/ tree plus chrome://paperloop/locale/... URL was built, but the Tools menu still did not show the PaperLoop item; the experiment was reverted."
+    "menuEntryVisible": true,
+    "menuLabel": "PaperLoop 工作台（M0 演示）",
+    "workbenchScreenshot": true,
+    "screenshots": [
+      {
+        "file": "m2-plugin-menu.png",
+        "sha256": "b7a9c0f0b7aa3edb80c2330133f367aee813601fa406c874b33b8bd7be3ea195"
+      },
+      {
+        "file": "m2-plugin-activity-ui.png",
+        "sha256": "777591ce99a132c65aff56fe520b31c9b554a20f72537b0806d0cc13ab4f7944"
+      }
+    ],
+    "visibleUi": [
+      "PaperLoop 工作台 tab",
+      "打开原文 PDF / 打开双语 PDF",
+      "有帮助 / 没帮助 rating buttons",
+      "历史与阅读队列 panel",
+      "历史日报 2026-12-11 · 2 个候选",
+      "阅读队列 candidate arxiv:2612.17347 · 备注 read this week"
+    ],
+    "ftlFix": "The FTL is staged at package-root locale/zh-CN/paperloop.ftl and inserted by the bare name paperloop.ftl; the old chrome://...content/locale path was the missing resource.",
+    "spikePath": "A native-backslash spike report path was also verified to write successfully.",
+    "previousXpiSha256": "2d31c0e71f3be240b8e99069efe582a335e126947d12adbd942b5481bc35ba97"
   },
   "limitations": [
-    "The activity panel and rating buttons are covered by unit tests and typecheck, not by a real Zotero screenshot.",
     "The reading queue panel is read-only; enqueue/dequeue still need a Worker/Bridge command and are not exposed in the plugin.",
-    "The new XPI was replaced by the previous XPI after the attempt so the isolated profile is back to its known state.",
-    "MenuManager/entry registration remains unresolved; the new XPI was reverted to the old XPI."
+    "The real UI screenshots were taken in the isolated Zotero instance with the new XPI; no default library was contacted.",
+    "The rating buttons submit feedback.submit with appliedToProfile=false; the profile is never changed by the UI."
   ]
 }

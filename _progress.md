@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 08:35 by dsh:lead（T0261 UI 复核） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 08:50 by dsh:lead（T0261 UI 复核完成） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261
 
 ## 目标
 
@@ -93,13 +93,15 @@
 - [x] Snapshot 增加可选 `queues {machine, reading}`；`Ledger.snapshot()` 发布机器队列与阅读队列 — 2026-12-13 by dsh:lead → `contracts/v0.1/paperloop.schema.json`、`plugin/src/contracts/paperloop.schema.json`、`worker/paperloop_worker/ledger.py`
 - [x] 工作台新增历史/阅读队列只读面板；Job 卡新增“有帮助/没帮助”评分按钮，提交 `feedback.submit`（`appliedToProfile=false`）— 2026-12-13 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`
 - [x] 测试与构建：Worker 213/213、插件 119/119、typecheck 通过、XPI `930ee26f…` 构建成功 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-activity.json`
-- [ ] 真实 Zotero 截图未取得：新 XPI 已加载但 Tools 菜单未出现入口，spike 报告路径写入失败；已恢复旧 XPI。
+- [x] 真实 Zotero 截图已取得：FTL 根 `locale/` 修复后菜单/工作台可见，见 T0261 与 `m2-plugin-menu.png`、`m2-plugin-activity-ui.png`。
 
 ## 插件真实 UI 复核（T0261）
 
-- [x] Browser Console 诊断：`Missing resource in locale zh-CN: chrome://paperloop/content/locale/zh-CN/paperloop.ftl`；把 FTL 复制到 XPI 根 `locale/` 并改 URL 重建后，Tools 菜单仍无 PaperLoop 入口。
-- [x] spike 路径：报告路径改用原生反斜杠后可写入，报告记录 1 个 paperloop tab + 独立窗口；cleanup 后不可见。
-- [ ] **阻塞**：Zotero 10 的 MenuManager/入口注册未解决，无法取得真实工作台截图；旧 XPI 已恢复，Zotero 可正常启动。
+- [x] Browser Console 定位 FTL 资源缺失：改为 XPI 根 `locale/zh-CN/paperloop.ftl`，并用 `insertFTLIfNeeded("paperloop.ftl")` 相对名加载。
+- [x] 真实 Zotero 隔离实例：Tools 菜单出现 `PaperLoop 工作台（M0 演示）`，可打开 `PaperLoop` tab。
+- [x] 真实 UI 可见：原文/双语打开按钮、`有帮助/没帮助` 评分按钮、历史日报与阅读队列（候选 + 备注）。
+- [x] 截图证据：`integration/evidence/m2-plugin-menu.png`、`integration/evidence/m2-plugin-activity-ui.png`；spike 原生路径也可写。
+- [x] 测试与构建：Worker 213/213、插件 119/119，XPI `b9418215…` 已装入隔离 profile。
 
 ## Git 基线（T0250）
 

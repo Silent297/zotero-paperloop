@@ -23,7 +23,7 @@ export interface PluginContext {
 }
 
 const MENU_ID = 'paperloop-menu-tools';
-const FTL_URL = 'chrome://paperloop/content/locale/zh-CN/paperloop.ftl';
+const FTL_URL = 'paperloop.ftl';
 const WINDOW_URL = 'chrome://paperloop/content/workbench.xhtml';
 
 let context: PluginContext | null = null;

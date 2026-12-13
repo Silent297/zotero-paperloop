@@ -53,7 +53,9 @@
 | `m2-runtime-real-flush.json` | `worker/validation/m2-runtime-real/result.json`（真实隔离运行） | 真实 daemon flush：`serve --once --flush-pipeline` 将 `job-schedule-flush-1` 推到 `ready`，复用父条目 `I66KY99J` 与附件 6/7，回读子项 3 个；默认库大小/mtime 未变 |
 | `m2-budget-result.json` | `worker/validation/m2-budget/result.json`（脚本 [m2_budget_evidence.py](../../worker/tools/m2_budget_evidence.py)） | 租约 fencing：过期/易主 owner 的 update/checkpoint 被拒，写入后不能 ready；token 12>10、cost 1.1>1、turn 超限均 failed；handler 中途取消与 builder 提前取消（合成 handler） |
 | `m2-version-result.json` | `worker/validation/m2-version/result.json`（脚本 [m2_version_evidence.py](../../worker/tools/m2_version_evidence.py)） | 常规 tick 的 arXiv+OpenAlex issue 与版本 stale：ready 双语 v1 遇 v2 → Job `degraded`、artifact `stale`；CLI `serve --openalex-json` 读回两源 |
-| `m2-plugin-activity.json` | 2026-12-13 插件 UI 构建/测试记录 | Snapshot 可选 `queues`、历史/阅读队列面板、Job 评分按钮；Worker 213/213、插件 119/119、typecheck 通过、XPI 构建成功；真实 Zotero 截图未取得（菜单入口/spike 路径失败，已恢复旧 XPI） |
+| `m2-plugin-activity.json` | 2026-12-13 插件 UI 构建/测试/实机记录 | Snapshot 可选 `queues`、历史/阅读队列面板、Job 评分按钮；Worker 213/213、插件 119/119；真实 Zotero 菜单、工作台、评分按钮与历史/队列面板已截图 |
+| `m2-plugin-menu.png` | 同一真实隔离实例 | Tools 菜单出现 `PaperLoop 工作台（M0 演示）` |
+| `m2-plugin-activity-ui.png` | 同一真实隔离实例 | 工作台底部可见评分按钮、历史日报与阅读队列 |
 
 | `m2-recovery-result.json` | `worker/validation/m2-recovery/result.json`（脚本 [m2_recovery_evidence.py](../../worker/tools/m2_recovery_evidence.py)） | M2-2c：失败→checkpoint(`scaffolding`)→retry→ready（attempt=2、ready 后清空）；重试上限 `attempts_exhausted`；预算 `time budget exceeded (1s)` |
 

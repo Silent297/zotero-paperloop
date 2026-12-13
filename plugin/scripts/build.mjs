@@ -103,6 +103,13 @@ for (const relative of staticFiles) {
   console.log(`staged   ${relative}`);
 }
 
+// Fluent files must sit in the package-root locale/<locale>/ tree; Zotero
+// registers that tree automatically and insertFTLIfNeeded() takes the bare name.
+await mkdir(path.join(staging, 'locale/zh-CN'), { recursive: true });
+await cp(path.join(root, 'content/locale/zh-CN/paperloop.ftl'),
+         path.join(staging, 'locale/zh-CN/paperloop.ftl'));
+console.log('staged   locale/zh-CN/paperloop.ftl');
+
 async function walk(dir, base = dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   const files = [];
