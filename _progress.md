@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 09:05 by dsh:lead（T0262 阅读队列操作） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 09:10 by dsh:lead（T0263 交接） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263
 
 ## 目标
 
@@ -111,6 +111,10 @@
 - [x] 测试与构建：Worker 214/214、插件 120/120，XPI `4d9b8376…` 已装入隔离 profile — 2026-12-13 by dsh:lead → `integration/evidence/m2-reading-queue.json`
 - [ ] 新加入/移出按钮未单独重截真实 UI；现有活动面板截图早于该 XPI。
 
+## 交接文档（T0263）
+
+- [x] 重写 `docs/HANDOFF_M2.md`：当前 HEAD/测试/XPI/现场边界、T0252–T0262 结果、证据索引、接手首轮、下一阶段与已知坑 — 2026-12-13 by dsh:lead → `docs/HANDOFF_M2.md`、`integration/evidence/README.md`
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -120,7 +124,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick；T0260 新增插件历史/阅读队列面板与评分反馈；T0261 修复 FTL 加载并取得真实 Zotero UI 截图。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：阅读队列入队/出队命令、真实 translator 预算与单次 HTTP 内取消、真实联网 OpenAlex tick。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-13 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick；T0260 新增插件历史/阅读队列面板与评分反馈；T0261 修复 FTL 加载并取得真实 Zotero UI 截图；T0262 加入阅读队列入队/出队命令与插件按钮；T0263 重写交接说明。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：阅读队列插件→常驻 Worker→快照的实机联验与新按钮截图、真实 translator 预算与单次 HTTP 内取消、真实联网 OpenAlex tick。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 
