@@ -24,8 +24,8 @@ class TranslationError(Exception):
         self.message = message
 
 
-def parse_translation(raw: str, expected: int) -> list[str]:
-    """Parse one-line-per-run model output, rejecting any count mismatch."""
+def split_translation_lines(raw: str) -> list[str]:
+    """Clean model output into candidate translation lines, without a count check."""
     text = raw.replace("\r\n", "\n").replace("\r", "\n").strip()
     lines: list[str] = []
     in_fence = False
@@ -41,6 +41,12 @@ def parse_translation(raw: str, expected: int) -> list[str]:
         stripped = re.sub(r"^###\s*\[\d+\]\s*", "", stripped)
         if stripped:
             lines.append(stripped)
+    return lines
+
+
+def parse_translation(raw: str, expected: int) -> list[str]:
+    """Parse one-line-per-run model output, rejecting any count mismatch."""
+    lines = split_translation_lines(raw)
     if len(lines) != expected:
         preview = "\n".join(f"{i + 1}: {value[:80]}" for i, value in enumerate(lines[:8]))
         raise TranslationError("TRANSLATION_COUNT_MISMATCH",

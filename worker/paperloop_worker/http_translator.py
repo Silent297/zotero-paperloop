@@ -15,7 +15,8 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
-from .codex_translator import build_prompt, parse_translation, TranslationError
+from .codex_translator import (build_prompt, parse_translation,
+                               split_translation_lines, TranslationError)
 
 
 class TranslationCancelled(Exception):
@@ -49,6 +50,7 @@ class OpenAIChatTranslator:
         self.chunk_size = chunk_size
         self.attempts = attempts
         self.calls = 0
+        self.joined_blocks = 0
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.total_tokens = 0
@@ -77,6 +79,9 @@ class OpenAIChatTranslator:
         lines: list[str] = []
         for start in range(0, len(blocks), self.chunk_size):
             chunk = blocks[start:start + self.chunk_size]
+            if len(chunk) == 1:
+                lines.extend(self._one_block(chunk[0], relative))
+                continue
             # One request per chunk keeps a 60-paragraph section from turning into a
             # single long completion that times out or drops lines.
             lines.extend(parse_translation(
@@ -85,6 +90,24 @@ class OpenAIChatTranslator:
             raise TranslationError("TRANSLATION_COUNT_MISMATCH",
                                    f"expected {len(blocks)} lines, got {len(lines)}")
         return lines
+
+    def _one_block(self, block: str, relative: str) -> list[str]:
+        """Translate exactly one prose run, tolerating a wrapped answer.
+
+        Some gateways wrap one long paragraph over several output lines. A prose
+        run owns exactly one Chinese line, so joining is faithful and keeps the
+        run aligned with its source; ``joinedBlocks`` in ``usage()`` keeps that
+        lossy step visible instead of hiding it. A chunk with more than one run
+        still fails on a count mismatch rather than guessing an alignment.
+        """
+        lines = split_translation_lines(self._chat(build_prompt(block, 1)))
+        if len(lines) == 1:
+            return lines
+        if not lines:
+            raise TranslationError("TRANSLATION_COUNT_MISMATCH",
+                                   f"expected 1 line, got 0 for {relative}\n{block[:120]}")
+        self.joined_blocks += 1
+        return ["".join(line.strip() for line in lines)]
 
     def _chat(self, prompt: str) -> str:
         payload = {
@@ -168,7 +191,8 @@ class OpenAIChatTranslator:
         """Token/time totals reported by the gateway; ``calls`` counts requests."""
         return {"calls": self.calls, "promptTokens": self.prompt_tokens,
                 "completionTokens": self.completion_tokens,
-                "totalTokens": self.total_tokens, "seconds": round(self.seconds, 2)}
+                "totalTokens": self.total_tokens, "seconds": round(self.seconds, 2),
+                "joinedBlocks": self.joined_blocks}
 
 
 def build_caption_prompt(captions: list[str], relative: str) -> str:

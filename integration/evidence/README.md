@@ -74,6 +74,7 @@
 | `m2-translator-cancel.json` | `worker/tests/test_http_translator.py` | T0268：阻塞 HTTP 调用的线程化取消（轮询 builder `cancel_check`）与 `TranslationCancelled → BuildCancelled`；221 测试通过（慢请求替身） |
 | `m2-translator-real.json` | `worker/tools/m2_translator_real_evidence.py` | T0268：本地网关 `group/paper-translation` 真实翻译（413 tokens / 3.24s）；`max_tokens=50` 实测 `failed`（391 > 50，retryable=false）；20 段请求在 **0.43s** 内取消；报告不含密钥 |
 | `m2-arxiv-full-real-gateway.json` | `worker/validation/m2-arxiv-full/result.json`（脚本 `m2_full_paper_evidence.py`） | T0271：真实网关整篇 21→30 页、`\zh` 83、`\zhcap` 13/13、双 checker；**40,487 tokens / 30 次调用 / 690.8s**；模型 `ustc/qwen-flash`（`group/paper-translation` 大请求超时后切换） |
+| `m2-daily-real-chain.json` | `worker/validation/m2-daily-chain/`（脚本 `m2_daily_real_chain.py`） | T0276：真实译文进入 Job（正文 49 调用 / 25,308 tokens + 标题 11 调用 / 5,211 tokens；13 节中 10 节本次新译，`\zhcap` 13/13 真实翻译）→ `pending_write` → `serve --once --flush-pipeline` 两阶段 → `ready` → 插件按附件 6/7 打开双 PDF；复用 `I66KY99J` 无重复条目、双语 PDF 字节已更新；默认库与 WAL 未变 |
 
 > 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 

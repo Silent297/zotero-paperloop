@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 16:05 by dsh:lead（T0264–T0275） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 17:52 by dsh:lead（T0264–T0276） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276
 
 ## 目标
 
@@ -134,6 +134,14 @@
 
 - [x] 重写 `docs/HANDOFF_M2.md`：基线 `1266efe`、Worker 224/224、fixtures 9/9、插件 120/120、T0264–T0273 结果、P0/P1/P2 剩余任务、首轮命令与更新后的已知坑（`-jsconsole`、网关预算/超时、OpenAlex 定向与重试、默认库 WAL）— 2026-12-13 by dsh:lead → `docs/HANDOFF_M2.md`、`_progress.md`
 
+## 真实日更全链路（T0276）
+
+- [x] 真实译文进入 Job：`m2_daily_real_chain.py build` 新建 Job，`translation_cache=True` 但构建目录全冷；正文 49 次调用 / 25,308 tokens / 342.8s，标题 11 次 / 5,211 tokens / 75.5s；13 节中 10 节本次新译（3 节复用已付费缓存），`\zhcap` 13/13 真实翻译、缓存 0 命中；21→30 页、双 checker 通过，Job 停在 `pending_write` — 2026-12-13 by dsh:lead → `worker/tools/m2_daily_real_chain.py`
+- [x] runtime flush 两阶段：`serve --once --flush-pipeline` 第 1 次 82.1s 写入成功但 `pending_write`（Zotero 10 不回数字 ID），`ids` 只读回读后第 2 次 0.93s → `ready`；复用 `I66KY99J`（itemId 5, version 23）与附件 6/7，无重复条目 — 2026-12-13 by dsh:lead → `worker/validation/m2-daily-chain/flush-1.json`、`flush-2.json`
+- [x] 插件真实打开：gate 报告 `jobFound=true`/`jobState=ready`/`bridgeKind=file`，原文与双语均 `settled=ok`（附件 6/7）；只读回读 3 个子项；默认库 `42,762,240` bytes 与 WAL `4,820,456` 均未变；gate 已关闭并恢复 prefs，Zotero 已停止 — 2026-12-13 by dsh:lead → `integration/evidence/m2-daily-real-chain.json`
+- [x] 翻译容错：`ustc/qwen-flash` 在 7 段请求上并成 4 行、长段落折成两行都会触发 `TRANSLATION_COUNT_MISMATCH`；翻译层改为单段多行合并并计入 `joinedBlocks`（多段错位仍按原契约失败），新增 2 条用例，Worker 224→226 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/http_translator.py`、`worker/tests/test_http_translator.py`
+- [x] 模型策略实测：`group/paper-translation` 在 `4_proposed` 上 600s 超时重试、20 分钟未完成；改用 `ustc/qwen-flash` + `PAPERLOOP_TRANSLATOR_CHUNK=1` 后 8 分钟完成整篇 — 2026-12-13 by dsh:lead
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -143,7 +151,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0264–T0273 完成：阅读队列实机、真实 OpenAlex 与主题过滤、定向补抓默认、真实 translator 预算/取消、工作日去重、整篇真实构建（21→30 页、40,487 tokens）。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：真实日更全链路（真实译文→Job→写回→插件打开）、按真实日期的工作日 tick、每日调度启用（需授权）、网关模型/预算策略、M2 契约遗留（错误码/stale/数字 ID/多源开关/ctex）、M2_FINAL 刷新。交接文档见 `docs/HANDOFF_M2.md`（T0275）。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-13 by dsh:lead — T0276 完成：真实译文进入 Job → `serve --once --flush-pipeline` 两阶段写回 → `ready` → 插件打开附件 6/7，P0-1 打通（默认库未变、调度仍关闭）。历史 M2 验收仍为 **Go（附条件）**。当前断点：① 真实日更还差**按真实日期的工作日 tick**，且管线只能构建已有 `source_dir`，缺 arXiv e-print 下载/解包这一步（新论文无法直接入链）；② 每日调度启用需用户单独授权（`ScheduleConfig(enabled=True)`、Bridge flush 回调、首次真实 tick/flush 观察）；③ 网关模型/预算策略（`group/paper-translation` 大请求 600s 超时、qwen 需 chunk=1、$30/3h 预算无告警）；④ M2 契约遗留（错误码/stale/数字 ID/多源开关/ctex）；⑤ `M2_FINAL_ACCEPTANCE.md` §3 数字与 §5 多源描述待刷新。交接文档 `docs/HANDOFF_M2.md` 已同步 P0-1。本节为当前断点，早期记录保留供追溯。
 
 ## 已知坑
 

@@ -69,6 +69,29 @@ class HttpTranslatorTests(unittest.TestCase):
                 OpenAIChatTranslator(base_url="http://local/v1", model="m")(dump, "sections/x.tex")
         self.assertEqual(caught.exception.code, "TRANSLATION_COUNT_MISMATCH")
 
+    def test_single_run_wrapped_by_the_gateway_is_joined_not_misaligned(self):
+        nl = chr(10)
+        body = json.dumps({"choices": [{"message": {"content":
+                                                   "前半段，" + nl + "后半段。" + nl}}]}).encode("utf-8")
+        dump = "### [1] L1-3" + nl + "A long paragraph." + nl
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)):
+            translator = OpenAIChatTranslator(base_url="http://local/v1", model="m",
+                                              chunk_size=1)
+            self.assertEqual(translator(dump, "sections/long.tex"), ["前半段，后半段。"])
+        self.assertEqual(translator.usage()["joinedBlocks"], 1)
+
+    def test_single_run_with_no_output_still_fails(self):
+        nl = chr(10)
+        body = json.dumps({"choices": [{"message": {"content": nl + nl}}]}).encode("utf-8")
+        dump = "### [1] L1-3" + nl + "A long paragraph." + nl
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)):
+            with self.assertRaises(TranslationError) as caught:
+                OpenAIChatTranslator(base_url="http://local/v1", model="m",
+                                     chunk_size=1)(dump, "sections/long.tex")
+        self.assertEqual(caught.exception.code, "TRANSLATION_COUNT_MISMATCH")
+
     def test_usage_totals_come_from_the_gateway(self):
         body = json.dumps({
             "choices": [{"message": {"content": "中文一\\n"}}],

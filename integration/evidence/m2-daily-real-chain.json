@@ -1,0 +1,239 @@
+{
+  "task": "T0276 real daily chain: real translations inside a Job -> runtime flush -> plugin opens both PDFs",
+  "generatedAt": "2026-12-13T17:46:20+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "jobId": "job-e833e6e0fda745ab887ccfb95a51b3c4",
+  "candidateId": "arxiv:2612.17347",
+  "scope": [
+    "live-demo",
+    "GQ8niRhtqV07"
+  ],
+  "gateway": {
+    "baseUrl": "http://127.0.0.1:3425/v1",
+    "model": "ustc/qwen-flash",
+    "chunkSize": 1
+  },
+  "translation": {
+    "prose": {
+      "calls": 49,
+      "promptTokens": 14211,
+      "completionTokens": 11097,
+      "totalTokens": 25308,
+      "seconds": 342.77,
+      "joinedBlocks": 1
+    },
+    "captions": {
+      "calls": 11,
+      "promptTokens": 2661,
+      "completionTokens": 2550,
+      "totalTokens": 5211,
+      "seconds": 75.52,
+      "joinedBlocks": 0
+    },
+    "sections": 13,
+    "cacheHits": 3,
+    "cacheMisses": 10,
+    "cachedSections": [
+      "sections/1_introduction.tex",
+      "sections/4_proposed.tex",
+      "sections/5_experiments.tex"
+    ],
+    "note": "3 of 13 files were translated by the aborted group/paper-translation attempts and reused from the on-disk cache; the other 10 files plus all 13 captions were translated by this run."
+  },
+  "job": {
+    "state": "ready",
+    "stage": "ready",
+    "cost": {
+      "tokens": 25308,
+      "turns": 4
+    },
+    "artifacts": [
+      {
+        "role": "original_pdf",
+        "status": "ready",
+        "bytes": 7274673,
+        "sha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7",
+        "pages": {
+          "bilingual": null,
+          "original": 21
+        },
+        "attachmentId": 6,
+        "attachmentKey": "QI3K8R9B",
+        "checker": {
+          "counts": null,
+          "englishIntact": null,
+          "pagesSource": 21,
+          "pagesBilingual": null,
+          "captions": null
+        }
+      },
+      {
+        "role": "bilingual_pdf",
+        "status": "ready",
+        "bytes": 8081913,
+        "sha256": "6497996dff2594b880f9121fb79776c9090ae3c72e292eb5e4dbc9a69e44c3f1",
+        "pages": {
+          "bilingual": 30,
+          "original": null
+        },
+        "attachmentId": 7,
+        "attachmentKey": "QQ9CVS8I",
+        "checker": {
+          "counts": true,
+          "englishIntact": true,
+          "pagesSource": 21,
+          "pagesBilingual": 30,
+          "captions": {
+            "cache": {
+              "hit": 0,
+              "miss": 11
+            },
+            "insertable": 13,
+            "inserted": 13,
+            "provided": 13,
+            "required": 13,
+            "translated": true,
+            "unsupported": []
+          }
+        }
+      }
+    ]
+  },
+  "flush": {
+    "pass1": {
+      "state": "pending_write",
+      "reason": "other",
+      "seconds": 82.11,
+      "command": [
+        "worker.paperloop_worker",
+        "serve",
+        "--once",
+        "--root",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\bridge",
+        "--ledger",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\ledger.sqlite3",
+        "--state",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\scheduler-state.json",
+        "--status",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\runtime-status.json",
+        "--log",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\runtime.jsonl",
+        "--flush-pipeline",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\pipeline.json",
+        "--profile-id",
+        "live-demo",
+        "--server-id",
+        "GQ8niRhtqV07",
+        "--authorization-timeout",
+        "240.0"
+      ]
+    },
+    "pass2": {
+      "state": "ready",
+      "reason": null,
+      "seconds": 0.93,
+      "command": [
+        "worker.paperloop_worker",
+        "serve",
+        "--once",
+        "--root",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\bridge",
+        "--ledger",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\ledger.sqlite3",
+        "--state",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\scheduler-state.json",
+        "--status",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\runtime-status.json",
+        "--log",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\runtime.jsonl",
+        "--flush-pipeline",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\pipeline.json",
+        "--profile-id",
+        "live-demo",
+        "--server-id",
+        "GQ8niRhtqV07",
+        "--authorization-timeout",
+        "240.0",
+        "--resolve-ids",
+        "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-daily-chain\\ids.json"
+      ]
+    },
+    "whyTwoPasses": "Zotero 10's local API does not return numeric item ids, so the first committed write leaves the Job pending_write until the read-only readback maps keys to ids for the second pass."
+  },
+  "numericIds": {
+    "I66KY99J": 5,
+    "QQ9CVS8I": 7,
+    "QI3K8R9B": 6
+  },
+  "resultItem": {
+    "deleted": false,
+    "exists": true,
+    "itemId": 5,
+    "itemKey": "I66KY99J",
+    "itemType": "journalArticle",
+    "libraryId": 0,
+    "serverId": "GQ8niRhtqV07",
+    "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+    "version": 23
+  },
+  "plugin": {
+    "jobFound": true,
+    "jobState": "ready",
+    "bridgeKind": "file",
+    "reads": {
+      "original_pdf": {
+        "settled": "ok",
+        "openedKeys": [
+          "job-e833e6e0fda745ab887ccfb95a51b3c4:original_pdf:6"
+        ],
+        "notice": "info"
+      },
+      "bilingual_pdf": {
+        "settled": "ok",
+        "openedKeys": [
+          "job-e833e6e0fda745ab887ccfb95a51b3c4:bilingual_pdf:7"
+        ],
+        "notice": "info"
+      }
+    },
+    "readerTabs": []
+  },
+  "readback": {
+    "parentKey": "I66KY99J",
+    "children": 3,
+    "childTypes": [
+      "attachment",
+      "note"
+    ],
+    "attachmentKeys": [
+      "8VRN3PPT",
+      "QI3K8R9B",
+      "QQ9CVS8I"
+    ]
+  },
+  "defaultLibrary": {
+    "bytes": 42762240,
+    "mtimeLocal": "2026-12-09T23:31:16",
+    "walBytes": 4820456,
+    "walMtimeLocal": "2026-12-13T12:16:04",
+    "untouched": true
+  },
+  "checks": {
+    "worker": "226/226 OK (2026-12-13 17:52)",
+    "fixtures": "9/9 PASS",
+    "plugin": "120/120 pass"
+  },
+  "findings": [
+    "ustc/qwen-flash merges prose runs: 7 runs -> 4 lines at chunk=8 (TRANSLATION_COUNT_MISMATCH, retryable), so the run uses chunk=1.",
+    "The same gateway wraps one long paragraph over two lines; the translator now joins a single-run wrap back into one line and counts it (joinedBlocks=1).",
+    "group/paper-translation stalled >20 min on sections/4_proposed.tex (600 s timeouts with retries) and was abandoned.",
+    "The write reused the canonical parent I66KY99J and attachments 6/7 instead of creating duplicates; the bilingual bytes differ from the earlier build."
+  ],
+  "limitations": [
+    "Only one paper and one isolated instance; this is a chain proof, not a scheduler-enabled daily run.",
+    "Zotero is left stopped and the gate probe is disarmed; the scheduled timer is still off.",
+    "Reader tab probing still returns [] on Zotero 10 (known), so the proof is the opened attachment ids."
+  ],
+  "noSecrets": true,
+  "noZoteroContactOutsideIsolated": true
+}
