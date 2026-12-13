@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 09:10 by dsh:lead（T0263 交接） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 12:55 by dsh:lead（T0264–T0267 复测与修复） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267
 
 ## 目标
 
@@ -115,6 +115,15 @@
 
 - [x] 重写 `docs/HANDOFF_M2.md`：当前 HEAD/测试/XPI/现场边界、T0252–T0262 结果、证据索引、接手首轮、下一阶段与已知坑 — 2026-12-13 by dsh:lead → `docs/HANDOFF_M2.md`、`integration/evidence/README.md`
 
+## 接手复测与 M2 后修复（T0264–T0267）
+
+- [x] T0264 阅读队列实机联验：真实插件按钮入队/出队，常驻 Worker 2 秒内 ACK（`added=true` / `removed=true`），快照与 UI 队列 1→2→1；补“加入阅读队列”“移出”真实截图 — 2026-12-13 by dsh:lead → `integration/evidence/m2-reading-queue-live.json`、`m2-queue-two-items.png`、`m2-queue-after-dequeue.png`、`m2-add-to-reading-queue.png`
+- [x] T0265 真实 OpenAlex tick：双源 issue 创建、同日重放幂等；发现 OpenAlex 只按日期取全库，候选全是天文观测记录 — 2026-12-13 by dsh:lead → `integration/evidence/m2-openalex-topic-filter.json`
+- [x] T0267 修复 OpenAlex 主题过滤：arXiv 分类映射 OpenAlex subfield、无过滤抓取直接拒绝、profile 多分类用 OR；Worker 217/217、fixtures 9/9；真实 tick 候选回到 CS/AI — 2026-12-13 by dsh:lead → `worker/paperloop_worker/multi_source.py`、`integration/evidence/m2-openalex-topic-filter.json`
+- [x] T0266 插件重启不加载：根因是 `-jsconsole` 启动时序（AddonManager 激活晚于 `Zotero.Plugins.init`）；普通启动两次均记录 `bootstrap startup` 与 `register main window`，补载脚本保留为 console 会话兜底 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-load-rootcause.json`
+- [ ] T0266 上游反馈：是否把 `-jsconsole` 下的插件加载时序问题报给 Zotero（未做，需用户决定）
+- [ ] 默认库 WAL：09:25 与 12:16 两次误连使 WAL 393KB→4.8MB；用户选择保持现状，主库未改 — 2026-12-13 by dsh:lead（见已知坑）
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -124,7 +133,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick；T0260 新增插件历史/阅读队列面板与评分反馈；T0261 修复 FTL 加载并取得真实 Zotero UI 截图；T0262 加入阅读队列入队/出队命令与插件按钮；T0263 重写交接说明。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：阅读队列插件→常驻 Worker→快照的实机联验与新按钮截图、真实 translator 预算与单次 HTTP 内取消、真实联网 OpenAlex tick。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-13 by dsh:lead — 接手复测完成 T0264–T0267：阅读队列入队/出队实机联验并补真实截图；真实 OpenAlex tick 发现并修复主题过滤（候选从天文记录回到 CS/AI）；插件重启不加载定位为 `-jsconsole` 启动时序，普通启动两次验证可加载。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：真实 translator 预算与单次 HTTP 内取消、工作日双源跨源去重、`-jsconsole` 会话需补载脚本、默认库 WAL 按用户选择保持现状。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 
@@ -137,3 +146,6 @@
 - Zotero 的 Windows 文件 API 只接受原生反斜杠，混用 `/` 会 `NS_ERROR_FILE_UNRECOGNIZED_PATH`；插件的 `FileBridge` 已统一规范化，改路径拼接时别绕开它。
 - 把 XPI 放进 `profile/extensions/` 不会被新版 Zotero 自动安装；必须按已安装条目的完整字段写 `extensions.json`（`worker/tools/m2_install_plugin.py` 从 M0 条目克隆）。
 - 隔离实例的 `prefs.js` 要在 Zotero 完全退出后再改，否则会被退出时的事务覆盖；插件读 `extensions.zotero.paperloop.*`。
+- **`-jsconsole` 会打乱插件加载时序**：Zotero 10 在该 flag 下 `Zotero.Plugins.init()` 可能在 AddonManager 激活插件之前执行，导致 PaperLoop 不启动；普通启动可稳定加载（两次重启已验证）。诊断时用 `-ZoteroDebugText` + stdout 重定向查 `Calling bootstrap method 'startup'`。
+- **新建 Zotero profile 的 `user.js` 必须用双反斜杠**：`user_pref("extensions.zotero.dataDir", "C:\\...")`。单反斜杠会解析失败并回落到默认库；启动前先在生成的 `prefs.js` 核对 `extensions.zotero.dataDir`。
+- **默认库只应读元数据**：本项目两次误连（09:25 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效）使默认库 WAL 从 393KB 涨到 4.8MB（主库未变）。用户选择保持现状；后续不要启动 dataDir 未验证的实例。

@@ -1,0 +1,47 @@
+{
+  "task": "T0266 plugin load root cause",
+  "generatedAt": "2026-12-13T12:50:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "rootCause": "The plugin was being launched with Zotero's -jsconsole flag. That debug console changes startup ordering: Zotero.Plugins.init() checks addon.isActive before AddonManager has activated the externally registered addon, so it skips the plugin's bootstrap startup. A normal launch (no -jsconsole) activates the addon before that check and the plugin starts every time.",
+  "normalLaunchVerification": [
+    {
+      "at": "2026-12-13T12:43+08:00",
+      "command": "zotero.exe -profile \"integration/zotero-m1/profile\" -no-remote -ZoteroDebugText (stdout redirected)",
+      "log": "zotero-stdout.txt",
+      "excerpt": [
+        "Calling bootstrap method 'startup' for plugin paperloop@local version 0.0.0 with reason APP_STARTUP",
+        "PaperLoop lifecycle #1: startup begin",
+        "PaperLoop 0.0.0 startup (rootURI=jar:file:///.../paperloop%40local.xpi!/)",
+        "PaperLoop lifecycle #2: startup complete",
+        "PaperLoop lifecycle #3: startup found an existing main window",
+        "PaperLoop lifecycle #4: register main window (source=startup)"
+      ]
+    },
+    {
+      "at": "2026-12-13T12:45+08:00",
+      "command": "same normal launch after CloseMainWindow, second run",
+      "log": "zotero-stdout-2.txt",
+      "excerpt": [
+        "Calling bootstrap method 'startup' for plugin paperloop@local version 0.0.0 with reason APP_STARTUP",
+        "PaperLoop lifecycle #2: startup complete",
+        "PaperLoop lifecycle #4: register main window (source=startup)"
+      ]
+    }
+  ],
+  "whyEarlierAttemptsFailed": [
+    "Every failing launch in this round used -jsconsole (09:53, 09:55, 09:58, 10:07, 10:37, 12:40).",
+    "AddonManager still reported paperloop@local as isActive=true, isCompatible=true, app-profile; addonStartup.json.lz4 contained enabled=true with lastModifiedTime equal to the XPI mtime.",
+    "Manual loadSubScript + PaperLoopPlugin.startup() always worked, which is why the recovery scripts succeeded.",
+    "The formal Plugins Manager UI install at 12:39 rewrote extensions.json, but the immediate test launch still used -jsconsole and still failed; the next normal launch started the plugin."
+  ],
+  "fix": {
+    "operational": "Launch the isolated Zotero without -jsconsole. The launch script defaults to normal mode; only debugging sessions should add the console.",
+    "fallback": "plugin-ensure.js / ensure-plugin.ps1 remain available to load and open the workbench when a console session is unavoidable.",
+    "files": ["integration/zotero-m1/data/reading-queue-live/launch-isolated.ps1", "integration/zotero-m1/data/reading-queue-live/launch-debug.ps1", "integration/zotero-m1/data/reading-queue-live/plugin-ensure.js"]
+  },
+  "safety": {
+    "defaultDbMain": {"length": 42762240, "lastWriteTimeUtc": "2026-12-09T15:31:16.6822641Z", "changed": false},
+    "defaultDbWal": {"length": 4820456, "lastWriteTimeUtc": "2026-12-13T04:16:04.1724146Z", "note": "unchanged since the 12:16 incident; these launches used the isolated data dir and the isolated WAL was checkpointed to 0 on clean close"}
+  },
+  "noSecrets": true
+}

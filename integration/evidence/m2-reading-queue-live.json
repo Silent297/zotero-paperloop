@@ -1,0 +1,142 @@
+{
+  "task": "T0264/T0266 plugin-to-resident-worker reading queue live check and plugin load recovery",
+  "generatedAt": "2026-12-13T10:42:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "environment": {
+    "zoteroVersion": "10.0.10",
+    "profile": "integration/zotero-m1/profile",
+    "dataDir": "integration/zotero-m1/data",
+    "serverId": "GQ8niRhtqV07",
+    "xpiSha256": "4d9b8376841b756243b1c617263f5b055b578b8d55ba3e9589edd3ef4831df95",
+    "bridgeRoot": "worker/validation/m2-pipeline/bridge",
+    "ledger": "worker/validation/m2-pipeline/ledger.sqlite3",
+    "workerCommand": "python -B -m worker.paperloop_worker serve --root worker/validation/m2-pipeline/bridge --ledger worker/validation/m2-pipeline/ledger.sqlite3 --interval 2 (state/lock/status/log under integration/zotero-m1/data/reading-queue-live)",
+    "scheduleEnabled": false
+  },
+  "tests": {
+    "worker": "214/214 OK (ran 2026-12-13 09:24, 64.792s)",
+    "fixtures": "9/9 PASS",
+    "plugin": "120/120 pass, 0 fail, typecheck included (npm test)"
+  },
+  "baselineQueue": [
+    {"position": 1, "targetKind": "candidate", "targetId": "arxiv:2612.17347", "addedAt": "2026-12-12T06:18:54.405884+00:00", "note": "read this week"}
+  ],
+  "steps": [
+    {
+      "at": "2026-12-13T09:44:35+08:00",
+      "action": "Select candidate arxiv:2612.17336 in the real workbench",
+      "method": "DOM click on the mounted workbench candidate card (real click handler)",
+      "result": "detail panel switched to 'Agentic Video Motion Editing with Point Tracks'",
+      "screenshot": "33-candidate2-selected.png"
+    },
+    {
+      "at": "2026-12-13T09:44:36+08:00",
+      "action": "Click '加入阅读队列' (plugin button)",
+      "pluginProducer": "paperloop-plugin/0.0.0",
+      "commandFile": "worker/validation/m2-pipeline/bridge/commands/outbox/req-mxl6l1cl-1.json",
+      "command": {
+        "name": "reading.enqueue",
+        "idempotencyKey": "reading.enqueue:candidate:arxiv:2612.17336",
+        "payload": {"kind": "candidate", "target": "arxiv:2612.17336", "note": null},
+        "profileId": "live-demo",
+        "serverId": null
+      }
+    },
+    {
+      "at": "2026-12-13T01:44:37.721341+00:00",
+      "action": "Resident Worker poll",
+      "ack": {"requestId": "req-mxl6l1cl-1", "status": "completed", "duplicate": false, "payload": {"kind": "candidate", "target": "arxiv:2612.17336", "position": 2, "added": true}},
+      "source": "runtime.log at 2026-12-13T01:44:37.721341+00:00 and ledger requests table"
+    },
+    {
+      "at": "2026-12-13T01:44:37.731728+00:00",
+      "action": "Worker publishes snapshot",
+      "seq": 23,
+      "queuesReading": [
+        {"position": 1, "targetKind": "candidate", "targetId": "arxiv:2612.17347", "note": "read this week"},
+        {"position": 2, "targetKind": "candidate", "targetId": "arxiv:2612.17336", "note": null}
+      ]
+    },
+    {
+      "at": "2026-12-13T09:47+08:00",
+      "action": "Click '重新对照快照' in the real workbench",
+      "result": "reading queue panel rendered two rows, each with a 移出 button",
+      "screenshot": "39-queue-two-items.png"
+    },
+    {
+      "at": "2026-12-13T10:37:34Z",
+      "action": "Plugin load recovery (see pluginLoadFailure.recovery)",
+      "result": "menuBefore=false -> startup=ok -> menuAfter=true -> workbench tab opened",
+      "statusFile": "plugin-ensure.json"
+    },
+    {
+      "at": "2026-12-13T10:38:04+08:00",
+      "action": "Click '移出' on the row for arxiv:2612.17336 (real button, DOM click)",
+      "pluginProducer": "paperloop-plugin/0.0.0",
+      "commandFile": "worker/validation/m2-pipeline/bridge/commands/outbox/req-mxl8hslr-1.json",
+      "command": {
+        "name": "reading.dequeue",
+        "idempotencyKey": "reading.dequeue:candidate:arxiv:2612.17336",
+        "payload": {"kind": "candidate", "target": "arxiv:2612.17336", "note": null}
+      }
+    },
+    {
+      "at": "2026-12-13T02:38:05.053582+00:00",
+      "action": "Resident Worker poll",
+      "ack": {"requestId": "req-mxl8hslr-1", "status": "completed", "duplicate": false, "payload": {"kind": "candidate", "target": "arxiv:2612.17336", "removed": true}}
+    },
+    {
+      "at": "2026-12-13T10:38+08:00",
+      "action": "Refresh and verify the queue panel",
+      "result": "reading queue shows only the baseline candidate arxiv:2612.17347 with note 'read this week'",
+      "screenshot": "82-queue-after-dequeue.png"
+    }
+  ],
+  "screenshots": [
+    {"file": "21-workbench-tab.png", "sha256": "c73b61ee48e86bb9443313e748e01dad694759975cceee6a7c93bb530656cf42", "note": "workbench tab open via Tools menu"},
+    {"file": "33-candidate2-selected.png", "sha256": "67a63cbde358e479521823c972aac06860b3e9228ac2334ef5c82aa855efb817", "note": "second candidate selected"},
+    {"file": "39-queue-two-items.png", "sha256": "a8d17f183b92a350a08019a5187d6999e5c6f1874957260caac502c263714e70", "note": "queue with baseline + enqueued candidate and 移出 buttons"},
+    {"file": "82-queue-after-dequeue.png", "sha256": "f6463acfadb41daddf43d585fbf29848b7e6355f4521197310735ce52b11a7d1", "note": "queue back to one row after dequeue"},
+    {"file": "83-add-button.png", "sha256": "47216cc9833056ae283d4f3f82edd7469d4fb9c528adb9ef26a27b5b4318bf58", "note": "candidate detail showing the new 加入阅读队列 button next to 生成双语 PDF 并入库 / 只入库原文"}
+  ],
+  "pluginLoadFailure": {
+    "summary": "Resolved: the addon is registered and active. The failures came from launching Zotero with -jsconsole; that console changes startup ordering so Zotero.Plugins.init() skips the addon before AddonManager activates it. Normal launches load the plugin (two consecutive restarts verified). See plugin-load-rootcause.json.",
+    "resolution": {
+      "rootCause": "-jsconsole launch flag",
+      "normalLaunchLog1": "zotero-stdout.txt: Calling bootstrap method 'startup' ... APP_STARTUP; PaperLoop lifecycle #2 startup complete; #4 register main window",
+      "normalLaunchLog2": "zotero-stdout-2.txt: same startup sequence after a clean restart",
+      "fix": "launch without -jsconsole; keep plugin-ensure.js only as a fallback for console sessions"
+    },
+    "evidence": [
+      "AddonManager.getAddonByID('paperloop@local') -> isActive=true, userDisabled=false, appDisabled=false, softDisabled=false, isCompatible=true, location='app-profile' (screenshot 59-addon-props.png).",
+      "addonStartup.json.lz4 (mozLz4) contains the addon with enabled=true and lastModifiedTime equal to the XPI mtime, so the startup cache is not stale.",
+      "Zotero.Plugins.getAllPluginIDs() lists paperloop@local, but the Tools menu contains no PaperLoop node and document.getElementById('paperloop-menu-open') is null (screenshots 54, 77, 78).",
+      "The plugin code itself is healthy: loading content/paperloop.js into a scope and calling PaperLoopPlugin.startup() succeeds and registers the menu (screenshot 67).",
+      "The same XPI in the M0 profile with the previous XPI build did start (FTL warnings), and the new XPI in M0 also fails to start, so the trigger is the current package, not only the m1 profile."
+    ],
+    "recovery": {
+      "files": ["plugin-ensure.js", "ensure-plugin.ps1", "console-send-bottom.ps1"],
+      "method": "After Zotero starts, the Browser Console runs plugin-ensure.js: it checks for the menu and paperloop tabs, and if missing registers the chrome package, loads the bundle from the profile XPI, calls startup and openFromMenu, then writes plugin-ensure.json.",
+      "verified": "2026-12-13T02:37:34Z: menuBefore=false, tabsBefore=0, chrome=ok, startup=ok, menuAfter=true, opened='1 attempts', workbenchHost='tab', tabsAfter=1",
+      "statusFile": "plugin-ensure.json",
+      "statusSha256": "2d2b06d6c4d0d5e0106dabdeba6be5a068d52cc8546a6ba6b00a9fe899d6735f",
+      "caveat": "This is a launch-time workaround, not a root-cause fix. It needs a Browser Console session and therefore an automation-friendly launch; it is not what a normal user gets by opening Zotero."
+    },
+    "openQuestions": [
+      "Whether installing through the Add-ons Manager UI (about:addons install-from-file) produces a registration that Zotero.Plugins.init loads on every start; an AddonManager API install attempt stalled with extensions.pendingOperations=true and blocked the main thread.",
+      "Whether Zotero.Plugins.init() runs before AddonManager activates this addon and whether any observer should compensate; Zotero.Plugins source only loads addons whose addon.isActive is true at init time."
+    ]
+  },
+  "limitations": [
+    "Dequeue is now proven end-to-end through the real plugin button, but the click was delivered through the mounted DOM handler, not a pixel click.",
+    "The plugin now starts on normal launches; the queue capture session was started with -jsconsole and used the recovery snippet, but it exercises the same plugin handlers. A separate normal-launch smoke test covers startup.",
+    "The workbench health line still reads 'Zotero 可达：否；授权：unknown'; the queue path does not depend on the local API."
+  ],
+  "sessionIncident": {
+    "what": "Two accidental default-library opens in this session. (1) 2026-12-13 09:25: the first isolated launch used an unquoted -profile path containing spaces, so Zotero fell back to the default profile for about one minute. (2) 12:16: a throwaway fresh profile had a user.js with single-backslash Windows paths, so extensions.zotero.dataDir was not applied and Zotero used C:/Users/35150/Zotero for about one minute.",
+    "defaultDbMain": {"length": 42762240, "lastWriteTimeUtc": "2026-12-09T15:31:16.6822641Z", "changed": false},
+    "defaultDbWal": {"length": 4820456, "lastWriteTimeUtc": "2026-12-13T04:16:04.1724146Z", "note": "393,536 bytes after the 09:25 incident, 4,820,456 after the 12:16 incident; main DB file, fulltext.sqlite and the default profile prefs/extensions were untouched."},
+    "followUp": "The user chose to leave the default library as is. No further default-library access was made; the isolated WAL was checkpointed to 0 on clean close and the final checks kept the default WAL at 4,820,456 bytes."
+  },
+  "noSecrets": true
+}

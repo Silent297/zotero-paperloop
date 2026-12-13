@@ -63,6 +63,12 @@
 | `m2-multi-source-result.json` | `worker/validation/m2-multi-source/result.json`（脚本 [m2_multi_source_evidence.py](../../worker/tools/m2_multi_source_evidence.py)） | M2-3：真实 OpenAlex 抓取 5 条；同 DOI 跨源合并为 1 条（`matchedOn=doi`，arXiv 优先）；两源候选均通过 v0.1 校验；v1→v2 使 artifact `stale`、Job `degraded` |
 
 | `m2-history-result.json` | `worker/validation/m2-history/result.json`（脚本 [m2_history_evidence.py](../../worker/tools/m2_history_evidence.py)） | M2-4：两个真实 ledger 的历史（快照哈希一致）；机器队列 2 Job / 阅读队列 1 项；submit 不改画像；显式应用 `profile-v1 → profile-v1+fb-m2-4` 且 topics 未变 |
+| `m2-reading-queue-live.json` | `integration/zotero-m1/data/reading-queue-live/evidence.json` | T0264：真实插件按钮写出 `reading.enqueue`/`reading.dequeue`，常驻 Worker ACK（`added=true`/`removed=true`），快照与 UI 队列 1→2→1；含截图哈希与限制 |
+| `m2-queue-two-items.png` | 同上 | 阅读队列面板两项（基线 + 新入队），每行带“移出” |
+| `m2-queue-after-dequeue.png` | 同上 | 出队后队列回到基线一项 |
+| `m2-add-to-reading-queue.png` | 同上 | 候选详情的“加入阅读队列”按钮（与“生成双语 PDF 并入库/只入库原文”并列） |
+| `m2-plugin-load-rootcause.json` | `integration/zotero-m1/data/reading-queue-live/plugin-load-rootcause.json` | T0266：根因是 `-jsconsole` 启动时序；普通启动两次均记录 `bootstrap startup` 与 `register main window`；补载脚本仅作 console 会话兜底 |
+| `m2-openalex-topic-filter.json` | `integration/zotero-m1/data/openalex-live-fixed/evidence.json` | T0267：按 arXiv 分类映射 OpenAlex subfield、无过滤抓取拒绝、profile 多分类 OR；217 测试与真实 tick 复跑 |
 
 > 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 

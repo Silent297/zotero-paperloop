@@ -1,0 +1,70 @@
+{
+  "task": "T0267 fix OpenAlex topic filtering",
+  "generatedAt": "2026-12-13T10:52:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "problem": {
+    "observed": "The live tick on 2026-12-13 returned 20 OpenAlex works unrelated to cs.AI (astronomy observation records, sourceId 'Physics and Astronomy'), all scored 0 / D / gatePassed=false.",
+    "cause": "worker/paperloop_worker/multi_source.py fetch_openalex built the URL with only from_publication_date/to_publication_date/per-page/sort, so every work published that day was eligible."
+  },
+  "fix": {
+    "files": [
+      "worker/paperloop_worker/multi_source.py",
+      "worker/paperloop_worker/__main__.py",
+      "worker/tests/test_multi_source.py",
+      "worker/tools/m2_multi_source_evidence.py"
+    ],
+    "design": [
+      "New openalex_topic_filter(category, topic_filter, categories) maps arXiv categories to verified OpenAlex subfields (cs.AI/cs.LG/cs.CL -> 1702, cs.CV -> 1707, cs.IR/cs.DB -> 1710, cs.DC/cs.NI -> 1705, cs.SE/cs.PL -> 1712, cs.HC -> 1709, cs.DS -> 1703, cs.AR -> 1708, cs.GR -> 1704, cs.MM -> 1711).",
+      "Any unmapped category falls back to the Computer Science field (17), never to all of OpenAlex.",
+      "A fetch without category, categories or an explicit topic_filter now raises ValueError, so an unfiltered day cannot be requested by accident.",
+      "A profile with several categories is covered with an OR over subfields (for example primary_topic.subfield.id:1702|1707); serve --openalex passes the profile categories.",
+      "An explicit topic_filter still wins for callers that need a custom filter."
+    ],
+    "verifiedIds": "https://api.openalex.org/subfields/1702 -> Artificial Intelligence; /fields/17 -> Computer Science; subfields of field 17 enumerated on 2026-12-13."
+  },
+  "tests": {
+    "worker": "217 tests OK (214 before, 3 new: unfiltered fetch refused, category mapping/fallback, profile category union)",
+    "fixtures": "9/9 PASS"
+  },
+  "liveReruns": [
+    {
+      "name": "openalex-live-fixed",
+      "command": "serve --once --enable-schedule --openalex --category cs.AI (no profile)",
+      "issue": "issue-2026-12-13-live-openalex-fixed-55006161",
+      "result": "20 candidates, all Computer Science works (federated learning, backdoors, wav2vec, GNN); scores 0 because no scoring profile was supplied"
+    },
+    {
+      "name": "openalex-live-profile",
+      "command": "same plus --profile worker/validation/m2-profile.json",
+      "issue": "issue-2026-12-13-live-demo-d970d8c9",
+      "result": "scores restored (27, 22, 10, 17, 17 ...), grades D, gatePassed false against minTotal 40"
+    },
+    {
+      "name": "openalex-live-union",
+      "command": "same with the live-demo profile covering cs.AI + cs.CV",
+      "issue": "issue-2026-12-13-live-demo-7f973b2d",
+      "sources": [["arxiv", "ok"], ["openalex", "ok"]],
+      "candidates": 20,
+      "bySource": {"arxiv": 11, "openalex": 9},
+      "grades": {"D": 18, "C": 2},
+      "gatePassed": {"false": 18, "true": 2},
+      "duplicate": "none on this day; no cross-source overlap to merge"
+    }
+  ],
+  "urlCheck": "fetch_openalex('2026-12-13', category='cs.AI', categories=('cs.AI','cs.CV')) -> https://api.openalex.org/works?filter=from_publication_date:2026-12-13,to_publication_date:2026-12-13,primary_topic.subfield.id:1702|1707&per-page=25&sort=publication_date",
+  "beforeAfter": {
+    "before": "20 astronomy observation records, sourceId 'Physics and Astronomy', all 0 / D / gate false",
+    "after": "Computer Science works inside the requested topic, scores non-zero with a profile, 2 candidates passed the gate in the union run"
+  },
+  "limitations": [
+    "The category map covers the common cs.* categories; unmapped ones use the broader Computer Science field.",
+    "Cross-source dedupe still has no live overlap to exercise; the earlier m2-multi-source evidence covers DOI merging.",
+    "No API key was used, so OpenAlex polite-pool limits still apply.",
+    "Subfield ids were verified against the live API on 2026-12-13; a future OpenAlex taxonomy change would need a re-check."
+  ],
+  "safety": {
+    "zoteroWrites": "none; every run used flush_not_configured and an isolated ledger under integration/zotero-m1/data",
+    "defaultDb": {"main": {"length": 42762240, "lastWriteTimeUtc": "2026-12-09T15:31:16.6822641Z", "changed": false}}
+  },
+  "noSecrets": true
+}
