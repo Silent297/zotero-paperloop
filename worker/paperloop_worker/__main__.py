@@ -103,12 +103,14 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--profile", type=Path, help="Scoring profile JSON")
     serve.add_argument("--max-candidates", type=int, default=20)
     serve.add_argument("--openalex", action="store_true",
-                       help="Merge one OpenAlex day into each tick (default: arXiv only)")
+                       help="Enrich each tick with OpenAlex (default: by the tick's arXiv ids)")
     serve.add_argument("--openalex-per-page", type=int, default=25)
     serve.add_argument("--openalex-json", type=Path,
                        help="Offline OpenAlex works payload; mutually exclusive with --openalex")
     serve.add_argument("--openalex-targeted", action="store_true",
-                       help="Fetch OpenAlex by this tick's arXiv ids instead of a day dump")
+                       help="Explicit targeted enrichment (the default when --openalex is set)")
+    serve.add_argument("--openalex-day-dump", action="store_true",
+                       help="Use the legacy day dump instead of targeted arXiv-id enrichment")
     serve.add_argument("--xml", type=Path, help="Offline arXiv Atom fixture; omit to fetch arXiv")
     serve.add_argument("--flush-pipeline", type=Path,
                        help="JSON pipeline config used to flush pending writes")
@@ -211,19 +213,16 @@ def main(argv: list[str] | None = None) -> int:
                     parser.error("--openalex and --openalex-json are mutually exclusive")
                 if args.openalex_targeted and args.openalex_json:
                     parser.error("--openalex-targeted and --openalex-json are mutually exclusive")
-                if args.openalex_targeted:
-                    from .multi_source import fetch_openalex_for_arxiv
-
-                    def targeted(day: str):
-                        return fetch_openalex_for_arxiv([entry.arxiv_id for entry in fetch(day)])
-
-                    extra_fetches = (("openalex", targeted),)
-                elif args.openalex_json:
+                if args.openalex_day_dump and args.openalex_json:
+                    parser.error("--openalex-day-dump and --openalex-json are mutually exclusive")
+                if args.openalex_day_dump and not args.openalex:
+                    parser.error("--openalex-day-dump requires --openalex")
+                if args.openalex_json:
                     from .multi_source import parse_openalex_response
 
                     payload = json.loads(args.openalex_json.read_text(encoding="utf-8"))
                     extra_fetches = (("openalex", lambda _day: parse_openalex_response(payload)),)
-                elif args.openalex:
+                elif args.openalex and args.openalex_day_dump:
                     from .multi_source import fetch_openalex
 
                     # A profile can cover several arXiv categories; OpenAlex then
@@ -232,6 +231,13 @@ def main(argv: list[str] | None = None) -> int:
                     extra_fetches = (("openalex", lambda day: fetch_openalex(
                         day, per_page=args.openalex_per_page, category=args.category,
                         categories=openalex_categories)),)
+                elif args.openalex or args.openalex_targeted:
+                    from .multi_source import fetch_openalex_for_arxiv
+
+                    def targeted(day: str):
+                        return fetch_openalex_for_arxiv([entry.arxiv_id for entry in fetch(day)])
+
+                    extra_fetches = (("openalex", targeted),)
                 scheduler = Scheduler(
                     ledger,
                     ScheduleConfig(time_zone=args.time_zone, lookback_days=args.lookback_days,

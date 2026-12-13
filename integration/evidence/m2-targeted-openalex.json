@@ -26,6 +26,11 @@
     "filter": "ids.arxiv:<id>|<id>|... (bare ids; repeating the key per value makes OpenAlex reject the query as an OR between filters)"
   },
   "comparison": "The same arXiv day with the default 25-work OpenAlex dump merged 0 times (see m2-weekday-dedupe.json); the targeted fetch enriched all 200 candidates.",
+  "defaultBehavior": {
+    "since": "2026-12-13",
+    "behavior": "serve --openalex now uses targeted enrichment by default; --openalex-day-dump keeps the legacy day dump",
+    "verified": "a 200-candidate tick run without --openalex-targeted produced 200 candidates with both arXiv and OpenAlex ids"
+  },
   "note": "The issue localDate is 2026-12-13 because the scheduler uses the current clock; the arXiv feed itself is a real weekday submission set.",
   "limitations": [
     "Only papers that OpenAlex indexes with ids.arxiv are enriched; unindexed ones simply stay arXiv-only.",
