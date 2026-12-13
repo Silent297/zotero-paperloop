@@ -1,0 +1,299 @@
+{
+  "task": "T0271 real-gateway full-paper bilingual build",
+  "gateway": {
+    "baseUrl": "http://127.0.0.1:3425/v1",
+    "model": "ustc/qwen-flash",
+    "note": "group/paper-translation timed out on a large 4_proposed request (600 s); the same gateway model qwen-flash completed the full build"
+  },
+  "totals": {
+    "tokens": 40487,
+    "calls": 30,
+    "elapsedSeconds": 690.84,
+    "pages": [
+      21,
+      30
+    ]
+  },
+  "result": {
+    "task": "M2-0.4b-3",
+    "arxivId": "2612.17347",
+    "status": "built",
+    "pagesSource": 21,
+    "pagesBilingual": 30,
+    "countsSrc": {
+      "figures": 6,
+      "figureEnv": 6,
+      "tableEnv": 4,
+      "displayMath": 1,
+      "captions": 13,
+      "zh": 0,
+      "zhcap": 0
+    },
+    "countsBuild": {
+      "figures": 6,
+      "figureEnv": 6,
+      "tableEnv": 4,
+      "displayMath": 1,
+      "captions": 13,
+      "zh": 83,
+      "zhcap": 13
+    },
+    "sections": [
+      {
+        "path": "sections/1_introduction.tex",
+        "runs": 7,
+        "translated": 7,
+        "skippedRuns": 0,
+        "seconds": 18.93,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 1179,
+          "completionTokens": 1024,
+          "totalTokens": 2203,
+          "seconds": 18.93
+        }
+      },
+      {
+        "path": "sections/4_proposed.tex",
+        "runs": 27,
+        "translated": 27,
+        "skippedRuns": 0,
+        "seconds": 152.14,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 4,
+          "promptTokens": 3644,
+          "completionTokens": 7008,
+          "totalTokens": 10652,
+          "seconds": 152.14
+        }
+      },
+      {
+        "path": "sections/5_experiments.tex",
+        "runs": 2,
+        "translated": 2,
+        "skippedRuns": 0,
+        "seconds": 12.49,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 671,
+          "completionTokens": 591,
+          "totalTokens": 1262,
+          "seconds": 12.49
+        }
+      },
+      {
+        "path": "sections/6_results.tex",
+        "runs": 10,
+        "translated": 10,
+        "skippedRuns": 0,
+        "seconds": 74.57,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 2,
+          "promptTokens": 2304,
+          "completionTokens": 4970,
+          "totalTokens": 7274,
+          "seconds": 74.57
+        }
+      },
+      {
+        "path": "sections/7_conclusion.tex",
+        "runs": 1,
+        "translated": 1,
+        "skippedRuns": 0,
+        "seconds": 5.51,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 315,
+          "completionTokens": 305,
+          "totalTokens": 620,
+          "seconds": 5.5
+        }
+      },
+      {
+        "path": "main.tex",
+        "runs": 5,
+        "translated": 3,
+        "skippedRuns": 2,
+        "seconds": 32.4,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 904,
+          "completionTokens": 1875,
+          "totalTokens": 2779,
+          "seconds": 32.4
+        }
+      },
+      {
+        "path": "appendix/appendix.tex",
+        "runs": 1,
+        "translated": 1,
+        "skippedRuns": 0,
+        "seconds": 2.6,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 237,
+          "completionTokens": 68,
+          "totalTokens": 305,
+          "seconds": 2.6
+        }
+      },
+      {
+        "path": "appendix/benchmark_construction.tex",
+        "runs": 2,
+        "translated": 2,
+        "skippedRuns": 0,
+        "seconds": 27.61,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 656,
+          "completionTokens": 1091,
+          "totalTokens": 1747,
+          "seconds": 27.61
+        }
+      },
+      {
+        "path": "appendix/benchmark_statistics.tex",
+        "runs": 2,
+        "translated": 2,
+        "skippedRuns": 0,
+        "seconds": 3.58,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 222,
+          "completionTokens": 119,
+          "totalTokens": 341,
+          "seconds": 3.58
+        }
+      },
+      {
+        "path": "appendix/implementation.tex",
+        "runs": 19,
+        "translated": 19,
+        "skippedRuns": 0,
+        "seconds": 198.47,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 3,
+          "promptTokens": 2185,
+          "completionTokens": 3686,
+          "totalTokens": 5871,
+          "seconds": 198.46
+        }
+      },
+      {
+        "path": "appendix/llm_usage.tex",
+        "runs": 1,
+        "translated": 1,
+        "skippedRuns": 0,
+        "seconds": 6.06,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 268,
+          "completionTokens": 110,
+          "totalTokens": 378,
+          "seconds": 6.06
+        }
+      },
+      {
+        "path": "appendix/prompts.tex",
+        "runs": 6,
+        "translated": 6,
+        "skippedRuns": 0,
+        "seconds": 15.08,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 624,
+          "completionTokens": 548,
+          "totalTokens": 1172,
+          "seconds": 15.08
+        }
+      },
+      {
+        "path": "appendix/results.tex",
+        "runs": 2,
+        "translated": 2,
+        "skippedRuns": 0,
+        "seconds": 8.71,
+        "translationCache": "miss",
+        "translatorUsage": {
+          "calls": 1,
+          "promptTokens": 448,
+          "completionTokens": 293,
+          "totalTokens": 741,
+          "seconds": 8.71
+        }
+      }
+    ],
+    "captions": {
+      "required": 13,
+      "insertable": 13,
+      "provided": 13,
+      "inserted": 13,
+      "translated": true,
+      "unsupported": [],
+      "cache": {
+        "hit": 0,
+        "miss": 11
+      }
+    },
+    "checks": {
+      "counts": true,
+      "english": true
+    },
+    "checkerCountsOutput": "section 目录: sections   主文件: main\n项                          src   build   判定\n图 \\includegraphics           0       0   ✅\nfigure 环境                    0       0   ✅\ntable 环境                     0       0   ✅\n显示公式环境                       1       1   ✅\n\\caption                     0       0   ✅\n中文段落 \\zh                          47   （section 目录内）\n中文标题 \\zht                          0   （section 目录内）\n中文标题 \\zhcap                      0   （section 目录内）\n— 全 build 目录合计 —  \n\\zh                                 83\n\\zht                                 0\n\\zhcap                              13\n\n页数: src=21  build=30\n编译日志: ^! 错误=0  Missing character=0  Overfull hbox=75\n\n结论: ✅ 全部一致，可交付\n",
+    "checkerEnglishOutput": "[OK]      1_introduction.tex  (16 行英文)\n[OK]      4_proposed.tex  (64 行英文)\n[OK]      5_experiments.tex  (6 行英文)\n[OK]      6_results.tex  (46 行英文)\n[OK]      7_conclusion.tex  (2 行英文)\n\n汇总: 5/5 一致\n",
+    "proseUsage": {
+      "calls": 19,
+      "promptTokens": 13657,
+      "completionTokens": 21688,
+      "totalTokens": 35345,
+      "seconds": 558.13
+    },
+    "preambleRunsSkipped": [
+      {
+        "path": "main.tex",
+        "lines": [
+          58,
+          58
+        ]
+      },
+      {
+        "path": "main.tex",
+        "lines": [
+          75,
+          76
+        ]
+      }
+    ],
+    "captionUsage": {
+      "calls": 11,
+      "promptTokens": 2661,
+      "completionTokens": 2481,
+      "totalTokens": 5142,
+      "seconds": 67.64
+    },
+    "translatorUsage": {
+      "calls": 19,
+      "promptTokens": 13657,
+      "completionTokens": 21688,
+      "totalTokens": 35345,
+      "seconds": 558.13
+    },
+    "elapsedSeconds": 690.84,
+    "buildElapsedSeconds": 690.5,
+    "bilingualPdf": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-arxiv-full\\arxiv2612-full\\build\\main.pdf",
+    "bilingualPdfSha256": "a28aa86c6c9e38047dc50fa546683c02d834ba9fc3f72fd9638761f69b685afd",
+    "sourcePdfSha256": "51a9199a17eb362d3a6e1d7ef4137c7aeb52a9051cbe0440e275dcc2faa3b4c7"
+  }
+}

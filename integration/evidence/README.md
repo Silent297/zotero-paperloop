@@ -73,6 +73,7 @@
 | `m2-targeted-openalex.json` | `worker/paperloop_worker/multi_source.py`（`serve --openalex`） | 定向抓取：同一真实 arXiv 200 篇 → 10 批 `ids.arxiv` 查询，**200/200** 补齐 OpenAlex ID；`--openalex` 现默认定向、`--openalex-day-dump` 保留旧日抓取（同 feed 仅 2/200）；OpenAlex 读取加 3 次重试 |
 | `m2-translator-cancel.json` | `worker/tests/test_http_translator.py` | T0268：阻塞 HTTP 调用的线程化取消（轮询 builder `cancel_check`）与 `TranslationCancelled → BuildCancelled`；221 测试通过（慢请求替身） |
 | `m2-translator-real.json` | `worker/tools/m2_translator_real_evidence.py` | T0268：本地网关 `group/paper-translation` 真实翻译（413 tokens / 3.24s）；`max_tokens=50` 实测 `failed`（391 > 50，retryable=false）；20 段请求在 **0.43s** 内取消；报告不含密钥 |
+| `m2-arxiv-full-real-gateway.json` | `worker/validation/m2-arxiv-full/result.json`（脚本 `m2_full_paper_evidence.py`） | T0271：真实网关整篇 21→30 页、`\zh` 83、`\zhcap` 13/13、双 checker；**40,487 tokens / 30 次调用 / 690.8s**；模型 `ustc/qwen-flash`（`group/paper-translation` 大请求超时后切换） |
 
 > 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 

@@ -124,7 +124,7 @@
 - [x] T0269 工作日双源跨源去重：2026-12-10 真实 arXiv 200 条 + OpenAlex 1574 条（AI+CV，8 页）合并；118 次按 arXiv ID 精确合并（3 篇目标论文全部命中）；默认 25 条深度 0 次 — 2026-12-13 by dsh:lead → `worker/tools/m2_weekday_dedupe.py`、`integration/evidence/m2-weekday-dedupe.json`
 - [x] OpenAlex 定向补抓（`serve --openalex-targeted`）：按 `ids.arxiv` 批量查询，真实 200 篇 arXiv **全部**补齐 OpenAlex ID（10 批）；默认 25 条 day dump 仍 0 命中；现已设为 `--openalex` 默认，旧行为用 `--openalex-day-dump`
 - [x] OpenAlex 读取重试：`IncompleteRead`/`URLError` 最多重试 3 次；日抓取 tick 由失败变为成功（同 feed 2/200 命中，对照定向 200/200）— 2026-12-13 by dsh:lead → `worker/paperloop_worker/multi_source.py` — 2026-12-13 by dsh:lead → `worker/paperloop_worker/multi_source.py`、`integration/evidence/m2-targeted-openalex.json`
-- [ ] 整篇真实网关构建：网关 key 的 3 小时预算耗尽（HTTP 422 `budget_exceeded`，Spend=$30.0130 / Limit=$30.00），待预算恢复后重跑 — 2026-12-13 by dsh:lead
+- [x] 整篇真实网关构建：预算恢复后用 `ustc/qwen-flash` 完成（`group/paper-translation` 大请求 600s 超时后切换）；21→30 页、`\zh` 83、`\zhcap` 13/13、双 checker、**40,487 tokens / 30 调用 / 690.8s** — 2026-12-13 by dsh:lead → `worker/validation/m2-arxiv-full/result.json`、`integration/evidence/m2-arxiv-full-real-gateway.json`
 - [x] T0268 真实 translator 预算/调用内取消：本地网关 `group/paper-translation` 实测真实翻译（413 tokens / 3.24s）；`max_tokens=50` 触发 `failed`（391 > 50，retryable=false）；20 段请求在 0.43s 内取消；Worker 221/221；密钥只在进程环境变量、未入库 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/http_translator.py`、`paper_bilingual.py`、`integration/evidence/m2-translator-real.json`
 - [x] T0266 插件重启不加载：根因是 `-jsconsole` 启动时序（AddonManager 激活晚于 `Zotero.Plugins.init`）；普通启动两次均记录 `bootstrap startup` 与 `register main window`，补载脚本保留为 console 会话兜底 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-load-rootcause.json`
 - [ ] T0266 上游反馈：是否把 `-jsconsole` 下的插件加载时序问题报给 Zotero（未做，需用户决定）
