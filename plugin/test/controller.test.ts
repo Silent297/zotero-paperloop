@@ -59,6 +59,19 @@ describe('WorkbenchController', () => {
     assert.equal(payload.appliedToProfile, false);
   });
 
+  test('reading enqueue and dequeue submit explicit commands', async () => {
+    const { bridge, controller } = makeController('ready');
+    await controller.start();
+    await controller.enqueueReading('candidate', 'arxiv:0000.00001', 'later');
+    const enqueue = bridge.submitted.at(-1);
+    assert.equal(enqueue?.name, 'reading.enqueue');
+    assert.deepEqual(enqueue?.payload, { kind: 'candidate', target: 'arxiv:0000.00001', note: 'later' });
+    await controller.dequeueReading('candidate', 'arxiv:0000.00001');
+    const dequeue = bridge.submitted.at(-1);
+    assert.equal(dequeue?.name, 'reading.dequeue');
+    assert.deepEqual(dequeue?.payload, { kind: 'candidate', target: 'arxiv:0000.00001', note: null });
+  });
+
   test('a double select creates one job and reports the idempotent replay', async () => {
     const { controller } = makeController('candidate');
     await controller.start();

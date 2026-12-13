@@ -185,6 +185,8 @@ export const ZH_CN = {
   'activity.note': '备注：{note}',
   'job.ratingHelpful': '有帮助',
   'job.ratingNotHelpful': '没帮助',
+  'candidate.reading.add': '加入阅读队列',
+  'activity.remove': '移出',
 } as const;
 
 export type StringKey = keyof typeof ZH_CN;

@@ -66,6 +66,31 @@ class HistoryTests(unittest.TestCase):
             self.ledger.enqueue_reading("paper", "x")
 
 
+    def test_bridge_reading_commands_add_and_remove(self):
+        bridge = Bridge(self.root / "bridge", self.ledger)
+
+        def command(name: str, request_id: str) -> dict:
+            return {"contractVersion": "0.1", "requestId": request_id, "correlationId": "t",
+                    "producer": "paperloop-worker/tests", "occurredAt": "2026-12-12T00:00:00Z",
+                    "name": name, "idempotencyKey": f"idem-{request_id}",
+                    "profileId": SCOPE[0], "serverId": SCOPE[1],
+                    "payload": {"kind": "candidate", "target": "arxiv:2612.17347",
+                                "note": "read this week"}}
+
+        bridge.submit(command("reading.enqueue", "req-reading-add"))
+        added, = bridge.poll()
+        self.assertEqual(added["status"], "completed")
+        self.assertTrue(added["payload"]["added"])
+        self.assertEqual([item["targetId"] for item in self.ledger.reading_queue()],
+                         ["arxiv:2612.17347"])
+        bridge.submit(command("reading.dequeue", "req-reading-remove"))
+        acks = bridge.poll()
+        removed = next(ack for ack in acks if ack["requestId"] == "req-reading-remove")
+        self.assertEqual(removed["status"], "completed")
+        self.assertTrue(removed["payload"]["removed"])
+        self.assertEqual(self.ledger.reading_queue(), [])
+
+
 class ProfileTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")

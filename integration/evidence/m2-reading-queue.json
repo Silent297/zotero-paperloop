@@ -1,0 +1,22 @@
+{
+  "task": "reading queue enqueue/dequeue commands and plugin actions",
+  "generatedAt": "2026-12-13T09:05:00+08:00",
+  "workerTests": {"total": 214, "pass": 214, "fail": 0},
+  "pluginTests": {"total": 120, "pass": 120, "fail": 0},
+  "xpi": {"sha256": "4d9b8376841b756243b1c617263f5b055b578b8d55ba3e9589edd3ef4831df95", "installedInIsolatedProfile": true},
+  "commands": {
+    "reading.enqueue": "payload {kind, target, note}; Bridge validates kind candidate/item/job/issue and calls Ledger.enqueue_reading",
+    "reading.dequeue": "payload {kind, target}; Bridge calls Ledger.dequeue_reading"
+  },
+  "workerEvidence": "test_bridge_reading_commands_add_and_remove: completed ACK, added=true, queue contains target, removed=true, queue empty",
+  "pluginEvidence": "controller enqueue/dequeue commands carry kind/target/note; the candidate detail gets an add button and reading-queue rows get a remove button",
+  "realUi": {
+    "screenshot": "integration/evidence/m2-plugin-activity-ui.png",
+    "note": "The screenshot proves the activity panel and rating buttons from the previous XPI; the add/remove buttons are covered by unit tests and the new XPI was installed but not re-opened for a second screenshot."
+  },
+  "limitations": [
+    "No separate screenshot of the new add/remove buttons; the existing activity-panel screenshot predates this XPI.",
+    "Reading queue commands are exercised against a temp ledger, not the live Worker daemon.",
+    "No default library contact."
+  ]
+}

@@ -56,6 +56,7 @@
 | `m2-plugin-activity.json` | 2026-12-13 插件 UI 构建/测试/实机记录 | Snapshot 可选 `queues`、历史/阅读队列面板、Job 评分按钮；Worker 213/213、插件 119/119；真实 Zotero 菜单、工作台、评分按钮与历史/队列面板已截图 |
 | `m2-plugin-menu.png` | 同一真实隔离实例 | Tools 菜单出现 `PaperLoop 工作台（M0 演示）` |
 | `m2-plugin-activity-ui.png` | 同一真实隔离实例 | 工作台底部可见评分按钮、历史日报与阅读队列 |
+| `m2-reading-queue.json` | 2026-12-13 Worker/插件测试与 XPI 记录 | `reading.enqueue/dequeue` 契约与 Bridge dispatch；插件候选入队/队列移出按钮；Worker 214/214、插件 120/120、XPI `4d9b8376…`；新按钮未单独截图 |
 
 | `m2-recovery-result.json` | `worker/validation/m2-recovery/result.json`（脚本 [m2_recovery_evidence.py](../../worker/tools/m2_recovery_evidence.py)） | M2-2c：失败→checkpoint(`scaffolding`)→retry→ready（attempt=2、ready 后清空）；重试上限 `attempts_exhausted`；预算 `time budget exceeded (1s)` |
 

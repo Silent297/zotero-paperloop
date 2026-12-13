@@ -257,6 +257,35 @@ export class WorkbenchController {
     await this.bridge.submit(command);
   }
 
+  /** Add one target to the Worker reading queue (never the machine Job queue). */
+  async enqueueReading(kind: 'candidate' | 'item' | 'job' | 'issue', target: string,
+                       note: string | null = null): Promise<void> {
+    await this.readingCommand('reading.enqueue', kind, target, note);
+  }
+
+  /** Remove one target from the Worker reading queue. */
+  async dequeueReading(kind: 'candidate' | 'item' | 'job' | 'issue', target: string): Promise<void> {
+    await this.readingCommand('reading.dequeue', kind, target, null);
+  }
+
+  private async readingCommand(name: 'reading.enqueue' | 'reading.dequeue',
+                               kind: 'candidate' | 'item' | 'job' | 'issue', target: string,
+                               note: string | null): Promise<void> {
+    const command: Command = {
+      contractVersion: CONTRACT_VERSION,
+      requestId: this.newId('req'),
+      correlationId: this.newId('corr'),
+      producer: this.producer,
+      occurredAt: this.now(),
+      profileId: this.state.issues[0]?.profileId ?? null,
+      serverId: this.state.health?.serverId ?? null,
+      name,
+      idempotencyKey: `${name}:${kind}:${target}`,
+      payload: { kind, target, note },
+    };
+    await this.bridge.submit(command);
+  }
+
   /** Fake-only helper: push the simulated Worker one step forward. */
   advanceFake(steps = 1): void {
     if (!(this.bridge instanceof FakeBridge)) return;

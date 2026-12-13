@@ -331,6 +331,16 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
     });
     actions.appendChild(button);
   }
+  const readingButton = el(
+    doc,
+    'button',
+    { class: 'pl-button', type: 'button', ...(pending ? { disabled: 'disabled' } : {}) },
+    [t('candidate.reading.add')],
+  );
+  readingButton.addEventListener('click', () => {
+    void options.controller.enqueueReading('candidate', view.candidateId, null);
+  });
+  actions.appendChild(readingButton);
   if (actions.childNodes.length === 0) {
     actions.appendChild(el(doc, 'span', { class: 'pl-muted' }, [t('candidate.select.needAction')]));
   }
@@ -476,7 +486,7 @@ function renderJobCard(doc: Document, options: MountOptions, state: WorkbenchSta
   return card;
 }
 
-function renderActivity(doc: Document, state: WorkbenchState): HTMLElement {
+function renderActivity(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
   const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.activity') }, [
     el(doc, 'h2', {}, [t('section.activity')]),
   ]);
@@ -505,12 +515,18 @@ function renderActivity(doc: Document, state: WorkbenchState): HTMLElement {
     reading.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
   } else {
     for (const item of items) {
+      const remove = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t('activity.remove')]);
+      remove.addEventListener('click', () => {
+        void options.controller.dequeueReading(
+          item.targetKind as 'candidate' | 'item' | 'job' | 'issue', item.targetId);
+      });
       reading.appendChild(
         el(doc, 'div', { class: 'pl-row' }, [
           el(doc, 'span', { class: 'pl-value' }, [
             t('activity.readingItem', { kind: item.targetKind, id: item.targetId }),
           ]),
           item.note ? el(doc, 'span', { class: 'pl-meta' }, [t('activity.note', { note: item.note })]) : null,
+          remove,
         ]),
       );
     }
@@ -554,7 +570,7 @@ function render(doc: Document, options: MountOptions, state: WorkbenchState, roo
       renderCandidates(doc, options, state),
       renderDetail(doc, options, state),
       renderJobs(doc, options, state),
-      renderActivity(doc, state),
+      renderActivity(doc, options, state),
     ]),
   ];
   root.replaceChildren(...nodes.filter((node): node is Node => node !== null && node !== undefined));

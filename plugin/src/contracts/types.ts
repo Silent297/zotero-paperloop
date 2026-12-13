@@ -90,7 +90,9 @@ export type CommandName =
   | 'job.retry'
   | 'job.flushPendingWrite'
   | 'feedback.submit'
-  | 'health.kick';
+  | 'health.kick'
+  | 'reading.enqueue'
+  | 'reading.dequeue';
 
 export type EventName =
   | 'issue.updated'

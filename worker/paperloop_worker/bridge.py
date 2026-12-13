@@ -148,6 +148,14 @@ class Bridge:
                 raise ContractError("Feedback idempotencyKey must match the command")
             feedback["idempotencyKey"] = idem
             return {"feedbackId": self.ledger.record_feedback(feedback, scope)}
+        if name in {"reading.enqueue", "reading.dequeue"}:
+            kind, target, note = self._reading_target(payload)
+            if name == "reading.enqueue":
+                outcome = self.ledger.enqueue_reading(kind, target, note=note)
+                return {"kind": kind, "target": target,
+                        "position": outcome["position"], "added": outcome["added"]}
+            return {"kind": kind, "target": target,
+                    "removed": self.ledger.dequeue_reading(kind, target)}
         if name in {"health.kick", "job.flushPendingWrite"}:
             job_id = payload.get("jobId")
             if job_id is not None and (not isinstance(job_id, str) or not job_id):
@@ -165,6 +173,19 @@ class Bridge:
             return {"pendingJobIds": pending, "flushed": flushed, "failed": failed,
                     "remaining": self.ledger.pending_jobs(scope, job_id), "reason": None}
         raise ContractError("Command is unsupported by the M0 Worker")
+
+    @staticmethod
+    def _reading_target(payload: dict) -> tuple[str, str, str | None]:
+        kind = payload.get("kind")
+        if kind not in {"candidate", "item", "job", "issue"}:
+            raise ContractError("reading command requires kind candidate/item/job/issue")
+        target = payload.get("target")
+        if not isinstance(target, str) or not target:
+            raise ContractError("reading command requires a non-empty target")
+        note = payload.get("note")
+        if note is not None and not isinstance(note, str):
+            raise ContractError("reading note must be a string or null")
+        return kind, target, note
 
     @staticmethod
     def _idempotency_key(command: dict) -> str:

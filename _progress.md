@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 08:50 by dsh:lead（T0261 UI 复核完成） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 09:05 by dsh:lead（T0262 阅读队列操作） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262
 
 ## 目标
 
@@ -102,6 +102,14 @@
 - [x] 真实 UI 可见：原文/双语打开按钮、`有帮助/没帮助` 评分按钮、历史日报与阅读队列（候选 + 备注）。
 - [x] 截图证据：`integration/evidence/m2-plugin-menu.png`、`integration/evidence/m2-plugin-activity-ui.png`；spike 原生路径也可写。
 - [x] 测试与构建：Worker 213/213、插件 119/119，XPI `b9418215…` 已装入隔离 profile。
+
+## 阅读队列操作（T0262）
+
+- [x] 契约新增 `reading.enqueue` / `reading.dequeue`（canonical + plugin schema + CommandName）— 2026-12-13 by dsh:lead → `contracts/v0.1/paperloop.schema.json`、`plugin/src/contracts/types.ts`
+- [x] Bridge dispatch：校验 kind/target/note，调用 `Ledger.enqueue_reading` / `dequeue_reading` — 2026-12-13 by dsh:lead → `worker/paperloop_worker/bridge.py`
+- [x] 插件：候选详情“加入阅读队列”按钮；队列行“移出”按钮 — 2026-12-13 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`
+- [x] 测试与构建：Worker 214/214、插件 120/120，XPI `4d9b8376…` 已装入隔离 profile — 2026-12-13 by dsh:lead → `integration/evidence/m2-reading-queue.json`
+- [ ] 新加入/移出按钮未单独重截真实 UI；现有活动面板截图早于该 XPI。
 
 ## Git 基线（T0250）
 
