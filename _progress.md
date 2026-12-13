@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 08:25 by dsh:lead（T0260 插件面板） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 08:35 by dsh:lead（T0261 UI 复核） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261
 
 ## 目标
 
@@ -94,6 +94,12 @@
 - [x] 工作台新增历史/阅读队列只读面板；Job 卡新增“有帮助/没帮助”评分按钮，提交 `feedback.submit`（`appliedToProfile=false`）— 2026-12-13 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`
 - [x] 测试与构建：Worker 213/213、插件 119/119、typecheck 通过、XPI `930ee26f…` 构建成功 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-activity.json`
 - [ ] 真实 Zotero 截图未取得：新 XPI 已加载但 Tools 菜单未出现入口，spike 报告路径写入失败；已恢复旧 XPI。
+
+## 插件真实 UI 复核（T0261）
+
+- [x] Browser Console 诊断：`Missing resource in locale zh-CN: chrome://paperloop/content/locale/zh-CN/paperloop.ftl`；把 FTL 复制到 XPI 根 `locale/` 并改 URL 重建后，Tools 菜单仍无 PaperLoop 入口。
+- [x] spike 路径：报告路径改用原生反斜杠后可写入，报告记录 1 个 paperloop tab + 独立窗口；cleanup 后不可见。
+- [ ] **阻塞**：Zotero 10 的 MenuManager/入口注册未解决，无法取得真实工作台截图；旧 XPI 已恢复，Zotero 可正常启动。
 
 ## Git 基线（T0250）
 
