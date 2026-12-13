@@ -1,0 +1,52 @@
+{
+  "task": "T0268 real translator usage, budget and in-call cancellation",
+  "generatedAt": "2026-12-13T05:38:52+00:00",
+  "gateway": {
+    "baseUrl": "http://127.0.0.1:3425/v1",
+    "model": "group/paper-translation"
+  },
+  "realTranslation": {
+    "lines": [
+      "你好，世界。",
+      "这是翻译网关的测试。"
+    ],
+    "usage": {
+      "calls": 1,
+      "promptTokens": 193,
+      "completionTokens": 220,
+      "totalTokens": 413,
+      "seconds": 3.24
+    },
+    "contentCheck": "Chinese output verified via unicode escapes"
+  },
+  "realBudgetStop": {
+    "maxTokens": 50,
+    "usage": {
+      "calls": 1,
+      "promptTokens": 193,
+      "completionTokens": 198,
+      "totalTokens": 391,
+      "seconds": 9.06
+    },
+    "status": "failed",
+    "message": "token budget exceeded (391 > 50)",
+    "retryable": false,
+    "jobState": "failed",
+    "jobCost": {
+      "tokens": 391,
+      "turns": 1
+    }
+  },
+  "realCancellation": {
+    "dumpParagraphs": 20,
+    "cancelAfterSeconds": 0.4,
+    "cancelled": true,
+    "error": "translator request cancelled",
+    "elapsedSeconds": 0.43
+  },
+  "limitations": [
+    "The gateway is local; results reflect this model and endpoint only.",
+    "The cancelled request thread is daemon and may finish in the gateway after the job returns."
+  ],
+  "noSecrets": true
+}

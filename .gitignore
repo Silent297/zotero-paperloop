@@ -38,3 +38,6 @@ integration/default-db-after.json
 *.pem
 *.key
 *.p12
+# Local translator gateway description (contains a key)
+网关.txt
+网关*.txt

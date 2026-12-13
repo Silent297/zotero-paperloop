@@ -122,7 +122,7 @@
 - [x] T0267 修复 OpenAlex 主题过滤：arXiv 分类映射 OpenAlex subfield、无过滤抓取直接拒绝、profile 多分类用 OR；Worker 217/217、fixtures 9/9；真实 tick 候选回到 CS/AI — 2026-12-13 by dsh:lead → `worker/paperloop_worker/multi_source.py`、`integration/evidence/m2-openalex-topic-filter.json`
 - [x] 适配器补 `ids.arxiv` 解析：OpenAlex 记录现在带 arXiv ID/版本（含 `10.48550/arxiv.*` DOI 回退），跨源去重从“仅标题”变为精确匹配；Worker 219/219 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/multi_source.py`、`worker/tests/test_multi_source.py`
 - [x] T0269 工作日双源跨源去重：2026-12-10 真实 arXiv 200 条 + OpenAlex 1574 条（AI+CV，8 页）合并；118 次按 arXiv ID 精确合并（3 篇目标论文全部命中）；默认 25 条深度 0 次 — 2026-12-13 by dsh:lead → `worker/tools/m2_weekday_dedupe.py`、`integration/evidence/m2-weekday-dedupe.json`
-- [ ] T0268 真实 translator 预算/调用内取消：阻塞（`PAPERLOOP_TRANSLATOR_*` 未配置、无本地 OpenAI 兼容端）；已实现阻塞 HTTP 调用的线程化取消与 `TranslationCancelled → BuildCancelled`，Worker 221/221；真实网关验证仍待环境 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/http_translator.py`、`paper_bilingual.py`、`integration/evidence/m2-translator-cancel.json`
+- [x] T0268 真实 translator 预算/调用内取消：本地网关 `group/paper-translation` 实测真实翻译（413 tokens / 3.24s）；`max_tokens=50` 触发 `failed`（391 > 50，retryable=false）；20 段请求在 0.43s 内取消；Worker 221/221；密钥只在进程环境变量、未入库 — 2026-12-13 by dsh:lead → `worker/paperloop_worker/http_translator.py`、`paper_bilingual.py`、`integration/evidence/m2-translator-real.json`
 - [x] T0266 插件重启不加载：根因是 `-jsconsole` 启动时序（AddonManager 激活晚于 `Zotero.Plugins.init`）；普通启动两次均记录 `bootstrap startup` 与 `register main window`，补载脚本保留为 console 会话兜底 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-load-rootcause.json`
 - [ ] T0266 上游反馈：是否把 `-jsconsole` 下的插件加载时序问题报给 Zotero（未做，需用户决定）
 - [ ] 默认库 WAL：09:25 与 12:16 两次误连使 WAL 393KB→4.8MB；用户选择保持现状，主库未改 — 2026-12-13 by dsh:lead（见已知坑）

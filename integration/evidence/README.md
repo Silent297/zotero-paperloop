@@ -70,7 +70,8 @@
 | `m2-plugin-load-rootcause.json` | `integration/zotero-m1/data/reading-queue-live/plugin-load-rootcause.json` | T0266：根因是 `-jsconsole` 启动时序；普通启动两次均记录 `bootstrap startup` 与 `register main window`；补载脚本仅作 console 会话兜底 |
 | `m2-openalex-topic-filter.json` | `integration/zotero-m1/data/openalex-live-fixed/evidence.json` | T0267：按 arXiv 分类映射 OpenAlex subfield、无过滤抓取拒绝、profile 多分类 OR；217 测试与真实 tick 复跑 |
 | `m2-weekday-dedupe.json` | `worker/tools/m2_weekday_dedupe.py` | T0269：2026-12-10 工作日真实 arXiv 200 条 + OpenAlex 1574 条（8 页）合并；118 次按 arXiv ID 精确合并（含 3 篇目标论文）；默认 25 条深度 0 次；暴露并修复 OpenAlex 适配器不解析 `ids.arxiv` 的缺陷 |
-| `m2-translator-cancel.json` | `worker/tests/test_http_translator.py` | T0268：`PAPERLOOP_TRANSLATOR_*` 未配置、无本地 OpenAI 兼容端；已实现阻塞 HTTP 调用的线程化取消（轮询 builder `cancel_check`）与 `TranslationCancelled → BuildCancelled`，221 测试通过；真实网关验证仍阻塞 |
+| `m2-translator-cancel.json` | `worker/tests/test_http_translator.py` | T0268：阻塞 HTTP 调用的线程化取消（轮询 builder `cancel_check`）与 `TranslationCancelled → BuildCancelled`；221 测试通过（慢请求替身） |
+| `m2-translator-real.json` | `worker/tools/m2_translator_real_evidence.py` | T0268：本地网关 `group/paper-translation` 真实翻译（413 tokens / 3.24s）；`max_tokens=50` 实测 `failed`（391 > 50，retryable=false）；20 段请求在 **0.43s** 内取消；报告不含密钥 |
 
 > 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 
