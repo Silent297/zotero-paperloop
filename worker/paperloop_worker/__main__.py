@@ -210,8 +210,12 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.openalex:
                     from .multi_source import fetch_openalex
 
+                    # A profile can cover several arXiv categories; OpenAlex then
+                    # needs the union of their topics instead of only --category.
+                    openalex_categories = tuple(profile.categories) if profile else None
                     extra_fetches = (("openalex", lambda day: fetch_openalex(
-                        day, per_page=args.openalex_per_page)),)
+                        day, per_page=args.openalex_per_page, category=args.category,
+                        categories=openalex_categories)),)
                 scheduler = Scheduler(
                     ledger,
                     ScheduleConfig(time_zone=args.time_zone, lookback_days=args.lookback_days,

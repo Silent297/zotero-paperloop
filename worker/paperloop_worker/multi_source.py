@@ -132,6 +132,54 @@ def reconstruct_abstract(index: dict | None) -> str:
 
 OPENALEX_URL = "https://api.openalex.org/works"
 
+# OpenAlex topic identifiers used to keep a day fetch inside the requested area.
+# Without a topic filter the API returns *every* work published that day: the
+# live tick on 2026-12-13 returned astronomy observation records for cs.AI.
+OPENALEX_CS_FIELD = "17"  # Computer Science
+OPENALEX_SUBFIELD_BY_CATEGORY = {
+    "cs.AI": "1702",  # Artificial Intelligence
+    "cs.LG": "1702",  # Machine Learning sits under Artificial Intelligence
+    "cs.CL": "1702",  # Computation and Language
+    "cs.CV": "1707",  # Computer Vision and Pattern Recognition
+    "cs.IR": "1710",  # Information Systems
+    "cs.DB": "1710",
+    "cs.DC": "1705",  # Computer Networks and Communications
+    "cs.NI": "1705",
+    "cs.SE": "1712",  # Software
+    "cs.PL": "1712",
+    "cs.HC": "1709",  # Human-Computer Interaction
+    "cs.DS": "1703",  # Computational Theory and Mathematics
+    "cs.AR": "1708",  # Hardware and Architecture
+    "cs.GR": "1704",  # Computer Graphics and Computer-Aided Design
+    "cs.MM": "1711",  # Signal Processing
+}
+
+
+def openalex_topic_filter(category: str | None = None, topic_filter: str | None = None,
+                          categories: Iterable[str] | None = None) -> str:
+    """Return the OpenAlex ``filter=`` fragment for the requested area.
+
+    An explicit ``topic_filter`` always wins. ``categories`` (for example a
+    profile's ``cs.AI`` + ``cs.CV``) is covered with an OR over mapped subfields;
+    a single ``category`` uses its subfield. Anything unmapped falls back to the
+    Computer Science field, which is broader but never the whole of OpenAlex. A
+    fetch without any of them is refused so an unfiltered day can never silently
+    pollute a daily issue again.
+    """
+    if topic_filter:
+        return topic_filter.strip()
+    wanted = [value.strip() for value in (categories or []) if value and value.strip()]
+    if not wanted:
+        if not category or not category.strip():
+            raise ValueError("OpenAlex fetch requires a category, categories or an explicit topic_filter")
+        wanted = [category.strip()]
+    subfields = [OPENALEX_SUBFIELD_BY_CATEGORY[value] for value in wanted
+                 if value in OPENALEX_SUBFIELD_BY_CATEGORY]
+    if subfields and len(subfields) == len(wanted):
+        unique = sorted(set(subfields))
+        return "primary_topic.subfield.id:" + "|".join(unique)
+    return f"primary_topic.field.id:{OPENALEX_CS_FIELD}"
+
 
 def parse_openalex_response(payload: dict) -> list[PaperRecord]:
     """Map a ``/works`` response; anything without an id is skipped, not guessed."""
@@ -147,12 +195,23 @@ def parse_openalex_response(payload: dict) -> list[PaperRecord]:
 
 
 def fetch_openalex(local_date: str, *, per_page: int = 25, timeout: int = 30,
-                   opener: Callable[[str, int], bytes] | None = None) -> list[PaperRecord]:
-    """Fetch one day of OpenAlex works. ``opener`` is injectable so tests stay offline."""
+                   opener: Callable[[str, int], bytes] | None = None,
+                   category: str | None = None,
+                   topic_filter: str | None = None,
+                   categories: Iterable[str] | None = None) -> list[PaperRecord]:
+    """Fetch one day of OpenAlex works inside the requested topic.
+
+    ``opener`` is injectable so tests stay offline. A ``category`` (arXiv style,
+    e.g. ``cs.AI``), a list of ``categories`` (for example a profile's areas) or an
+    explicit ``topic_filter`` is required: an unfiltered day would return every
+    work published that day.
+    """
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", local_date or ""):
         raise ValueError("local_date must be YYYY-MM-DD")
+    topic = openalex_topic_filter(category, topic_filter, categories)
     url = (f"{OPENALEX_URL}?filter=from_publication_date:{local_date},"
-           f"to_publication_date:{local_date}&per-page={per_page}&sort=publication_date")
+           f"to_publication_date:{local_date},{topic}"
+           f"&per-page={per_page}&sort=publication_date")
     if opener is None:
         import urllib.request
 

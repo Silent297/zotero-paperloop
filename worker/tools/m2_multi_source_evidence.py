@@ -47,7 +47,7 @@ def main() -> int:
 
     # 1) Adapter against the real API; a network failure is reported, never faked.
     try:
-        live = fetch_openalex("2026-12-10", per_page=5)
+        live = fetch_openalex("2026-12-10", per_page=5, category="cs.AI")
         report["openalexLive"] = {"ok": True, "records": len(live),
                                   "sample": [{"id": item.openalex_id, "doi": item.doi,
                                               "title": item.title[:80]} for item in live[:3]]}

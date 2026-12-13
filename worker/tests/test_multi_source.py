@@ -86,11 +86,51 @@ class FetchTests(unittest.TestCase):
             seen.append(url)
             return jsonlib.dumps({"results": [openalex_work()]}).encode("utf-8")
 
-        records = fetch_openalex("2026-12-12", opener=opener)
+        records = fetch_openalex("2026-12-12", opener=opener, category="cs.AI")
         self.assertEqual(len(records), 1)
         self.assertIn("from_publication_date:2026-12-12", seen[0])
+        self.assertIn("primary_topic.subfield.id:1702", seen[0])
         with self.assertRaises(ValueError):
-            fetch_openalex("12/12/2026", opener=opener)
+            fetch_openalex("12/12/2026", opener=opener, category="cs.AI")
+
+    def test_fetch_never_runs_unfiltered(self):
+        import json as jsonlib
+
+        from worker.paperloop_worker.multi_source import fetch_openalex
+
+        def opener(_url: str, _timeout: int) -> bytes:
+            return jsonlib.dumps({"results": [openalex_work()]}).encode("utf-8")
+
+        with self.assertRaises(ValueError):
+            fetch_openalex("2026-12-12", opener=opener)
+
+    def test_topic_filter_maps_categories_and_falls_back_to_computer_science(self):
+        from worker.paperloop_worker.multi_source import openalex_topic_filter
+
+        self.assertEqual(openalex_topic_filter("cs.AI"), "primary_topic.subfield.id:1702")
+        self.assertEqual(openalex_topic_filter("cs.CV"), "primary_topic.subfield.id:1707")
+        self.assertEqual(openalex_topic_filter("cs.ZZ"), "primary_topic.field.id:17")
+        self.assertEqual(openalex_topic_filter("stat.ML"), "primary_topic.field.id:17")
+        self.assertEqual(openalex_topic_filter("cs.AI", "primary_topic.field.id:17"),
+                         "primary_topic.field.id:17")
+        with self.assertRaises(ValueError):
+            openalex_topic_filter(None)
+        with self.assertRaises(ValueError):
+            openalex_topic_filter("  ")
+
+    def test_topic_filter_covers_every_profile_category(self):
+        from worker.paperloop_worker.multi_source import openalex_topic_filter
+
+        self.assertEqual(openalex_topic_filter(categories=["cs.AI", "cs.CV"]),
+                         "primary_topic.subfield.id:1702|1707")
+        self.assertEqual(openalex_topic_filter(categories=["cs.CV", "cs.AI", "cs.AI"]),
+                         "primary_topic.subfield.id:1702|1707")
+        self.assertEqual(openalex_topic_filter(categories=["cs.AI", "cs.ZZ"]),
+                         "primary_topic.field.id:17")
+        self.assertEqual(openalex_topic_filter("cs.AI", categories=["cs.CV"]),
+                         "primary_topic.subfield.id:1707")
+        with self.assertRaises(ValueError):
+            openalex_topic_filter(categories=[])
 
 
 class MergeTests(unittest.TestCase):
