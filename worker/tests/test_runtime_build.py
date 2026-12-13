@@ -55,6 +55,7 @@ class RuntimeBuildTests(unittest.TestCase):
 
     def build(self):
         return load_pipeline_builder(self.config_path, self.ledger,
+                                     bridge_root=self.root / "bridge",
                                      translator=fake_translator,
                                      caption_translator=lambda caps, rel: ["标题"] * len(caps))
 
@@ -73,8 +74,29 @@ class RuntimeBuildTests(unittest.TestCase):
         self.assertEqual(outcome["reason"], "not_queued")
 
     def test_the_build_uses_the_candidates_arxiv_id_not_the_config(self):
+        def mark_pending(*_args, **_kwargs):
+            stored = self.ledger.get_job("job-build-1")
+            stored.update(state="pending_write", stage="pending_write",
+                          pendingWriteReason="not_authorized",
+                          artifacts=[
+                              {"artifactId": "a1", "jobId": "job-build-1",
+                               "role": "original_pdf", "status": "ready",
+                               "pathRef": "src/main.pdf", "sha256": "a" * 64, "bytes": 10,
+                               "pages": {"original": 26, "bilingual": None},
+                               "quality": {"pagesSource": 26},
+                               "attachmentId": None, "attachmentKey": None},
+                              {"artifactId": "a2", "jobId": "job-build-1",
+                               "role": "bilingual_pdf", "status": "ready",
+                               "pathRef": "build/main.pdf", "sha256": "b" * 64, "bytes": 20,
+                               "pages": {"original": None, "bilingual": 34},
+                               "quality": {"counts": True, "englishIntact": True},
+                               "attachmentId": None, "attachmentKey": None},
+                          ])
+            self.ledger.update_job(stored)
+            return {"status": "pending_write"}
+
         with patch("worker.paperloop_worker.runtime_build.JobRunner") as runner:
-            runner.return_value.run_next.return_value = {"status": "pending_write"}
+            runner.return_value.run_next.side_effect = mark_pending
             outcome = self.build()("job-build-1", SCOPE)
         self.assertEqual(outcome["status"], "pending_write")
         self.assertEqual(outcome["arxivId"], CANDIDATE["identifiers"]["arxivId"])
@@ -82,6 +104,12 @@ class RuntimeBuildTests(unittest.TestCase):
                 / "reading-navigation.html")
         self.assertTrue(note.is_file())
         runner.return_value.run_next.assert_called_once_with(job_id="job-build-1")
+        request = (self.root / "bridge" / "writes" / "job-build-1.json")
+        self.assertTrue(request.is_file())
+        payload = json.loads(request.read_text(encoding="utf-8"))
+        self.assertEqual(payload["jobId"], "job-build-1")
+        self.assertEqual({entry["role"] for entry in payload["attachments"]},
+                         {"original_pdf", "bilingual_pdf"})
 
 
 if __name__ == "__main__":

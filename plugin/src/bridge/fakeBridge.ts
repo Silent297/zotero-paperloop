@@ -23,6 +23,7 @@ import type {
   Snapshot,
 } from '../contracts/types';
 import { FAKE_SCENARIOS, buildScenarioSnapshot } from '../fixtures';
+import type { WriteRequestFile } from './types';
 import { deepClone } from '../util/clone';
 import type { ScenarioId, SelectOutcome } from '../fixtures';
 import { buildAck, toCommandAck } from './ack';
@@ -137,6 +138,11 @@ export class FakeBridge implements WorkerBridge {
   async pollEvents(sinceSeq: number): Promise<Validated<EventPoll>> {
     const events = this.events.filter((event) => event.seq > sinceSeq);
     return { ok: true, value: { events: deepClone(events), skipped: [] } };
+  }
+
+  async listWriteRequests(): Promise<Validated<WriteRequestFile[]>> {
+    // The fake bridge never hands out write requests; the file transport does.
+    return { ok: true, value: [] };
   }
 
   async submit(command: Command): Promise<Validated<CommandAck>> {

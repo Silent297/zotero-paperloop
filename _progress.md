@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 21:05 by dsh:lead（T0264–T0278） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 21:40 by dsh:lead（T0264–T0279） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279
 
 ## 目标
 
@@ -165,6 +165,15 @@
 - [x] 首次真实周期：真实构建（缓存命中）到 `pending_write`，写回停在 Zotero 授权弹窗（`not_authorized`，300s）；崩溃回收在同轮真实触发（`reclaimed=[job-32649a…]`）→ `integration/evidence/m2-schedule-loop.json`
 - [ ] 首次**无人值守写回**：需在 Zotero 弹窗点一次 Always Allow（DB 只存 serverID，无法预置 key）；点完后 `paperloop_daily.ps1` 即可闭环
 - [x] 测试：Worker 234→**242/242**、fixtures 9/9 — 2026-12-13 by dsh:lead
+
+## 插件内写入（T0279）
+
+- [x] 协议：快照之外新增 `<bridge>/writes/<jobId>.json`（Worker 写需求，含绝对路径）；新增命令 `write.complete`（插件回报 item/attachment 的 key+id）；`Ledger.complete_write` 校验角色齐全后把 Job 置 `ready` — 2026-12-13 by dsh:lead → `worker/paperloop_worker/runtime_build.py`、`bridge.py`、`ledger.py`、`contracts/v0.1/paperloop.schema.json`
+- [x] 插件写入器：`applyWriteRequest` 在 Zotero 内建父条目 + 每角色一个附件 + 导航 note；`FileBridge.listWriteRequests()` 读取写需求；controller 在每次 refresh 后自动应用并回报 — 2026-12-13 by dsh:lead → `plugin/src/content/writer.ts`、`plugin/src/ui/controller.ts`
+- [x] 无人值守启动：插件启动时若 `paperloop.autoWrite=true` 就起一个无 UI 的 WorkbenchController 并每 15s refresh（此前只有打开工作台标签才启动）— 2026-12-13 by dsh:lead → `plugin/src/content/plugin.ts`
+- [x] 测试：Worker **246/246**（新增 write.complete 四例 + 构建发布写需求）、插件 **124/124**（新增 writer 三例 + controller 自动写入一例）
+- [ ] 实机联验未完成：Zotero 内 auto-writer 没有提交 `write.complete`（outbox 无该命令），且最后一次手工启动因 `-profile` 路径未加引号**回落到默认库**（主库 42,762,240 bytes 未变，WAL 4,820,456→5,213,960），已立即停掉该实例
+- [ ] 下一步：用 Zotero Browser Console 查看 `auto-writer started` / `auto-writer failed` 记录，或把插件日志写到文件；确认后补一次真实写入证据
 
 ## Git 基线（T0250）
 

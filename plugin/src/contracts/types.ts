@@ -93,7 +93,8 @@ export type CommandName =
   | 'feedback.submit'
   | 'health.kick'
   | 'reading.enqueue'
-  | 'reading.dequeue';
+  | 'reading.dequeue'
+  | 'write.complete';
 
 export type EventName =
   | 'issue.updated'

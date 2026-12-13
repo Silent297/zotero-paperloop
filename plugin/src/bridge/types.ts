@@ -50,6 +50,14 @@ export interface WorkerBridge {
   /** Events strictly after `sinceSeq`; duplicates/older events are filtered by the transport. */
   pollEvents(sinceSeq: number): Promise<Validated<EventPoll>>;
   submit(command: Command): Promise<Validated<CommandAck>>;
+  /** Write requests the Worker handed to the plugin (one file per pending Job). */
+  listWriteRequests(): Promise<Validated<WriteRequestFile[]>>;
+}
+
+export interface WriteRequestFile {
+  request: import('../content/writer').WriteRequest;
+  /** Absolute path of the request file, for diagnostics only. */
+  path: string;
 }
 
 /** Deterministic event reconciliation: monotonic seq, duplicates and older events dropped. */

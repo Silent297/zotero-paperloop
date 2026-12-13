@@ -15,6 +15,11 @@ import { openWorkbench, openWorkbenchTab, openWorkbenchWindow } from './host';
 import type { HostHandle, HostOptions, OpenAttempt } from './host';
 import { ioUtils, scopeAddonManager, scopeChromeUtils, zotero } from './zotero';
 import type { ZoteroWindow } from './zotero';
+import { FileBridge } from '../bridge/fileBridge';
+import { ExplicitAttachmentReader } from '../reader/adapter';
+import { FakeReaderApi, seedReadyAttachments } from '../reader/fakeReader';
+import { WorkbenchController } from '../ui/controller';
+import { ZoteroFs } from './zoteroFs';
 
 export interface PluginContext {
   id: string;
@@ -185,6 +190,54 @@ export function diagnostics(): Record<string, unknown> {
  * marked, because retrying from `onMainWindowLoad` would risk a duplicate menu item or
  * a second host.
  */
+let autoWriter: WorkbenchController | null = null;
+let autoWriterTimer: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * Headless writer: with `paperloop.autoWrite` on, a Worker Job that already has its
+ * artifacts is written from inside Zotero at startup - no tab, no local-API key and
+ * therefore no authorization dialog. Refreshes on a timer so a long-running Zotero
+ * picks up write requests the Worker publishes later.
+ */
+function maybeStartAutoWriter(): void {
+  if (autoWriter) return;
+  if (pref('autoWrite') !== true) return;
+  const bridgeRoot = pref('bridge.root');
+  if (typeof bridgeRoot !== 'string' || !bridgeRoot) return;
+  try {
+    const bridge = new FileBridge(bridgeRoot, new ZoteroFs());
+    const reader = new ExplicitAttachmentReader(seedReadyAttachments(new FakeReaderApi()));
+    const controller = new WorkbenchController({
+      bridge,
+      reader,
+      producer: 'paperloop-plugin/auto-write',
+      writer: {
+        enabled: true,
+        host: zotero() as never,
+        onError: (error: unknown, request: { jobId: string }) => {
+          try {
+            zotero().logError(`PaperLoop 自动写入失败（${request.jobId}）：${String(error)}`);
+          } catch {
+            /* logging must never break the writer */
+          }
+        },
+      },
+    });
+    autoWriter = controller;
+    void controller
+      .start()
+      .then(() => {
+        note('auto-writer started');
+        autoWriterTimer = setInterval(() => {
+          void controller.refresh();
+        }, 15000);
+      })
+      .catch((error) => note(`auto-writer failed to start: ${String(error)}`));
+  } catch (error) {
+    note(`auto-writer unavailable: ${String(error)}`);
+  }
+}
+
 function registerMainWindow(win: ZoteroWindow, source: RegisterSource): void {
   if (registeredWindows.has(win)) {
     note(`main window already registered, skipping (source=${source})`);
@@ -197,6 +250,7 @@ function registerMainWindow(win: ZoteroWindow, source: RegisterSource): void {
     ensureMenu(win);
     maybeRunSpike(win);
     maybeRunGate();
+    maybeStartAutoWriter();
   } catch (error) {
     note(`main window registration failed (source=${source}): ${String(error)}`);
     try {
@@ -234,6 +288,14 @@ export async function startup(ctx: PluginContext): Promise<void> {
 }
 
 export function shutdown(): void {
+  if (autoWriterTimer !== null) {
+    clearInterval(autoWriterTimer);
+    autoWriterTimer = null;
+  }
+  if (autoWriter) {
+    void autoWriter.dispose();
+    autoWriter = null;
+  }
   note(`standaloneWindows before shutdown=${windowHosts.size}`);
   note('shutdown');
   for (const handle of hosts.values()) {

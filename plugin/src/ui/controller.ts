@@ -9,6 +9,8 @@ import { describeIssues, validateFeedback } from '../contracts/validate';
 import type { ValidationIssue } from '../contracts/validate';
 import { CONTRACT_VERSION } from '../contracts/types';
 import type { Candidate, Command, Feedback, Job } from '../contracts/types';
+import { applyWriteRequest, writeCompletePayload } from '../content/writer';
+import type { WriteHost, WriteRequest } from '../content/writer';
 import { mergeEvents } from '../bridge/types';
 import type { WorkerBridge } from '../bridge/types';
 import { FakeBridge } from '../bridge/fakeBridge';
@@ -26,6 +28,8 @@ export interface ControllerDeps {
   producer?: string;
   newId?: (prefix: string) => string;
   now?: () => string;
+  /** In-plugin write path; disabled unless `paperloop.autoWrite` is on. */
+  writer?: { enabled: boolean; host: WriteHost; onError?: (error: unknown, request: WriteRequest) => void };
 }
 
 const DEFAULT_PRODUCER = 'paperloop-plugin/0.0.0';
@@ -44,6 +48,8 @@ export class WorkbenchController {
   private readonly producer: string;
   private readonly newId: (prefix: string) => string;
   private readonly now: () => string;
+  private readonly writer?: ControllerDeps['writer'];
+  private readonly appliedWrites = new Set<string>();
   private disposed = false;
 
   constructor(deps: ControllerDeps) {
@@ -52,6 +58,7 @@ export class WorkbenchController {
     this.producer = deps.producer ?? DEFAULT_PRODUCER;
     this.newId = deps.newId ?? defaultNewId;
     this.now = deps.now ?? defaultNow;
+    this.writer = deps.writer;
     this.store =
       deps.store ??
       createStore(
@@ -128,6 +135,46 @@ export class WorkbenchController {
         },
       });
     }
+
+    // After the snapshot is reconciled: if the Worker left a Job waiting for a
+    // write, do it here - inside Zotero, so no local-API key and no dialog.
+    await this.applyPendingWrites();
+  }
+
+  /**
+   * Apply the Worker's write requests and report the live ids back.
+   * Returns how many were written; each Job is attempted at most once per session.
+   */
+  async applyPendingWrites(): Promise<number> {
+    const writer = this.writer;
+    if (!writer?.enabled || this.disposed) return 0;
+    const listed = await this.bridge.listWriteRequests();
+    if (!listed.ok) return 0;
+    let applied = 0;
+    for (const { request } of listed.value) {
+      if (this.appliedWrites.has(request.jobId)) continue;
+      const job = this.state.jobs.find((entry) => entry.jobId === request.jobId);
+      if (!job || job.state !== 'pending_write') continue;
+      this.appliedWrites.add(request.jobId);
+      try {
+        const receipt = await applyWriteRequest(writer.host, request);
+        const command: Command = {
+          contractVersion: CONTRACT_VERSION,
+          requestId: this.newId('req-write'),
+          correlationId: 'write.complete',
+          producer: this.producer,
+          occurredAt: this.now(),
+          name: 'write.complete',
+          idempotencyKey: `write.complete:${request.jobId}`,
+          payload: writeCompletePayload(receipt),
+        };
+        await this.bridge.submit(command);
+        applied += 1;
+      } catch (error) {
+        writer.onError?.(error, request);
+      }
+    }
+    return applied;
   }
 
   selectCandidate(candidateId: string | null): void {

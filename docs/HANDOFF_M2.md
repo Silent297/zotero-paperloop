@@ -18,9 +18,9 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 
 ## 当前状态
 
-- **Worker**：242/242 单测通过；fixtures 9/9。
-- **插件**：120/120 通过（含 typecheck；T0277 复跑 2026-12-13 18:38，含 `ErrorCode` 新增 `QUALITY_DEGRADED`）。
-- **XPI**：`plugin/dist/paperloop-0.0.0.xpi`，SHA-256 `4d9b8376…df95`；隔离 profile 中的同名 XPI 与它一致。
+- **Worker**：246/246 单测通过；fixtures 9/9。
+- **插件**：124/124 通过（含 typecheck；T0279 加入 writer/auto-writer）。
+- **XPI**：`plugin/dist/paperloop-0.0.0.xpi`，T0279 重建为 `d107eb3c…`；隔离 profile 中的同名 XPI 与它一致。
 - **隔离 Zotero**：当前**已停止**；profile `integration/zotero-m1/profile`，data `integration/zotero-m1/data`，Server-ID `GQ8niRhtqV07`，Zotero 10.0.10；`extensions.zotero.paperloop.gate.enabled=false`；无 spike prefs。
 - **插件启动**：**普通启动可加载**（两次干净重启确认 `bootstrap startup` 与 `register main window`）；带 `-jsconsole` 启动会因 `Zotero.Plugins.init()` 与 AddonManager 激活的时序竞争而**不加载**。日常启动不要加 `-jsconsole`。
 - **默认库**：只用文件元数据核对，**未连接**；`42,762,240` bytes，mtime `2026-12-09T23:31:16.6822641+08:00`。
@@ -48,6 +48,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 | T0277 崩溃恢复 | 无租约的 `writing` 回收为 `pending_write`；`runtime.step` 每轮调用回收（此前从不调用） | `integration/evidence/m2-crash-recovery.json` |
 | T0278 调度闭环 | `serve` 每轮 reclaim → tick → **build queued Job** → flush；真实构建到 `pending_write`，写回停在 Zotero 授权弹窗 | `integration/evidence/m2-schedule-loop.json`、`worker/paperloop_worker/runtime_build.py` |
 | T0278 每日入口 | `integration/paperloop_daily.ps1`：起隔离 Zotero → 一次 Worker 周期（`--enable-schedule`）→ 可选停止；网关密钥只进进程环境 | `integration/paperloop_daily.ps1` |
+| T0279 插件内写入 | 新增 `writes/<jobId>.json` 写需求 + `write.complete` 命令；`Ledger.complete_write` 把 Job 置 ready；插件在 Zotero 内建条目/附件/note，`autoWrite=true` 时启动即跑；**实机联验未完成** | `worker/paperloop_worker/runtime_build.py`、`plugin/src/content/writer.ts` |
 
 ## 已有证据
 
@@ -167,7 +168,8 @@ Select-String -Path integration/zotero-m1/profile/prefs.js -Pattern "paperloop.g
 - **按日期取 feed**：`fetch_entries_for_day` 用 `submittedDate` 窗口；空日（周末/镜像无数据）会生成空 issue，这是正确行为，不要用“最新 feed”顶替。
 - **OpenAlex OR 过滤**：`doi:` 前缀不能每个值重复（会 400 “OR between filters”）；用 `ids.arxiv:<id>|<id>|…`。`serve --openalex` 现默认定向；`--openalex-day-dump` 是旧日抓取。`_read_url` 对 `IncompleteRead`/`URLError` 重试 3 次。
 - **新建 Zotero profile 的 `user.js` 必须双反斜杠**：单反斜杠会解析失败并回落默认库。启动前核对生成的 `prefs.js` 中 `extensions.zotero.dataDir`。
-- **默认库只应读元数据**：本项目两次误连（09:25 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效）使 WAL 从 393KB 涨到 4.8MB（主库未变）；用户选择保持现状。
+- **默认库只应读元数据**：本项目三次误连（09:25 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效、T0279 21:32 用 `Start-Process` 传 `-profile` 未加引号）使 WAL 从 393KB 涨到 5.2MB（主库始终未变：42,762,240 bytes / 2026-12-09 23:31:16）；用户选择保持现状。**手工启动一律走 `launch_isolated_zotero.ps1`，不要自己拼 `Start-Process` 参数**。
+- **无人值守写入需要无 UI 的 controller**：插件的 WorkbenchController 只有在打开工作台标签时才启动；`paperloop.autoWrite=true` 现在会在主窗口注册时另起一个无 UI 实例（每 15s refresh）。排查它是否启动要看 `Zotero.debug` 输出（`auto-writer started/failed`），当前没有文件日志。
 - **FTL 路径**：必须放在 XPI 根 `locale/zh-CN/paperloop.ftl`，用 `insertFTLIfNeeded("paperloop.ftl")` 相对名。
 - **XPI 替换**：Zotero 必须完全退出再覆盖 profile 的 `extensions/paperloop@local.xpi`；版本号仍是 `0.0.0`，靠 SHA-256 核对。
 - **spike 报告**：Windows 路径要用原生反斜杠；spike host 会在 cleanup 后关闭。

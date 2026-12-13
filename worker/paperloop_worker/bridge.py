@@ -124,6 +124,8 @@ class Bridge:
         payload = command["payload"]
         if name == "select.submit":
             return self._select(scope, command)
+        if name == "write.complete":
+            return self._complete_write(scope, command)
         if name == "job.cancel":
             job_id = payload.get("jobId")
             if not isinstance(job_id, str) or not job_id:
@@ -193,6 +195,32 @@ class Bridge:
         if not key or not key.strip():
             raise ContractError("Command requires a non-empty idempotencyKey")
         return key
+
+    def _complete_write(self, scope: tuple[str, str], command: dict) -> dict:
+        """Accept the receipts of a write the plugin performed inside Zotero."""
+        payload = command["payload"]
+        job_id = payload.get("jobId")
+        if not isinstance(job_id, str) or not job_id:
+            raise ContractError("write.complete requires a non-empty jobId")
+        item = payload.get("item")
+        if not isinstance(item, dict):
+            raise ContractError("write.complete requires an item object")
+        attachments = payload.get("attachments")
+        if (not isinstance(attachments, list) or not attachments
+                or any(not isinstance(entry, dict) for entry in attachments)):
+            raise ContractError("write.complete requires an attachments array")
+        job = self.ledger.get_job(job_id)
+        if job is None:
+            raise ContractError("write.complete targets an unknown Job")
+        outcome = self.ledger.complete_write(
+            job_id, item_key=item.get("itemKey"), item_id=item.get("itemId"),
+            version=item.get("version"), item_type=item.get("itemType") or "journalArticle",
+            title=item.get("title"), attachments=attachments)
+        if outcome.get("status") == "ready":
+            sidecar = self.root / "writes" / f"{job_id}.json"
+            if sidecar.is_file():
+                sidecar.unlink()
+        return outcome
 
     def _select(self, scope: tuple[str, str], command: dict) -> dict:
         payload = command["payload"]

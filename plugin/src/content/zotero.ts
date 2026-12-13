@@ -10,10 +10,27 @@ export interface ZoteroItem {
   id: number;
   key: string;
   deleted: boolean;
+  version?: number;
+  parentItemID?: number;
   isAttachment(): boolean;
   isPDFAttachment(): boolean;
   isRegularItem(): boolean;
   getField?(field: string): string;
+  addTag?(tag: string, type?: number): void;
+  setNote?(note: string): void;
+  saveTx?(): Promise<unknown>;
+}
+
+/** A newly constructed, not-yet-saved item (`new Zotero.Item(type)`). */
+export interface ZoteroNewItem {
+  id: number;
+  key?: string;
+  version?: number;
+  parentItemID?: number;
+  setField(field: string, value: string): void;
+  addTag?(tag: string, type?: number): void;
+  setNote?(note: string): void;
+  saveTx(): Promise<unknown>;
 }
 
 export interface ZoteroTabsAddOptions {
@@ -87,16 +104,11 @@ export interface ZoteroGlobal {
     putContents?(path: string, content: string): Promise<void>;
   };
   Attachments?: {
-    importFromFile(options: { file: string; parentItemID?: number }): Promise<ZoteroItem>;
+    importFromFile(options: { file: string; parentItemID?: number; title?: string }): Promise<ZoteroItem>;
     /** Exists in Zotero; the ReaderAdapter must never call it. */
     getBestAttachment?: (itemID: number) => Promise<ZoteroItem | false>;
   };
-  Item?: new (itemType: string) => {
-    setField(field: string, value: string): void;
-    saveTx(): Promise<unknown>;
-    id: number;
-    key: string;
-  };
+  Item?: new (itemType: string) => ZoteroNewItem;
 }
 
 /** Zotero is a bare global inside a plugin scope; never use `globalThis.Zotero`. */

@@ -18,7 +18,8 @@ import { validateAck, validateCommand, validateEvent, validateSnapshot } from '.
 import type { Validated, ValidationIssue } from '../contracts/validate';
 import type { Ack, Command, Event, Snapshot } from '../contracts/types';
 import { pendingAck, toCommandAck } from './ack';
-import type { CommandAck, EventPoll, SkippedFile, WorkerBridge } from './types';
+import { parseWriteRequest } from '../content/writer';
+import type { CommandAck, EventPoll, SkippedFile, WorkerBridge, WriteRequestFile } from './types';
 
 export interface FsLike {
   /** File names directly inside `dir`; a missing directory yields an empty list. */
@@ -44,6 +45,7 @@ const SNAPSHOT_DIR = 'snapshots';
 const EVENT_DIR = 'events';
 const OUTBOX_DIR = 'commands/outbox';
 const ACK_DIR = 'commands/ack';
+const WRITE_DIR = 'writes';
 
 function issue(path: string, code: ValidationIssue['code'], message: string): ValidationIssue {
   return { path, code, message };
@@ -199,6 +201,32 @@ export class FileBridge implements WorkerBridge {
     }
 
     return { ok: true, value: pendingAck(command, idempotencyKey, this.now(), replayed) };
+  }
+
+  /**
+   * Requests the Worker wrote for jobs that already have artifacts but no write.
+   * A malformed file is reported and skipped; the Job simply stays pending.
+   */
+  async listWriteRequests(): Promise<Validated<WriteRequestFile[]>> {
+    const directory = this.dir(WRITE_DIR);
+    let names: string[];
+    try {
+      names = (await this.fs.list(directory)).filter((name) => name.endsWith('.json'));
+    } catch (error) {
+      return { ok: false, issues: [issue(directory, 'io_error', `无法读取写入请求：${String(error)}`)] };
+    }
+    const accepted: WriteRequestFile[] = [];
+    for (const name of names.sort()) {
+      const path = this.dir(`${WRITE_DIR}/${name}`);
+      try {
+        const parsed = parseWriteRequest(await this.fs.readText(path));
+        if (parsed) accepted.push({ request: parsed, path });
+      } catch {
+        // A half-written or unreadable request must not block the valid ones; the
+        // Job simply stays pending and the Worker rewrites the file next cycle.
+      }
+    }
+    return { ok: true, value: accepted };
   }
 
   private async readAck(

@@ -232,7 +232,7 @@
         "occurredAt": {"type": "string", "format": "date-time"},
         "profileId": {"type": ["string", "null"]},
         "serverId": {"type": ["string", "null"]},
-        "name": {"enum": ["issue.generate", "select.submit", "job.cancel", "job.retry", "job.flushPendingWrite", "feedback.submit", "health.kick", "reading.enqueue", "reading.dequeue"]},
+        "name": {"enum": ["issue.generate", "select.submit", "job.cancel", "job.retry", "job.flushPendingWrite", "feedback.submit", "health.kick", "reading.enqueue", "reading.dequeue", "write.complete"]},
         "idempotencyKey": {"type": "string"},
         "payload": {"type": "object"}
       }

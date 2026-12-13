@@ -22,7 +22,7 @@ from typing import Callable
 
 from .http_translator import OpenAIChatCaptionTranslator, OpenAIChatTranslator
 from .job_runner import JobRunner
-from .ledger import Ledger
+from .ledger import Ledger, now
 from .paper_bilingual import BuildSpec
 from .pipeline import (PaperMeta, PipelineConfig, artifact_dir_name, intent_path_for,
                        make_writer, stage_handlers)
@@ -75,6 +75,7 @@ def _safe(value: str) -> str:  # kept for backwards-compatible call sites
 
 def load_pipeline_builder(config_path: Path, ledger: Ledger, *,
                           db_path: Path | None = None,
+                          bridge_root: Path | None = None,
                           authorization_timeout: float = 240.0,
                           max_tokens: int | None = None,
                           max_seconds: float | None = None,
@@ -153,7 +154,44 @@ def load_pipeline_builder(config_path: Path, ledger: Ledger, *,
                            max_steps=8, max_tokens=max_tokens,
                            max_seconds=max_seconds)
         outcome = runner.run_next(job_id=job_id) or {}
+        written = ledger.get_job(job_id) or {}
+        if bridge_root is not None and written.get("state") == "pending_write":
+            _publish_write_request(Path(bridge_root), written, pipeline)
         return {"status": outcome.get("status"), "reason": outcome.get("reason"),
                 "arxivId": arxiv_id}
 
     return build
+
+
+def _publish_write_request(bridge_root: Path, job: dict, config: PipelineConfig) -> Path:
+    """Hand the plugin everything it needs to write this Job inside Zotero.
+
+    The plugin has no way to know the Worker's artifact directory, and the Job
+    contract only carries relative ``pathRef``s, so the request file carries the
+    absolute paths. It is removed once the plugin reports the write back.
+    """
+    attachments = []
+    for artifact in job.get("artifacts") or []:
+        if artifact.get("role") not in ("original_pdf", "bilingual_pdf"):
+            continue
+        path = (config.artifact_root / artifact["pathRef"]).resolve()
+        attachments.append({"role": artifact["role"], "path": str(path),
+                            "title": f"{config.meta.title} ({artifact['role']})",
+                            "pages": (artifact.get("pages") or {}).get(
+                                "original" if artifact["role"] == "original_pdf" else "bilingual")})
+    note = config.note_path_ref
+    request = {
+        "jobId": job["jobId"], "candidateId": job["candidateId"],
+        "title": config.meta.title, "arxivId": config.meta.arxiv_id,
+        "venue": config.meta.venue, "date": config.meta.date,
+        "creators": list(config.meta.creators or ()),
+        "tags": list(config.meta.tags), "collections": list(config.meta.collections),
+        "note": {"path": str((config.artifact_root / note).resolve())} if note else None,
+        "attachments": attachments,
+        "createdAt": now(),
+    }
+    directory = Path(bridge_root) / "writes"
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"{job['jobId']}.json"
+    target.write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
+    return target

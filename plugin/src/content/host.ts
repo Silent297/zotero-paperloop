@@ -10,6 +10,7 @@ import type { WorkerBridge } from '../bridge/types';
 import { ExplicitAttachmentReader } from '../reader/adapter';
 import { FakeReaderApi, seedReadyAttachments } from '../reader/fakeReader';
 import { WorkbenchController } from '../ui/controller';
+import type { WriteHost } from './writer';
 import { mountWorkbench } from '../ui/workbench';
 import type { MountedWorkbench } from '../ui/workbench';
 import type { ScenarioId } from '../fixtures';
@@ -57,7 +58,26 @@ export function createController(options: HostOptions): WorkbenchController {
     ? new ExplicitAttachmentReader(new ZoteroReaderAdapter(options.zotero))
     : new ExplicitAttachmentReader(seedReadyAttachments(new FakeReaderApi()));
 
-  return new WorkbenchController({ bridge, reader });
+  // The in-plugin write path is opt-in: it creates real library items, so it only
+  // runs when `paperloop.autoWrite` is on for this profile.
+  let autoWrite = false;
+  try {
+    autoWrite = options.zotero.Prefs.get('paperloop.autoWrite') === true;
+  } catch {
+    autoWrite = false;
+  }
+  const writer = {
+    enabled: autoWrite,
+    host: options.zotero as unknown as WriteHost,    onError: (error: unknown, request: { jobId: string }) => {
+      try {
+        options.zotero.logError(`PaperLoop 写入失败（${request.jobId}）：${String(error)}`);
+      } catch {
+        /* logging must never break the workbench */
+      }
+    },
+  };
+
+  return new WorkbenchController({ bridge, reader, writer });
 }
 
 function existingTabId(win: ZoteroWindow): string | null {

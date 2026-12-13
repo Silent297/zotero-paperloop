@@ -142,6 +142,9 @@ describe('WorkbenchController', () => {
       async submit() {
         return { ok: false, issues: [] };
       },
+      async listWriteRequests() {
+        return { ok: true, value: [] };
+      },
     };
 
     const controller = new WorkbenchController({
@@ -182,5 +185,80 @@ describe('workbench store', () => {
     assert.equal(reset.jobs.length, 0);
     assert.equal(reset.notice, null);
     assert.equal(reset.scenario, 'ready');
+  });
+});
+
+describe('in-plugin write path', () => {
+  test('a pending write request is applied inside Zotero and reported once', async () => {
+    const base = buildScenarioSnapshot('ready');
+    const pending = base.jobs[0];
+    assert.ok(pending);
+    const snapshot = {
+      ...base,
+      jobs: [{ ...pending, state: 'pending_write' as const, stage: 'pending_write' as const,
+               resultItem: null }],
+    };
+    const submitted: Array<{ name: string; payload: Record<string, unknown> }> = [];
+    const bridge: WorkerBridge = {
+      kind: 'file',
+      async start() {},
+      async stop() {},
+      async readSnapshot() {
+        return { ok: true as const, value: snapshot };
+      },
+      async pollEvents() {
+        return { ok: true as const, value: { events: [], skipped: [] } };
+      },
+      async submit(command) {
+        submitted.push({ name: command.name, payload: command.payload });
+        return { ok: true as const, value: {
+          requestId: command.requestId, correlationId: null,
+          idempotencyKey: command.idempotencyKey ?? command.requestId,
+          status: 'completed' as const, jobId: null, reason: null,
+          occurredAt: '2026-12-11T09:00:00+00:00', duplicate: false, replayed: false,
+          error: null } };
+      },
+      async listWriteRequests() {
+        return { ok: true as const, value: [{
+          path: 'writes/job.json',
+          request: { jobId: pending.jobId, title: 'A paper', arxivId: '2612.17336',
+                    tags: ['paperloop'], note: null,
+                    attachments: [{ role: 'bilingual_pdf', path: 'C:/tmp/build/main.pdf' }] },
+        }] };
+      },
+    };
+    const created: string[] = [];
+    const host = {
+      Item: class {
+        id = 0;
+        key = '';
+        setField(field: string, value: string) { created.push(`${field}=${value}`); }
+        async saveTx() { this.id = 42; this.key = 'AAAA2345'; }
+      },
+      Attachments: {
+        async importFromFile({ file }: { file: string }) {
+          created.push(file);
+          return { id: 43, key: 'BBBB2345' };
+        },
+      },
+    } as never;
+
+    const controller = new WorkbenchController({
+      bridge,
+      reader: new ExplicitAttachmentReader(new FakeReaderApi()),
+      newId: makeIdFactory(),
+      now: () => '2026-12-11T09:00:00+00:00',
+      writer: { enabled: true, host },
+    });
+    await controller.start();
+
+    assert.equal(submitted.length, 1);
+    assert.equal(submitted[0].name, 'write.complete');
+    assert.equal((submitted[0].payload.item as Record<string, unknown>).itemKey, 'AAAA2345');
+    assert.deepEqual(created.filter((entry) => entry.includes('title=')), ['title=A paper']);
+    assert.equal(created.filter((entry) => entry.includes('/main.pdf')).length, 1);
+
+    await controller.refresh();
+    assert.equal(submitted.length, 1, 'the same Job must not be written twice');
   });
 });

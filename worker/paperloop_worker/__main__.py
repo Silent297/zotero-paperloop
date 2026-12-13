@@ -210,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
                          if args.flush_pipeline else None)
                 builder = (load_pipeline_builder(args.flush_pipeline, ledger,
                                                  db_path=args.zotero_db,
+                                                 bridge_root=root,
                                                  authorization_timeout=args.authorization_timeout,
                                                  max_tokens=200_000)
                            if args.flush_pipeline and args.build_max > 0 else None)

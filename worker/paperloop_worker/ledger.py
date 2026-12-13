@@ -509,6 +509,59 @@ class Ledger:
             self.emit("job.updated", self.job_payload(job))
             return job
 
+    def complete_write(self, job_id: str, *, item_key: str, item_id: int,
+                       attachments: list[dict], version: int | None = None,
+                       item_type: str = "journalArticle", title: str | None = None,
+                       at: str | None = None) -> dict:
+        """Finish a pending_write Job that the plugin wrote inside Zotero.
+
+        This is the in-process write path: no local-API key and therefore no
+        authorization dialog. The plugin reports the live item ids it created, and
+        the Job becomes ready exactly as it would after a successful HTTP write.
+        """
+        stamp = at or now()
+        with self.transaction():
+            row = self.db.execute("SELECT profile_id, server_id FROM jobs WHERE id = ?",
+                                  (job_id,)).fetchone()
+            if row is None:
+                return {"status": "refused", "reason": "unknown_job"}
+            _, server_id = row
+            job = self.get_job(job_id)
+            if job is None:
+                return {"status": "refused", "reason": "unknown_job"}
+            if job["state"] != "pending_write":
+                return {"status": "refused", "reason": f"state_{job['state']}"}
+            artifacts = {entry["role"]: entry for entry in job.get("artifacts") or []}
+            receipts: dict[str, dict] = {}
+            for entry in attachments:
+                role = entry.get("role")
+                if role not in artifacts:
+                    raise ContractError(f"write.complete names an unknown artifact role: {role}")
+                key, numeric = entry.get("itemKey"), entry.get("itemId")
+                if not isinstance(key, str) or not key or type(numeric) is not int:
+                    raise ContractError(f"write.complete needs itemKey/itemId for {role}")
+                artifacts[role]["attachmentKey"] = key
+                artifacts[role]["attachmentId"] = numeric
+                receipts[role] = {"itemKey": key, "itemId": numeric}
+            missing = [role for role in artifacts if role not in receipts]
+            if missing:
+                raise ContractError(f"write.complete is missing artifact roles: {missing}")
+            if not isinstance(item_key, str) or not item_key or type(item_id) is not int:
+                raise ContractError("write.complete needs a parent itemKey/itemId")
+            item = {"serverId": server_id, "libraryId": 0, "itemId": item_id,
+                    "itemKey": item_key, "itemType": item_type,
+                    "title": title or job.get("candidateId"), "version": version,
+                    "exists": True, "deleted": False}
+            if item["version"] is None:
+                item.pop("version")
+            job["resultItem"] = item
+            job.update(state="ready", stage="ready", pendingWriteReason=None,
+                       error=None, updatedAt=stamp)
+            self._validate_job(job)
+            self._write_job(job)
+            self.emit("job.updated", self.job_payload(job))
+        return {"status": "ready", "jobId": job_id, "attachments": receipts}
+
     def seed_job(self, job: dict, scope: tuple[str, str] = _SCOPE) -> None:
         """Restore a trusted checkpoint or seed a synthetic fixture for a headless test."""
         with self.transaction():
