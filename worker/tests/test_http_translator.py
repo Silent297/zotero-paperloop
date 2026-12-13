@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import io
 import json
+import time
 from unittest.mock import patch
 
 import unittest
 
 from worker.paperloop_worker.codex_translator import TranslationError
-from worker.paperloop_worker.http_translator import OpenAIChatTranslator
+from worker.paperloop_worker.http_translator import (OpenAIChatTranslator,
+                                                     TranslationCancelled)
 
 
 class _Response(io.BytesIO):
@@ -82,6 +84,35 @@ class HttpTranslatorTests(unittest.TestCase):
         self.assertEqual(usage["completionTokens"], 30)
         self.assertEqual(usage["totalTokens"], 150)
         self.assertGreaterEqual(usage["seconds"], 0.0)
+
+    def test_cancel_abandons_a_blocking_request(self):
+        body = json.dumps({"choices": [{"message": {"content": "中文一\\n"}}]}).encode("utf-8")
+
+        def slow_urlopen(*_args, **_kwargs):
+            time.sleep(2.0)
+            return _Response(body)
+
+        translator = OpenAIChatTranslator(base_url="http://local/v1", model="m",
+                                          timeout_seconds=10)
+        started = time.monotonic()
+        translator.cancel_check = lambda: time.monotonic() - started > 0.3
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   side_effect=slow_urlopen):
+            with self.assertRaises(TranslationCancelled):
+                translator("### [1] A\\n", "sections/x.tex")
+        self.assertLess(time.monotonic() - started, 1.5)
+
+    def test_cancel_check_allows_normal_completion_and_usage(self):
+        body = json.dumps({
+            "choices": [{"message": {"content": "中文一"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8},
+        }).encode("utf-8")
+        translator = OpenAIChatTranslator(base_url="http://local/v1", model="m")
+        translator.cancel_check = lambda: False
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)):
+            self.assertEqual(translator("### [1] A", "sections/x.tex"), ["中文一"])
+        self.assertEqual(translator.usage()["totalTokens"], 8)
 
 
 if __name__ == "__main__":

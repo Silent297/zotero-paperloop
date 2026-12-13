@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from .http_translator import TranslationCancelled
+
 Translator = Callable[[str, str], list[str]]
 # caption translator: (english captions of one file, relative tex path) -> same-length Chinese lines
 CaptionTranslator = Callable[[list[str], str], list[str]]
@@ -248,6 +250,12 @@ class PaperBilingualBuilder:
         self.spec = spec
         self.translator = translator
         self.cancel_check = cancel_check
+        # Backends that support mid-request cancellation (the HTTP translator)
+        # poll this predicate while their blocking request is in flight.
+        if cancel_check is not None:
+            for candidate in (translator, spec.caption_translator):
+                if candidate is not None and hasattr(candidate, "cancel_check"):
+                    candidate.cancel_check = cancel_check
         if translator is None and not spec.skip_translation:
             raise BuildFailure("ENV_DEPENDENCY_MISSING", "translating_sections", "a translator is required")
         self.root = (spec.out_root / spec.name).resolve()
@@ -403,7 +411,10 @@ class PaperBilingualBuilder:
                 self._check_cancel("translating_sections")
                 before = self._translator_usage()
                 started = time.monotonic()
-                translated = self.translator(dump_text, relative)
+                try:
+                    translated = self.translator(dump_text, relative)
+                except TranslationCancelled as exc:
+                    raise BuildCancelled("translating_sections") from exc
                 elapsed = time.monotonic() - started
                 after = self._translator_usage()
                 delta = self._usage_delta(before, after)
@@ -535,7 +546,10 @@ class PaperBilingualBuilder:
                     if len(cached) == len(group):
                         lines, hit = cached, True
                 if lines is None:
-                    translations = self.spec.caption_translator([item.text for item in group], relative)
+                    try:
+                        translations = self.spec.caption_translator([item.text for item in group], relative)
+                    except TranslationCancelled as exc:
+                        raise BuildCancelled("translating_captions") from exc
                     if len(translations) != len(group) or any(not isinstance(line, str) for line in translations):
                         raise BuildFailure("CAPTION_TRANSLATION_FAILED", "translating_captions",
                                            f"{relative}: expected {len(group)} caption translations")

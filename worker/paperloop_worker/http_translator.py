@@ -9,11 +9,17 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
+from typing import Callable
 
 from .codex_translator import build_prompt, parse_translation, TranslationError
+
+
+class TranslationCancelled(Exception):
+    """Raised when the caller's cancel check fires during a translator request."""
 
 
 def split_dump(dump_text: str) -> list[str]:
@@ -47,6 +53,10 @@ class OpenAIChatTranslator:
         self.completion_tokens = 0
         self.total_tokens = 0
         self.seconds = 0.0
+        # The bilingual builder assigns its own cancel predicate here so a long
+        # blocking request can be abandoned mid-call instead of only between
+        # sections.
+        self.cancel_check: Callable[[], bool] | None = None
 
     @classmethod
     def from_env(cls) -> "OpenAIChatTranslator":
@@ -94,9 +104,10 @@ class OpenAIChatTranslator:
         last_error: Exception | None = None
         for attempt in range(self.attempts):
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
-                    body = json.loads(response.read().decode("utf-8"))
+                body = self._perform(request)
                 break
+            except TranslationCancelled:
+                raise
             except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
                 last_error = exc
                 if isinstance(exc, urllib.error.HTTPError) and exc.code < 500:
@@ -121,6 +132,37 @@ class OpenAIChatTranslator:
         if not isinstance(content, str):
             raise TranslationError("TRANSLATION_FAILED", "translator returned no message content")
         return content
+
+    def _read_json(self, request: urllib.request.Request) -> dict:
+        with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def _perform(self, request: urllib.request.Request) -> dict:
+        """Run one request, polling the caller's cancel check while it blocks.
+
+        urllib has no cancellation API, so the request runs in a daemon thread and
+        the caller abandons it when the predicate fires. The socket is left to the
+        request timeout; the job no longer waits for it.
+        """
+        if self.cancel_check is None:
+            return self._read_json(request)
+        result: dict = {}
+
+        def worker() -> None:
+            try:
+                result["body"] = self._read_json(request)
+            except BaseException as exc:  # noqa: BLE001 - re-raised in the caller
+                result["error"] = exc
+
+        thread = threading.Thread(target=worker, name="paperloop-translator", daemon=True)
+        thread.start()
+        while thread.is_alive():
+            if self.cancel_check():
+                raise TranslationCancelled("translator request cancelled")
+            thread.join(timeout=0.05)
+        if "error" in result:
+            raise result["error"]
+        return result["body"]
 
     def usage(self) -> dict:
         """Token/time totals reported by the gateway; ``calls`` counts requests."""

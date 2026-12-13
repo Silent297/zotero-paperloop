@@ -1,0 +1,40 @@
+{
+  "task": "T0268 real translator budget and in-call cancellation",
+  "generatedAt": "2026-12-13T13:25:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "gateway": {
+    "env": "PAPERLOOP_TRANSLATOR_URL / MODEL / KEY are not set",
+    "localOpenAIEndpoints": "127.0.0.1:11434, :8000, :8080, :1234, :5000, :3000 all closed",
+    "conclusion": "No real translator gateway is available in this session."
+  },
+  "blocker": "The real token/cost accounting and real-latency cancellation cannot be verified without PAPERLOOP_TRANSLATOR_* or a local OpenAI-compatible endpoint. The code path and its tests are in place.",
+  "implemented": {
+    "http_translator": "OpenAIChatTranslator._perform runs the blocking urllib request in a daemon thread and polls self.cancel_check every 50 ms; TranslationCancelled aborts the call instead of waiting for the socket timeout.",
+    "builder": "BilingualBuilder assigns its cancel_check to the translator and caption translator, and maps TranslationCancelled to BuildCancelled('translating_sections' / 'translating_captions').",
+    "usage": "Gateway usage fields still accumulate into calls / promptTokens / completionTokens / totalTokens; a cancelled request is not counted as a completed call.",
+    "files": [
+      "worker/paperloop_worker/http_translator.py",
+      "worker/paperloop_worker/paper_bilingual.py",
+      "worker/tests/test_http_translator.py"
+    ]
+  },
+  "tests": {
+    "worker": "221/221 OK",
+    "new": [
+      "test_cancel_abandons_a_blocking_request: a mocked 2.0 s request is abandoned in under 1.5 s with TranslationCancelled",
+      "test_cancel_check_allows_normal_completion_and_usage: cancel_check=False still returns the translation and accumulates totalTokens=8"
+    ]
+  },
+  "whatStillNeedsARealGateway": [
+    "Prompt/completion token totals reported by a real OpenAI-compatible service and their accumulation into job.cost.",
+    "max_tokens / max_cost / max_turns hard stops against real usage (the existing m2-budget evidence uses synthetic usage).",
+    "Cancellation latency of a real HTTP request that is already in flight on the network."
+  ],
+  "limitations": [
+    "The cancellation test patches urllib.request.urlopen with a slow mock; it is a deterministic stand-in, not a real gateway.",
+    "The abandoned request thread is a daemon and keeps its socket until the request timeout; the job returns immediately but the connection is not actively aborted.",
+    "Cost accounting beyond token counts (provider pricing) is unchanged and remains out of scope."
+  ],
+  "noZoteroContact": true,
+  "noSecrets": true
+}
