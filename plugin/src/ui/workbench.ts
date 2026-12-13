@@ -452,6 +452,19 @@ function renderJobCard(doc: Document, options: MountOptions, state: WorkbenchSta
       renderOpenButton(doc, options, view.jobId, view.openBilingual),
     ]),
   );
+  const rating = (labelKey: StringKey, value: 1 | 5): HTMLElement => {
+    const button = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t(labelKey)]);
+    button.addEventListener('click', () => {
+      void options.controller.rateJob(view.jobId, value);
+    });
+    return button;
+  };
+  card.appendChild(
+    el(doc, 'div', { class: 'pl-actions' }, [
+      rating('job.ratingHelpful', 5),
+      rating('job.ratingNotHelpful', 1),
+    ]),
+  );
   card.appendChild(
     el(doc, 'div', { class: 'pl-meta' }, [
       t('job.readState', {
@@ -461,6 +474,49 @@ function renderJobCard(doc: Document, options: MountOptions, state: WorkbenchSta
   );
 
   return card;
+}
+
+function renderActivity(doc: Document, state: WorkbenchState): HTMLElement {
+  const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.activity') }, [
+    el(doc, 'h2', {}, [t('section.activity')]),
+  ]);
+
+  const history = el(doc, 'div', { class: 'pl-subsection' }, [el(doc, 'strong', {}, [t('activity.history')])]);
+  const issues = [...state.issues].sort((left, right) => right.localDate.localeCompare(left.localDate));
+  if (issues.length === 0) {
+    history.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
+  } else {
+    for (const issue of issues.slice(0, 12)) {
+      history.appendChild(
+        el(doc, 'div', { class: 'pl-row' }, [
+          el(doc, 'span', { class: 'pl-value' }, [
+            t('activity.issue', { date: issue.localDate, count: issue.candidates.length }),
+          ]),
+          issue.isStale ? pill(doc, t('activity.stale'), 'warn') : null,
+        ]),
+      );
+    }
+  }
+  panel.appendChild(history);
+
+  const reading = el(doc, 'div', { class: 'pl-subsection' }, [el(doc, 'strong', {}, [t('activity.reading')])]);
+  const items = state.queues?.reading ?? [];
+  if (items.length === 0) {
+    reading.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
+  } else {
+    for (const item of items) {
+      reading.appendChild(
+        el(doc, 'div', { class: 'pl-row' }, [
+          el(doc, 'span', { class: 'pl-value' }, [
+            t('activity.readingItem', { kind: item.targetKind, id: item.targetId }),
+          ]),
+          item.note ? el(doc, 'span', { class: 'pl-meta' }, [t('activity.note', { note: item.note })]) : null,
+        ]),
+      );
+    }
+  }
+  panel.appendChild(reading);
+  return panel;
 }
 
 function renderJobs(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
@@ -498,6 +554,7 @@ function render(doc: Document, options: MountOptions, state: WorkbenchState, roo
       renderCandidates(doc, options, state),
       renderDetail(doc, options, state),
       renderJobs(doc, options, state),
+      renderActivity(doc, state),
     ]),
   ];
   root.replaceChildren(...nodes.filter((node): node is Node => node !== null && node !== undefined));

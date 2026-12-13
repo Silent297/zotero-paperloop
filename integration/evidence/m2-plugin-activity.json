@@ -1,0 +1,29 @@
+{
+  "task": "plugin history/reading-queue panel and rating feedback",
+  "generatedAt": "2026-12-13T08:25:00+08:00",
+  "workerTests": {"total": 213, "pass": 213, "fail": 0},
+  "pluginTests": {"total": 119, "pass": 119, "fail": 0},
+  "pluginTypecheck": "pass",
+  "xpi": {
+    "builtSha256": "930ee26f7d94fb4143c77b521816c07b5c6fe6dedb22937862f18c70932ec940",
+    "bytes": 72629
+  },
+  "schema": {
+    "snapshotQueues": "optional queues {machine, reading} added to the canonical and plugin Snapshot schemas",
+    "worker": "Ledger.snapshot() publishes machine and reading queues; the plugin renders history from issues and reading items from queues"
+  },
+  "realZoteroAttempt": {
+    "installedNewXpi": true,
+    "addonActive": true,
+    "spikeRan": true,
+    "workbenchScreenshot": false,
+    "failure": "The Tools menu did not surface the PaperLoop item, and the spike report write to the configured path failed (Browser Console showed path errors). No workbench screenshot was captured.",
+    "restoredOldXpiSha256": "2d31c0e71f3be240b8e99069efe582a335e126947d12adbd942b5481bc35ba97",
+    "restoredOldXpiBytes": 71155
+  },
+  "limitations": [
+    "The activity panel and rating buttons are covered by unit tests and typecheck, not by a real Zotero screenshot.",
+    "The reading queue panel is read-only; enqueue/dequeue still need a Worker/Bridge command and are not exposed in the plugin.",
+    "The new XPI was replaced by the previous XPI after the attempt so the isolated profile is back to its known state."
+  ]
+}

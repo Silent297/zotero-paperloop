@@ -227,6 +227,36 @@ export class WorkbenchController {
     await this.reportOpened(job, role, result.attachmentId ?? 0);
   }
 
+  /** Explicit 1-5 rating for one Job; never applies feedback to the profile. */
+  async rateJob(jobId: string, rating: 1 | 5): Promise<void> {
+    const feedback: Feedback = {
+      feedbackId: this.newId('feedback'),
+      target: { kind: 'job', id: jobId },
+      kind: 'rating',
+      readState: null,
+      rating,
+      reason: null,
+      clientTime: this.now(),
+      idempotencyKey: `${jobId}:rating:${rating}:manual`,
+      appliedToProfile: false,
+    };
+    const validated = validateFeedback(feedback);
+    if (!validated.ok) return;
+    const command: Command = {
+      contractVersion: CONTRACT_VERSION,
+      requestId: this.newId('req'),
+      correlationId: this.newId('corr'),
+      producer: this.producer,
+      occurredAt: this.now(),
+      profileId: this.state.issues[0]?.profileId ?? null,
+      serverId: this.state.health?.serverId ?? null,
+      name: 'feedback.submit',
+      idempotencyKey: feedback.idempotencyKey,
+      payload: feedback as unknown as Record<string, unknown>,
+    };
+    await this.bridge.submit(command);
+  }
+
   /** Fake-only helper: push the simulated Worker one step forward. */
   advanceFake(steps = 1): void {
     if (!(this.bridge instanceof FakeBridge)) return;

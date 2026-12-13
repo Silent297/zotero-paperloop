@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-12 22:00 by dsh:lead（T0255 版本/多源） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 08:25 by dsh:lead（T0260 插件面板） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260
 
 ## 目标
 
@@ -86,7 +86,14 @@
 - [x] `Scheduler.tick` 用本次 fetch 记录调用 `check_versions`；`serve` 支持 `--openalex` / `--openalex-json`，默认仍单源 — 2026-12-12 by dsh:lead → `worker/paperloop_worker/scheduler.py`、`worker/paperloop_worker/__main__.py`
 - [x] 构建构件记录 `quality.sourceVersion` / `sourceUpdated`；`apply_version_checks` 只对有记录的 ready 双语构件判 stale — 2026-12-12 by dsh:lead → `worker/paperloop_worker/multi_source.py`、`pipeline.py`
 - [x] 测试与证据：Worker 213/213；v1→v2 使 Job `degraded`、双语 artifact `stale`；CLI 两源 issue — 2026-12-12 by dsh:lead → `integration/evidence/m2-version-result.json`
-- [ ] 插件历史/阅读队列/显式反馈 UI 入口未实现；真实 OpenAlex 常规联网 tick 仍需单独复跑。
+- [ ] 真实 OpenAlex 常规联网 tick 仍需单独复跑。
+
+## 插件活动面板（T0260）
+
+- [x] Snapshot 增加可选 `queues {machine, reading}`；`Ledger.snapshot()` 发布机器队列与阅读队列 — 2026-12-13 by dsh:lead → `contracts/v0.1/paperloop.schema.json`、`plugin/src/contracts/paperloop.schema.json`、`worker/paperloop_worker/ledger.py`
+- [x] 工作台新增历史/阅读队列只读面板；Job 卡新增“有帮助/没帮助”评分按钮，提交 `feedback.submit`（`appliedToProfile=false`）— 2026-12-13 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`
+- [x] 测试与构建：Worker 213/213、插件 119/119、typecheck 通过、XPI `930ee26f…` 构建成功 — 2026-12-13 by dsh:lead → `integration/evidence/m2-plugin-activity.json`
+- [ ] 真实 Zotero 截图未取得：新 XPI 已加载但 Tools 菜单未出现入口，spike 报告路径写入失败；已恢复旧 XPI。
 
 ## Git 基线（T0250）
 
@@ -97,7 +104,7 @@
 
 ## 下一步
 
-2026-12-12 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：插件历史/阅读队列/反馈 UI 入口，以及真实 translator 预算数据与单次 HTTP 内取消。本节为当前断点，上面的早期记录保留供追溯。
+2026-12-13 by dsh:lead — T0252 完成 Reader 实机复核；T0253 接通 `serve` 并完成真实隔离 daemon flush；T0254 补齐租约 fencing、预算硬上限与中途取消；T0255 把版本 stale 与 OpenAlex 接入常规 tick；T0260 新增插件历史/阅读队列面板与评分反馈（单测通过，真实 Zotero 截图未取得）。历史 M2 验收仍为 **Go（附条件）**，每日调度保持关闭。当前断点：真实 Zotero 插件 UI 截图、真实 translator 预算与单次 HTTP 内取消、真实联网 OpenAlex tick。本节为当前断点，上面的早期记录保留供追溯。
 
 ## 已知坑
 

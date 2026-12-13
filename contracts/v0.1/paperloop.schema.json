@@ -278,6 +278,15 @@
         "seq": {"type": "integer", "minimum": 0},
         "issues": {"type": "array", "items": {"$ref": "#/$defs/DailyIssue"}},
         "jobs": {"type": "array", "items": {"$ref": "#/$defs/Job"}},
+        "queues": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["machine", "reading"],
+          "properties": {
+            "machine": {"type": "array", "items": {"type": "object"}},
+            "reading": {"type": "array", "items": {"type": "object"}}
+          }
+        },
         "health": {
           "type": "object", "required": ["workerVersion", "contractVersion", "zoteroReachable", "authState", "serverId"],
           "properties": {

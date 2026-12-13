@@ -175,6 +175,16 @@ export const ZH_CN = {
   'common.none': '无',
   'common.close': '关闭',
   'common.dismiss': '知道了',
+  'section.activity': '历史与阅读队列',
+  'activity.history': '历史日报',
+  'activity.reading': '阅读队列',
+  'activity.empty': '暂无记录。',
+  'activity.issue': '{date} · {count} 个候选',
+  'activity.stale': '旧快照',
+  'activity.readingItem': '{kind} {id}',
+  'activity.note': '备注：{note}',
+  'job.ratingHelpful': '有帮助',
+  'job.ratingNotHelpful': '没帮助',
 } as const;
 
 export type StringKey = keyof typeof ZH_CN;

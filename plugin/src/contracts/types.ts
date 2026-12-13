@@ -310,6 +310,27 @@ export interface Health {
   serverId: string | null;
 }
 
+export interface MachineQueueItem {
+  jobId: string;
+  state: string;
+  stage: string | null;
+  kind: string | null;
+  candidateId: string | null;
+}
+
+export interface ReadingQueueItem {
+  position: number;
+  targetKind: string;
+  targetId: string;
+  addedAt: string;
+  note: string | null;
+}
+
+export interface Queues {
+  machine: MachineQueueItem[];
+  reading: ReadingQueueItem[];
+}
+
 export interface Snapshot {
   contractVersion: typeof CONTRACT_VERSION;
   producer: string;
@@ -317,6 +338,7 @@ export interface Snapshot {
   seq: number;
   issues: DailyIssue[];
   jobs: Job[];
+  queues?: Queues;
   health: Health;
 }
 

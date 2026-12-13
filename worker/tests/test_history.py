@@ -51,6 +51,7 @@ class HistoryTests(unittest.TestCase):
         state = queues(self.ledger)
         self.assertEqual([item["jobId"] for item in state["machine"]], [ack["payload"]["jobId"]])
         self.assertEqual([item["targetId"] for item in state["reading"]], ["arxiv:2612.17347"])
+        self.assertEqual(self.ledger.snapshot()["queues"], state)
         self.ledger.dequeue_reading("candidate", "arxiv:2612.17347")
         self.assertEqual(queues(self.ledger)["reading"], [])
         self.assertEqual(len(queues(self.ledger)["machine"]), 1)

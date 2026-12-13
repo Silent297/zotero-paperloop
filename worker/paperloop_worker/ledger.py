@@ -576,10 +576,16 @@ class Ledger:
 
     def snapshot(self) -> dict:
         seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0]
+        machine = []
+        for row in self.db.execute("SELECT id, state, data FROM jobs ORDER BY id"):
+            data = json.loads(row[2])
+            machine.append({"jobId": row[0], "state": row[1], "stage": data.get("stage"),
+                            "kind": data.get("kind"), "candidateId": data.get("candidateId")})
         result = {
             "contractVersion": VERSION, "producer": PRODUCER, "occurredAt": now(), "seq": seq,
             "issues": [json.loads(row[0]) for row in self.db.execute("SELECT data FROM issues ORDER BY id")],
             "jobs": [self._job(*row) for row in self.db.execute("SELECT id, data FROM jobs ORDER BY id")],
+            "queues": {"machine": machine, "reading": self.reading_queue()},
             "health": {"workerVersion": __version__, "contractVersion": VERSION, "zoteroReachable": False,
                        "authState": "unknown", "serverId": None},
         }

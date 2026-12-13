@@ -66,7 +66,7 @@ $db | Select-Object Length, LastWriteTimeUtc
 1. ~~隔离实机可用性~~ **已完成（2026-12-12，T0252）**：用户确认只需打开一个双语对照标签，不要求两个标签页；双语 9/30 截图确认，原版 1/21 也已单独验证。附件 ID 6/`QI3K8R9B` 与 7/`QQ9CVS8I`。Zotero 10 复用单个 Reader 标签，符合要求；gate 探针已关闭，重启无自动打开。证据见 [m2-reader-verification.json](../integration/evidence/m2-reader-verification.json)。
 2. **常规运行入口（2026-12-12 已接通 `serve`）**：守护循环、单实例锁、状态/JSONL 日志、同日重启重放、停机补跑、ACK 未落盘重放与作用域拒绝均已验证（`m2-runtime-result.json`）。`--enable-schedule` 才抓取，默认关闭。已在隔离实例用 `--flush-pipeline` 完成真实 daemon flush：`job-schedule-flush-1` → `ready`，复用 `I66KY99J` 与附件 6/7，回读子项 3 个，默认库未变（`m2-runtime-real-flush.json`）；插件端仍走 FileBridge 命令队列。
 3. **并发恢复及预算（2026-12-12 已补离线）**：租约 fencing 覆盖 Job 状态与 checkpoint，过期/易主 owner 无法提交，写入完成后也不能标记 ready；`max_tokens`/`max_cost`/`max_turns` 累计在 `job.cost` 并在阶段边界硬截断；handler 可轮询 `StageContext`，builder 在 section 边界检查取消。证据见 `m2-budget-result.json`。真实 translator 的 token/成本数据与单次阻塞 HTTP 调用内取消仍未实测。
-4. **来源版本与用户入口（2026-12-12 部分完成）**：Scheduler 在新日 tick 用本次多源记录做版本检查；`serve` 支持 `--openalex` / `--openalex-json`，默认仍单源；构建构件记录 `sourceVersion`/`sourceUpdated`，v1→v2 使 Job `degraded`、双语 artifact `stale`（`m2-version-result.json`）。插件历史、阅读队列和显式反馈的常规 UI 入口仍未实现。
+4. **来源版本与用户入口（2026-12-13 部分完成）**：Scheduler 在新日 tick 用本次多源记录做版本检查；`serve` 支持 `--openalex` / `--openalex-json`，默认仍单源；构建构件记录 `sourceVersion`/`sourceUpdated`，v1→v2 使 Job `degraded`、双语 artifact `stale`（`m2-version-result.json`）。插件新增历史/阅读队列只读面板与 Job 评分按钮（`feedback.submit`，`appliedToProfile=false`），Snapshot 可选 `queues`；Worker 213/213、插件 119/119。真实 Zotero 截图未取得：新 XPI 已加载但 Tools 菜单入口未出现、spike 报告路径写入失败，已恢复旧 XPI（`m2-plugin-activity.json`）。
 
 ### 可直接发给接手 Agent
 

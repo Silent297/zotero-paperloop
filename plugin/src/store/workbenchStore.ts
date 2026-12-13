@@ -6,7 +6,7 @@
  * Nothing here ever mutates a Job's state.
  */
 
-import type { DailyIssue, Health, Job, Snapshot } from '../contracts/types';
+import type { DailyIssue, Health, Job, Queues, Snapshot } from '../contracts/types';
 import type { ScenarioId } from '../fixtures';
 
 export type WorkbenchStatus =
@@ -27,6 +27,7 @@ export interface WorkbenchState {
   status: WorkbenchStatus;
   issues: DailyIssue[];
   jobs: Job[];
+  queues: Queues | null;
   health: Health | null;
   selectedCandidateId: string | null;
   lastSeq: number;
@@ -56,6 +57,7 @@ export const initialState = (scenario: ScenarioId, bridgeKind: 'fake' | 'file'):
   status: 'idle',
   issues: [],
   jobs: [],
+  queues: null,
   health: null,
   selectedCandidateId: null,
   lastSeq: 0,
@@ -80,6 +82,7 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
         status: 'ready',
         issues,
         jobs: action.snapshot.jobs,
+        queues: action.snapshot.queues ?? null,
         health: action.snapshot.health,
         selectedCandidateId,
         lastSeq: Math.max(state.lastSeq, action.snapshot.seq),

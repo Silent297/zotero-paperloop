@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import { describeCandidate, describeIssue, describeJob, readyContractViolation } from '../src/state/views';
 import { FIXTURES } from '../src/fixtures';
+import { initialState, reduce } from '../src/store/workbenchStore';
 import { missingKeys, t } from '../src/i18n/zh-CN';
 import type { Job } from '../src/contracts/types';
 
@@ -112,6 +113,22 @@ describe('candidate and issue views', () => {
     assert.equal(view.candidateCount, 0);
     assert.equal(view.degradedSources.length, 0);
     assert.equal(view.warnings.length, 0);
+  });
+});
+
+describe('activity queues', () => {
+  test('snapshot queues are kept for the activity panel', () => {
+    const snapshot = {
+      ...FIXTURES.snapshots.ready,
+      queues: {
+        machine: [],
+        reading: [{ position: 1, targetKind: 'job', targetId: 'job-ready-synthetic',
+                    addedAt: '2026-12-12T00:00:00Z', note: 'review' }],
+      },
+    };
+    const state = reduce(initialState('candidate', 'fake'), { type: 'snapshot/loaded', snapshot });
+    assert.equal(state.queues?.reading[0]?.targetId, 'job-ready-synthetic');
+    assert.equal(state.queues?.reading[0]?.note, 'review');
   });
 });
 

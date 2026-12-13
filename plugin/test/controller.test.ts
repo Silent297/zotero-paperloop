@@ -46,6 +46,19 @@ describe('WorkbenchController', () => {
     assert.equal(api.bestAttachmentCalls, 0);
   });
 
+  test('a rating submits one explicit feedback command', async () => {
+    const { bridge, controller } = makeController('ready');
+    await controller.start();
+    const job = controller.state.jobs[0]!;
+    await controller.rateJob(job.jobId, 5);
+    const command = bridge.submitted.at(-1);
+    assert.equal(command?.name, 'feedback.submit');
+    const payload = command?.payload as Record<string, unknown>;
+    assert.equal(payload.kind, 'rating');
+    assert.equal(payload.rating, 5);
+    assert.equal(payload.appliedToProfile, false);
+  });
+
   test('a double select creates one job and reports the idempotent replay', async () => {
     const { controller } = makeController('candidate');
     await controller.start();

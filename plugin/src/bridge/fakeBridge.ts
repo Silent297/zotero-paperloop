@@ -74,6 +74,8 @@ interface ActiveJob {
 
 export class FakeBridge implements WorkerBridge {
   readonly kind = 'fake' as const;
+  /** Test/debug trail of accepted commands; not part of the WorkerBridge interface. */
+  readonly submitted: Command[] = [];
 
   private scenarioId: ScenarioId;
   private snapshot: Snapshot;
@@ -140,6 +142,7 @@ export class FakeBridge implements WorkerBridge {
   async submit(command: Command): Promise<Validated<CommandAck>> {
     const validated = validateCommand(command);
     if (!validated.ok) return validated;
+    this.submitted.push(command);
 
     const idempotencyKey = command.idempotencyKey ?? `${command.name}:${command.requestId}`;
     const scopeKey = `${command.name}::${idempotencyKey}`;
