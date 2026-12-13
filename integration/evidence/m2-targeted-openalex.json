@@ -31,6 +31,13 @@
     "behavior": "serve --openalex now uses targeted enrichment by default; --openalex-day-dump keeps the legacy day dump",
     "verified": "a 200-candidate tick run without --openalex-targeted produced 200 candidates with both arXiv and OpenAlex ids"
   },
+  "dayDumpTick": {
+    "issueId": "issue-2026-12-13-live-demo-0b210fc7",
+    "candidates": 200,
+    "withBothIds": 2,
+    "note": "legacy 25-work day dump on the same feed; the first attempt hit a transient IncompleteRead and the new retry rebuilt it"
+  },
+  "networkRetry": "OpenAlex reads retry up to 3 times after IncompleteRead/URLError; the first day-dump attempt failed without it.",
   "note": "The issue localDate is 2026-12-13 because the scheduler uses the current clock; the arXiv feed itself is a real weekday submission set.",
   "limitations": [
     "Only papers that OpenAlex indexes with ids.arxiv are enriched; unindexed ones simply stay arXiv-only.",

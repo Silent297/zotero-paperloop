@@ -177,6 +177,35 @@ class FetchTests(unittest.TestCase):
 
         self.assertEqual(fetch_openalex_for_arxiv([], opener=opener), [])
 
+    def test_read_url_retries_an_incomplete_response(self):
+        import http.client
+        from unittest.mock import patch
+
+        from worker.paperloop_worker.multi_source import _read_url
+
+        calls = []
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return b"{}"
+
+        def fake(_request, timeout):
+            calls.append(timeout)
+            if len(calls) == 1:
+                raise http.client.IncompleteRead(b"partial")
+            return Response()
+
+        with patch("worker.paperloop_worker.multi_source.urllib.request.urlopen",
+                   side_effect=fake):
+            self.assertEqual(_read_url("https://example.invalid", 5), b"{}")
+        self.assertEqual(len(calls), 2)
+
 
 class MergeTests(unittest.TestCase):
     def test_same_doi_from_two_sources_keeps_one_record(self):

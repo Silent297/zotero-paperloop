@@ -18,7 +18,10 @@ caller fetches OpenAlex itself.
 from __future__ import annotations
 
 import json
+import http.client
 import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field, replace
@@ -215,6 +218,27 @@ def parse_openalex_response(payload: dict) -> list[PaperRecord]:
     return records
 
 
+def _read_url(target: str, timeout: int, attempts: int = 3) -> bytes:
+    """Read one OpenAlex URL, retrying truncated chunked responses.
+
+    The live API occasionally closes a chunked response early; a single
+    ``IncompleteRead`` must not fail an otherwise healthy tick.
+    """
+    last: Exception | None = None
+    for attempt in range(attempts):
+        request = urllib.request.Request(target, headers={"User-Agent": "PaperLoop/0.1"})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except (urllib.error.URLError, http.client.IncompleteRead, TimeoutError,
+                ConnectionError) as exc:
+            last = exc
+            if attempt + 1 < attempts:
+                time.sleep(1.0 + attempt)
+    assert last is not None
+    raise last
+
+
 def fetch_openalex(local_date: str, *, per_page: int = 25, timeout: int = 30,
                    opener: Callable[[str, int], bytes] | None = None,
                    category: str | None = None,
@@ -234,12 +258,7 @@ def fetch_openalex(local_date: str, *, per_page: int = 25, timeout: int = 30,
            f"to_publication_date:{local_date},{topic}"
            f"&per-page={per_page}&sort=publication_date")
     if opener is None:
-        def default_opener(target: str, seconds: int) -> bytes:
-            request = urllib.request.Request(target, headers={"User-Agent": "PaperLoop/0.1"})
-            with urllib.request.urlopen(request, timeout=seconds) as response:
-                return response.read()
-
-        opener = default_opener
+        opener = _read_url
     return parse_openalex_response(json.loads(opener(url, timeout).decode("utf-8")))
 
 
@@ -264,12 +283,7 @@ def fetch_openalex_for_arxiv(arxiv_ids: Iterable[str], *, timeout: int = 30,
     if not ids:
         return []
     if opener is None:
-        def default_opener(target: str, seconds: int) -> bytes:
-            request = urllib.request.Request(target, headers={"User-Agent": "PaperLoop/0.1"})
-            with urllib.request.urlopen(request, timeout=seconds) as response:
-                return response.read()
-
-        opener = default_opener
+        opener = _read_url
     records: list[PaperRecord] = []
     for start in range(0, len(ids), batch_size):
         chunk = ids[start:start + batch_size]
