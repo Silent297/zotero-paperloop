@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 19:05 by dsh:lead（T0264–T0277） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 21:05 by dsh:lead（T0264–T0278） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278
 
 ## 目标
 
@@ -154,6 +154,18 @@
 - [x] 插件 prefs 前缀缺陷：`m2_set_plugin_prefs.py` 原写裸 `paperloop.*`（插件不可见），改为直写 `extensions.zotero.paperloop.*` — 2026-12-13 by dsh:lead
 - [x] 测试：Worker 226→**234/234**、fixtures 9/9、插件 120/120 — 2026-12-13 by dsh:lead
 
+## 每日调度闭环（T0278）
+
+- [x] runtime 增加构建步骤：`runtime_build.py` 领取 queued Job → scaffold → 真实翻译 → 写入；`serve` 每轮顺序改为 reclaim → tick → **build** → flush（`--build-max` 控制每轮数量）— 2026-12-13 by dsh:lead → `worker/paperloop_worker/runtime_build.py`、`worker/paperloop_worker/runtime.py`
+- [x] 构建与写回共用产物命名：`artifact_per_candidate` 时统一为 `build/<base>-<candidateId>`，否则 flush 找不到 note/PDF — 2026-12-13 by dsh:lead → `worker/paperloop_worker/runtime_flush.py`、`pipeline.py`
+- [x] `job.retry` 不再重放 `writing`：构建产物已在时只回 `pending_write`（此前会进入没有 `writing` 处理器的构建循环并 `INTERNAL_ERROR`）— 2026-12-13 by dsh:lead
+- [x] 标题翻译分块 + 消毒：一次 9+ 条会让模型重复输出（9→11 行）；`\` + 中文（`\与`）会被 TeX 当未定义控制序列，构建器现删除非 ASCII 前的反斜杠 — 2026-12-13 by dsh:lead
+- [x] `serve` 新增 `--gateway-file/--gateway-model/--gateway-chunk/--zotero-db/--tick-date/--build-max`；网关密钥只进进程环境 — 2026-12-13 by dsh:lead
+- [x] 每日入口脚本：`integration/paperloop_daily.ps1`（起隔离 Zotero → 一次 Worker 周期 → 可选停止）— 2026-12-13 by dsh:lead
+- [x] 首次真实周期：真实构建（缓存命中）到 `pending_write`，写回停在 Zotero 授权弹窗（`not_authorized`，300s）；崩溃回收在同轮真实触发（`reclaimed=[job-32649a…]`）→ `integration/evidence/m2-schedule-loop.json`
+- [ ] 首次**无人值守写回**：需在 Zotero 弹窗点一次 Always Allow（DB 只存 serverID，无法预置 key）；点完后 `paperloop_daily.ps1` 即可闭环
+- [x] 测试：Worker 234→**242/242**、fixtures 9/9 — 2026-12-13 by dsh:lead
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -163,7 +175,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0277 完成：新论文只凭 arXiv id 获取并整篇构建（26→34 页）→ 两阶段 flush → 插件打开；tick 改为按被 tick 的日期取当日 feed 并实跑工作日；补 `QUALITY_DEGRADED` 契约、构建重试幂等、caption 内散文跳过、崩溃回收与插件 prefs 前缀五个缺陷。历史 M2 验收仍为 **Go（附条件）**。当前断点：① **启用每日调度需用户单独授权**（`ScheduleConfig(enabled=True)`、时区/lookback、Bridge flush 回调、首次真实 tick/flush 观察）；② 网关模型/预算策略（`group/paper-translation` 大请求 600s 超时、qwen 需 chunk=1、$30/3h 无预算告警）；③ M2 契约遗留（租约/预算错误码、`stale` 状态、数字 ID、多源开关、ctex 文本层）；④ `M2_FINAL_ACCEPTANCE.md` §3 数字与 §5 多源描述待刷新。交接文档 `docs/HANDOFF_M2.md` 已同步。本节为当前断点，早期记录保留供追溯。
+2026-12-13 by dsh:lead — T0278 完成（用户已授权 P0）：`serve` 现在每轮 reclaim → tick → **build queued Job** → flush，`integration/paperloop_daily.ps1` 是每日入口；真实周期里构建走到 `pending_write`，写回停在 Zotero 的本地授权弹窗。历史 M2 验收仍为 **Go（附条件）**。当前断点：① **首次无人值守写回**只差在 Zotero 弹窗点一次 Always Allow（DB 只存 serverID）；② arXiv API 会限流（本轮 `Rate exceeded`），e-print 需重试/退避；③ 网关模型/预算策略（`group/paper-translation` 600s 超时、qwen 需 chunk=1、$30/3h 无告警）；④ M2 契约遗留（租约/预算错误码、`stale`、数字 ID、多源开关、ctex 文本层）；⑤ `M2_FINAL_ACCEPTANCE.md` §3/§5 待刷新。本节为当前断点，早期记录保留供追溯。
 
 ## 已知坑
 

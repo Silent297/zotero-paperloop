@@ -129,6 +129,8 @@ class WorkerRuntime:
         stop_event: threading.Event | None = None,
         now: Clock | None = None,
         max_ticks: int | None = None,
+        build: Callable[[str, tuple[str, str]], dict] | None = None,
+        max_builds: int = 1,
     ):
         if interval < 0:
             raise ValueError("interval must not be negative")
@@ -141,6 +143,8 @@ class WorkerRuntime:
         self.stop_event = stop_event or threading.Event()
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.max_ticks = max_ticks
+        self.build = build
+        self.max_builds = max_builds
         self.lock = InstanceLock(lock_path)
         self.ticks = 0
         self.started_at: str | None = None
@@ -181,7 +185,7 @@ class WorkerRuntime:
                  "duplicate": bool(ack.get("duplicate"))} for ack in acks]
 
     def step(self) -> dict:
-        """One cycle: recover crashed Jobs, ACK bridge commands, tick, publish."""
+        """One cycle: recover crashed Jobs, ACK commands, tick, build, flush."""
         at = self.now()
         reclaimed = self.scheduler.ledger.reclaim_expired()
         acks = self.bridge.poll()
@@ -189,6 +193,17 @@ class WorkerRuntime:
         if tick.get("status") == "disabled":
             # A disabled timer must not strand pending writes: flush on every cycle.
             tick["flush"] = self.scheduler.flush_pending()
+        built: list[dict] = []
+        if self.build is not None:
+            for job_id in self.scheduler.ledger.queued_jobs(self.scheduler.scope,
+                                                            limit=self.max_builds):
+                outcome = self.build(job_id, self.scheduler.scope) or {}
+                built.append({"jobId": job_id, "status": outcome.get("status"),
+                              "reason": outcome.get("reason")})
+        if built:
+            # A build that finished leaves a pending write; write it in the same cycle.
+            tick["build"] = built
+            tick["flushAfterBuild"] = self.scheduler.flush_pending()
         if reclaimed:
             tick["reclaimed"] = reclaimed
         self.bridge.publish()

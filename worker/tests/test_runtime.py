@@ -70,6 +70,38 @@ class RuntimeTests(unittest.TestCase):
             interval=0.0, max_ticks=max_ticks, now=lambda: now,
             stop_event=stop_event)
 
+    def test_the_runtime_builds_a_queued_job_then_flushes_it(self):
+        job_id = "job-queued-1"
+        self.ledger.seed_job({
+            "jobId": job_id, "candidateId": "arxiv:2612.17347", "issueId": "issue-1",
+            "kind": "build_bilingual", "state": "queued", "stage": "selected",
+            "attempt": 0, "idempotencyKey": "idem-queued", "progress": None, "error": None,
+            "pendingWriteReason": None, "artifacts": [], "resultItem": None, "cost": None,
+            "createdAt": "2026-12-12T00:00:00Z", "updatedAt": "2026-12-12T00:00:00Z",
+        }, SCOPE)
+        order: list[tuple[str, str]] = []
+
+        def flush(target: str, scope) -> dict:
+            order.append(("flush", target))
+            return {"status": "pending_write"}
+
+        def build(target: str, scope) -> dict:
+            order.append(("build", target))
+            stored = self.ledger.get_job(target)
+            stored.update(state="pending_write", stage="pending_write",
+                          pendingWriteReason="other")
+            self.ledger.update_job(stored)
+            return {"status": "pending_write"}
+
+        runtime = WorkerRuntime(
+            self.scheduler(enabled=False, flush=flush), self.bridge,
+            lock_path=self.root / "worker.lock",
+            interval=0.0, max_ticks=1, now=lambda: at("2026-12-12"),
+            build=build)
+        runtime.run()
+        self.assertEqual(order, [("build", job_id), ("flush", job_id)])
+        self.assertEqual(self.ledger.get_job(job_id)["state"], "pending_write")
+
     def pending_job(self, job_id: str = "job-pending-1") -> str:
         self.ledger.seed_job({
             "jobId": job_id, "candidateId": "arxiv:2612.17347", "issueId": "issue-1",

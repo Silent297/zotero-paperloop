@@ -1,0 +1,49 @@
+{
+  "task": "T0278 Worker build step + enabled scheduling loop",
+  "generatedAt": "2026-12-13T21:01:22+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "jobId": "job-32649aa691c6441b9049e6b68b4d184a",
+  "state": "pending_write",
+  "stage": "pending_write",
+  "attempt": 6,
+  "loop": {
+    "entry": "serve --once --enable-schedule --flush-pipeline ... --gateway-file 网关.txt",
+    "steps": [
+      "reclaim expired leases",
+      "poll bridge",
+      "tick scheduler",
+      "build queued jobs",
+      "flush pending writes"
+    ],
+    "reclaimObserved": [
+      {
+        "attempt": 3,
+        "jobId": "job-32649aa691c6441b9049e6b68b4d184a",
+        "previousStage": "translating_sections",
+        "reason": "lease_expired",
+        "reclaimed": true,
+        "stage": "confirming_paper",
+        "state": "queued"
+      }
+    ],
+    "buildObserved": "queued -> running -> pending_write (real translation from the on-disk cache)",
+    "flushObserved": "pending_write -> not_authorized (Zotero dialog not answered within 300 s)"
+  },
+  "fixes": [
+    "runtime_build: queued Job -> scaffolding/build/write with the same LibraryWriter as the flush",
+    "runtime.step calls build before flush and flushes again after a build",
+    "ledger.queued_jobs + retry routes a writing-stage Job back to pending_write (never replay the build)",
+    "artifact_per_candidate: build and flush agree on build/<base>-<candidateId>",
+    "caption translation is chunked and sanitised (stray backslash before CJK broke the compile)",
+    "serve --gateway-file/--gateway-model/--gateway-chunk/--zotero-db/--tick-date/--build-max",
+    "integration/paperloop_daily.ps1 runs one daily cycle (Zotero up, Worker once, optional stop)"
+  ],
+  "tests": {
+    "worker": "242/242 OK",
+    "fixtures": "9/9 PASS",
+    "plugin": "120/120"
+  },
+  "blocker": "The first write of every fresh isolated Zotero instance needs the local API authorization dialog to be accepted; without that click the Job stays pending_write/not_authorized. The DB stores only serverID, so it cannot be pre-seeded.",
+  "arxivRateLimit": "export.arxiv.org answered 'Rate exceeded' during this run; the e-print for 2612.17336 was reused from an earlier download.",
+  "noSecrets": true
+}

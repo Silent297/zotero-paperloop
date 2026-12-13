@@ -76,6 +76,20 @@ def artifact_id(job_id: str, role: str) -> str:
     return "artifact-" + hashlib.sha256(f"{job_id}:{role}".encode("utf-8")).hexdigest()[:16]
 
 
+def safe_component(value: str) -> str:
+    """A filesystem-safe name component for a paper identifier."""
+    return "".join(char if char.isalnum() or char in "-_." else "_" for char in value)
+
+
+def artifact_dir_name(base: str, candidate_id: str) -> str:
+    """Per-paper artifact directory; the runtime build and flush must agree on it."""
+    return f"{safe_component(base)}-{safe_component(candidate_id)}"
+
+
+def intent_path_for(build_root: Path, candidate_id: str) -> Path:
+    return Path(build_root) / "_intents" / f"{safe_component(candidate_id)}.json"
+
+
 def _pdf_artifact(job_id: str, role: str, path: Path, root: Path, *,
                   pages: int | None, quality: dict, status: str = "ready") -> dict:
     data = path.read_bytes()

@@ -21,6 +21,7 @@ from worker.paperloop_worker.paper_bilingual import (
     PaperBilingualBuilder,
     caption_line_ranges,
     caption_signature,
+    sanitize_caption,
     scan_captions,
 )
 
@@ -49,6 +50,13 @@ class CaptionExtractionTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return path
+
+    def test_caption_sanitising_drops_a_backslash_before_chinese(self):
+        backslash = chr(92)
+        broken = "准确率" + backslash + "与 Pres." + backslash + "同表"
+        self.assertEqual(sanitize_caption(broken), "准确率与 Pres.同表")
+        keep = backslash + "textbf{保留}" + backslash + " 与中文"
+        self.assertEqual(sanitize_caption(keep), keep)
 
     def test_caption_line_ranges_cover_a_wrapped_caption(self):
         self._write("sections/wrapped.tex", "\n".join([

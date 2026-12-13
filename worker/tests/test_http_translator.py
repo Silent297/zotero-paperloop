@@ -9,7 +9,8 @@ from unittest.mock import patch
 import unittest
 
 from worker.paperloop_worker.codex_translator import TranslationError
-from worker.paperloop_worker.http_translator import (OpenAIChatTranslator,
+from worker.paperloop_worker.http_translator import (OpenAIChatCaptionTranslator,
+                                                     OpenAIChatTranslator,
                                                      TranslationCancelled)
 
 
@@ -136,6 +137,55 @@ class HttpTranslatorTests(unittest.TestCase):
                    return_value=_Response(body)):
             self.assertEqual(translator("### [1] A", "sections/x.tex"), ["中文一"])
         self.assertEqual(translator.usage()["totalTokens"], 8)
+
+
+class GatewayFileTests(unittest.TestCase):
+    def test_a_gateway_file_becomes_translator_environment_values(self):
+        import tempfile
+        from pathlib import Path
+
+        from worker.paperloop_worker.contracts import PROJECT_ROOT
+        from worker.paperloop_worker.http_translator import load_gateway_env, read_gateway_file
+
+        with tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests") as temp:
+            path = Path(temp) / "gateway.txt"
+            path.write_text("http://127.0.0.1:3425\napi key：dummy\nmodel：group/paper-translation\n",
+                            encoding="utf-8")
+            values = read_gateway_file(path)
+            self.assertEqual(values["url"], "http://127.0.0.1:3425/v1")
+            self.assertEqual(values["model"], "group/paper-translation")
+            self.assertEqual(values["key"], "dummy")
+            env = load_gateway_env(path, model="ustc/qwen-flash", chunk=1)
+            self.assertEqual(env["PAPERLOOP_TRANSLATOR_MODEL"], "ustc/qwen-flash")
+            self.assertEqual(env["PAPERLOOP_TRANSLATOR_CHUNK"], "1")
+            self.assertEqual(env["PAPERLOOP_TRANSLATOR_URL"], "http://127.0.0.1:3425/v1")
+
+    def test_a_gateway_file_without_a_model_is_rejected(self):
+        import tempfile
+        from pathlib import Path
+
+        from worker.paperloop_worker.contracts import PROJECT_ROOT
+        from worker.paperloop_worker.http_translator import read_gateway_file
+
+        with tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests") as temp:
+            path = Path(temp) / "gateway.txt"
+            path.write_text("http://127.0.0.1:3425\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read_gateway_file(path)
+
+
+    def test_captions_are_chunked_so_the_model_cannot_repeat_rows(self):
+        def body(text):
+            return json.dumps({"choices": [{"message": {"content": text}}]}).encode("utf-8")
+
+        responses = [_Response(body("图一\n图二\n图三\n")), _Response(body("图四\n图五\n"))]
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   side_effect=responses) as opened:
+            translator = OpenAIChatCaptionTranslator(base_url="http://local/v1", model="m",
+                                                     chunk_size=3)
+            out = translator(["one", "two", "three", "four", "five"], "sec/x.tex")
+        self.assertEqual(out, ["图一", "图二", "图三", "图四", "图五"])
+        self.assertEqual(opened.call_count, 2)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ from .daily_issue import IssueProfile, build_issue, ensure_issue
 from .ledger import Ledger
 from .preflight import check_environment
 from .runtime import RuntimeBusy, WorkerRuntime
+from .runtime_build import load_pipeline_builder
 from .runtime_flush import load_pipeline_flush
 from .scorer import load_profile, profile_scorer
 from .source_arxiv import fetch_entries_for_day, parse_atom
@@ -114,6 +115,17 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--xml", type=Path, help="Offline arXiv Atom fixture; omit to fetch arXiv")
     serve.add_argument("--flush-pipeline", type=Path,
                        help="JSON pipeline config used to flush pending writes")
+    serve.add_argument("--gateway-file", type=Path,
+                       help="git-ignored gateway description; its key only enters the process env")
+    serve.add_argument("--gateway-model", help="override the model named in the gateway file")
+    serve.add_argument("--gateway-chunk", type=int,
+                       help="translator paragraphs per request (default 8; qwen needs 1)")
+    serve.add_argument("--zotero-db", type=Path,
+                       help="isolated zotero.sqlite used to resolve numeric item ids after a write")
+    serve.add_argument("--tick-date",
+                       help="run the tick as if it were this local date (YYYY-MM-DD)")
+    serve.add_argument("--build-max", type=int, default=1,
+                       help="queued Jobs to build per cycle (0 disables the build step)")
     serve.add_argument("--resolve-ids", type=Path,
                        help="JSON map of item keys to isolated numeric IDs")
     serve.add_argument("--authorization-timeout", type=float, default=240.0)
@@ -180,6 +192,13 @@ def main(argv: list[str] | None = None) -> int:
             root = args.root.resolve()
             db_path = args.ledger or root / "ledger.sqlite3"
             db_path.parent.mkdir(parents=True, exist_ok=True)
+            if args.gateway_file:
+                import os
+
+                from .http_translator import load_gateway_env
+
+                os.environ.update(load_gateway_env(args.gateway_file, model=args.gateway_model,
+                                                   chunk=args.gateway_chunk))
             state_path = args.state or root / "scheduler-state.json"
             lock_path = args.lock or root / "worker.lock"
             status_path = args.status or root / "runtime-status.json"
@@ -189,6 +208,11 @@ def main(argv: list[str] | None = None) -> int:
                                              resolve_ids=args.resolve_ids,
                                              authorization_timeout=args.authorization_timeout)
                          if args.flush_pipeline else None)
+                builder = (load_pipeline_builder(args.flush_pipeline, ledger,
+                                                 db_path=args.zotero_db,
+                                                 authorization_timeout=args.authorization_timeout,
+                                                 max_tokens=200_000)
+                           if args.flush_pipeline and args.build_max > 0 else None)
                 bridge = Bridge(root, ledger, flush=flush)
                 fixed = (parse_atom(args.xml.read_bytes(), source_id=args.category)
                          if args.xml else None)
@@ -252,6 +276,13 @@ def main(argv: list[str] | None = None) -> int:
                     extra_fetches=extra_fetches)
                 stop = threading.Event()
                 previous = {}
+                fixed_now = None
+                if args.tick_date:
+                    from datetime import datetime as _datetime
+                    from zoneinfo import ZoneInfo as _ZoneInfo
+
+                    fixed_now = _datetime.fromisoformat(
+                        f"{args.tick_date}T09:00:00").replace(tzinfo=_ZoneInfo(args.time_zone))
 
                 def _stop(_signum, _frame):
                     stop.set()
@@ -268,7 +299,9 @@ def main(argv: list[str] | None = None) -> int:
                     runtime = WorkerRuntime(scheduler, bridge, lock_path=lock_path,
                                             status_path=status_path, log_path=log_path,
                                             interval=args.interval, stop_event=stop,
-                                            max_ticks=1 if args.once else args.max_ticks)
+                                            max_ticks=1 if args.once else args.max_ticks,
+                                            build=builder, max_builds=args.build_max,
+                                            now=(lambda: fixed_now) if args.tick_date else None)
                     report = runtime.run()
                 finally:
                     for signum, handler in previous.items():

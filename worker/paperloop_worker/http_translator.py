@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Callable
 
 from .codex_translator import (build_prompt, parse_translation,
@@ -32,6 +33,49 @@ def split_dump(dump_text: str) -> list[str]:
         elif blocks:
             blocks[-1] += line + "\n"
     return blocks
+
+
+def read_gateway_file(path) -> dict:
+    """Read the local gateway description: ``http...``, ``api key：...``, ``model：...``.
+
+    The file is git-ignored; this function only parses it, so callers must put the
+    key straight into the process environment and never log the result.
+    """
+    url = key = model = None
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        text = line.strip().rstrip("\r")
+        if not text:
+            continue
+        for separator in ("：", "=", ":"):
+            if separator in text:
+                head, _, tail = text.partition(separator)
+                break
+        else:
+            continue
+        head, tail = head.strip().lower(), tail.strip()
+        if head.startswith("http"):
+            url = f"{head}:{tail}"
+        elif "key" in head:
+            key = tail
+        elif head == "model":
+            model = tail
+    if not url or not model:
+        raise ValueError("gateway file is missing the URL or model line")
+    if not url.rstrip("/").endswith("/v1"):
+        url = url.rstrip("/") + "/v1"
+    return {"url": url, "model": model, "key": key}
+
+
+def load_gateway_env(path, *, model: str | None = None, chunk: int | None = None) -> dict:
+    """PAPERLOOP_TRANSLATOR_* values for ``os.environ`` from a gateway file."""
+    values = read_gateway_file(path)
+    env = {"PAPERLOOP_TRANSLATOR_URL": values["url"],
+           "PAPERLOOP_TRANSLATOR_MODEL": model or values["model"]}
+    if values["key"]:
+        env["PAPERLOOP_TRANSLATOR_KEY"] = values["key"]
+    if chunk:
+        env["PAPERLOOP_TRANSLATOR_CHUNK"] = str(chunk)
+    return env
 
 
 class OpenAIChatTranslator:
@@ -214,10 +258,30 @@ def build_caption_prompt(captions: list[str], relative: str) -> str:
 
 
 class OpenAIChatCaptionTranslator(OpenAIChatTranslator):
-    """Caption backend using the same local OpenAI-compatible gateway."""
+    """Caption backend using the same local OpenAI-compatible gateway.
+
+    Captions are chunked like prose: a file with a dozen captions in one request
+    made the model repeat rows (9 captions came back as 11 lines), which the
+    count check correctly refuses.
+    """
 
     def __call__(self, captions: list[str], relative: str) -> list[str]:
         if not captions:
             return []
-        return parse_translation(self._chat(build_caption_prompt(list(captions), relative)),
-                                 len(captions))
+        lines: list[str] = []
+        for start in range(0, len(captions), self.chunk_size):
+            chunk = list(captions[start:start + self.chunk_size])
+            if len(chunk) == 1:
+                single = split_translation_lines(self._chat(build_caption_prompt(chunk, relative)))
+                if len(single) == 1:
+                    lines.extend(single)
+                elif single:
+                    self.joined_blocks += 1
+                    lines.append("".join(part.strip() for part in single))
+                else:
+                    raise TranslationError("TRANSLATION_COUNT_MISMATCH",
+                                           f"expected 1 caption line, got 0 for {relative}")
+                continue
+            lines.extend(parse_translation(
+                self._chat(build_caption_prompt(chunk, relative)), len(chunk)))
+        return lines

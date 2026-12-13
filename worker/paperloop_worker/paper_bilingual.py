@@ -198,6 +198,17 @@ def caption_signature(matches: list[CaptionMatch]) -> list[tuple[str, str]]:
     return [(item.path, " ".join(item.fragment.split())) for item in matches]
 
 
+# A model that keeps LaTeX commands sometimes emits a stray backslash in front of
+# a Chinese character ("\与"). TeX reads that as an undefined control sequence and
+# the bilingual compile dies, so the character is kept and the backslash dropped.
+_STRAY_BACKSLASH = re.compile(r"\\(?=[^\x00-\x7f])")
+
+
+def sanitize_caption(line: str) -> str:
+    """Remove backslashes that prefix a non-ASCII character (never a real command)."""
+    return _STRAY_BACKSLASH.sub("", line)
+
+
 def caption_line_ranges(source_dir: Path) -> dict[str, list[tuple[int, int]]]:
     """Line spans of every caption argument, per file.
 
@@ -591,7 +602,7 @@ class PaperBilingualBuilder:
                         and stamp.read_text(encoding="utf-8").strip() == key):
                     cached = [line.strip() for line in zh_file.read_text(encoding="utf-8").splitlines() if line.strip()]
                     if len(cached) == len(group):
-                        lines, hit = cached, True
+                        lines, hit = [sanitize_caption(line) for line in cached], True
                 if lines is None:
                     try:
                         translations = self.spec.caption_translator([item.text for item in group], relative)
@@ -600,7 +611,7 @@ class PaperBilingualBuilder:
                     if len(translations) != len(group) or any(not isinstance(line, str) for line in translations):
                         raise BuildFailure("CAPTION_TRANSLATION_FAILED", "translating_captions",
                                            f"{relative}: expected {len(group)} caption translations")
-                    lines = [line.strip() for line in translations]
+                    lines = [sanitize_caption(line.strip()) for line in translations]
                     zh_file.parent.mkdir(parents=True, exist_ok=True)
                     zh_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
                     stamp.write_text(key + "\n", encoding="utf-8")

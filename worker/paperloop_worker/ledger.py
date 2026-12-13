@@ -373,8 +373,15 @@ class Ledger:
                 return {"status": "refused", "reason": "attempts_exhausted",
                         "attempt": job["attempt"], "maxAttempts": max_attempts}
             checkpoint = self.checkpoint(job_id) or {}
-            job.update(state="queued", stage=checkpoint.get("nextStage") or "confirming_paper",
-                       error=None, pendingWriteReason=None, updatedAt=stamp)
+            target = checkpoint.get("nextStage") or "confirming_paper"
+            if job["stage"] == "writing" or target == "writing":
+                # The build already finished; retrying must not replay it (the
+                # build stage has no "writing" handler) - only the write is missing.
+                job.update(state="pending_write", stage="pending_write", error=None,
+                           pendingWriteReason="other", updatedAt=stamp)
+            else:
+                job.update(state="queued", stage=target,
+                           error=None, pendingWriteReason=None, updatedAt=stamp)
             self._validate_job(job)
             self._write_job(job)
             self.emit("job.updated", {**self.job_payload(job), "retried": True})
@@ -523,6 +530,15 @@ class Ledger:
                AND (? = '' OR profile_id = ?) AND (? = '' OR server_id = ?)
                AND (? IS NULL OR id = ?) ORDER BY id""",
             (scope[0], scope[0], scope[1], scope[1], job_id, job_id),
+        )]
+
+    def queued_jobs(self, scope: tuple[str, str], limit: int = 1) -> list[str]:
+        """Jobs waiting for the Worker to build them, oldest first."""
+        return [row[0] for row in self.db.execute(
+            """SELECT id FROM jobs WHERE state = 'queued'
+               AND (? = '' OR profile_id = ?) AND (? = '' OR server_id = ?)
+               ORDER BY rowid LIMIT ?""",
+            (scope[0], scope[0], scope[1], scope[1], max(1, limit)),
         )]
 
     def record_feedback(self, feedback: dict, scope: tuple[str, str]) -> str:
