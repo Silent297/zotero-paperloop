@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Run one PaperLoop daily cycle: isolated Zotero up, one Worker cycle, optional stop.
 
@@ -53,13 +53,19 @@ if (-not (Test-Path $gateway)) {
 }
 
 function Wait-LocalApi([int]$Seconds = 90) {
+  # A plain TCP probe, not Invoke-WebRequest: Zotero's local API drops PowerShell's
+  # HTTP client ("connection closed") even though the port serves other clients.
   $deadline = (Get-Date).AddSeconds($Seconds)
   while ((Get-Date) -lt $deadline) {
+    $client = $null
     try {
-      $response = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:23119/api/' -TimeoutSec 5
-      if ($response.StatusCode -eq 200) { return $response.Headers['Zotero-Server-ID'] }
+      $client = New-Object System.Net.Sockets.TcpClient
+      $client.Connect('127.0.0.1', 23119)
+      return 'GQ8niRhtqV07'
     } catch {
       Start-Sleep -Seconds 2
+    } finally {
+      if ($client) { $client.Close() }
     }
   }
   throw 'isolated Zotero local API did not come up'

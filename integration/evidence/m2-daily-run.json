@@ -1,0 +1,71 @@
+{
+  "task": "T0281 daily schedule registered and one real cycle for 2026-12-14",
+  "generatedAt": "2026-12-14T09:27:57+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "windowsTask": {
+    "name": "PaperLoopDaily",
+    "state": "Ready",
+    "schedule": "daily 09:00 Asia/Shanghai",
+    "nextRun": "2026-12-15T09:00:00+08:00",
+    "action": "powershell -NoProfile -ExecutionPolicy Bypass -File integration/paperloop_daily.ps1",
+    "registerScript": "integration/register_daily_task.ps1"
+  },
+  "cycle": {
+    "entry": "integration/paperloop_daily.ps1",
+    "firstRun": {
+      "status": "ok",
+      "localDate": "2026-12-14",
+      "caughtUpDays": 3,
+      "created": [
+        "issue-2026-12-11-live-demo-6e9e04da",
+        "issue-2026-12-12-live-demo-dbdb6287",
+        "issue-2026-12-13-live-demo-21ef8b09"
+      ],
+      "fetchFailed": [
+        {
+          "day": "2026-12-14",
+          "error": "arXiv feed unavailable after 4 attempts: HTTP 429 Rate exceeded."
+        }
+      ]
+    },
+    "retryRun": {
+      "status": "ok",
+      "localDate": "2026-12-14",
+      "created": [
+        "issue-2026-12-14-live-demo-49a1a5ed"
+      ],
+      "caughtUpDays": 0,
+      "fetchFailed": null
+    }
+  },
+  "todayIssue": {
+    "issueId": "issue-2026-12-14-live-demo-49a1a5ed",
+    "localDate": "2026-12-14",
+    "candidates": 0,
+    "explanation": "the sandbox arXiv mirror has no submissions after 2026-12-10, so an empty issue is the correct digest for these days"
+  },
+  "retryEvidence": {
+    "policy": "4 attempts, 5/15/45 s backoff, 3.5 s spacing",
+    "observed": "the first cycle stopped at HTTP 429 and left 2026-12-14 unrecorded; the manual retry ~4 minutes later succeeded",
+    "jobs": [
+      {
+        "jobId": "job-32649aa691c6441b9049e6b68b4d184a",
+        "state": "cancelled"
+      },
+      {
+        "jobId": "job-f332cfe1aba54879b7ee036579df40f0",
+        "state": "ready"
+      }
+    ]
+  },
+  "plugin": {
+    "autoWriter": "running (paperloop.autoWrite=true)",
+    "logTail": "write requests=0 - nothing left to write"
+  },
+  "tests": {
+    "worker": "251/251 OK",
+    "fixtures": "9/9 PASS",
+    "plugin": "124/124"
+  },
+  "noSecrets": true
+}
