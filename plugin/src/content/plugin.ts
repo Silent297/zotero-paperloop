@@ -20,6 +20,7 @@ import { ExplicitAttachmentReader } from '../reader/adapter';
 import { FakeReaderApi, seedReadyAttachments } from '../reader/fakeReader';
 import { WorkbenchController } from '../ui/controller';
 import { ZoteroFs } from './zoteroFs';
+import { appendLine, plog, setLogPath } from './plog';
 
 export interface PluginContext {
   id: string;
@@ -200,10 +201,14 @@ let autoWriterTimer: ReturnType<typeof setInterval> | null = null;
  * picks up write requests the Worker publishes later.
  */
 function maybeStartAutoWriter(): void {
+  plog(`auto-writer: pref=${String(pref('autoWrite'))} already=${autoWriter ? 'yes' : 'no'}`);
   if (autoWriter) return;
   if (pref('autoWrite') !== true) return;
   const bridgeRoot = pref('bridge.root');
-  if (typeof bridgeRoot !== 'string' || !bridgeRoot) return;
+  if (typeof bridgeRoot !== 'string' || !bridgeRoot) {
+    plog('auto-writer: no bridge.root, giving up');
+    return;
+  }
   try {
     const bridge = new FileBridge(bridgeRoot, new ZoteroFs());
     const reader = new ExplicitAttachmentReader(seedReadyAttachments(new FakeReaderApi()));
@@ -211,6 +216,7 @@ function maybeStartAutoWriter(): void {
       bridge,
       reader,
       producer: 'paperloop-plugin/auto-write',
+      log: (message: string) => plog(`auto-writer: ${message}`),
       writer: {
         enabled: true,
         host: zotero() as never,
@@ -228,12 +234,17 @@ function maybeStartAutoWriter(): void {
       .start()
       .then(() => {
         note('auto-writer started');
+        plog('auto-writer: started');
         autoWriterTimer = setInterval(() => {
           void controller.refresh();
         }, 15000);
       })
-      .catch((error) => note(`auto-writer failed to start: ${String(error)}`));
+      .catch((error) => {
+        plog(`auto-writer: start failed: ${String(error)}`);
+        note(`auto-writer failed to start: ${String(error)}`);
+      });
   } catch (error) {
+    plog(`auto-writer: unavailable: ${String(error)}`);
     note(`auto-writer unavailable: ${String(error)}`);
   }
 }
@@ -245,6 +256,7 @@ function registerMainWindow(win: ZoteroWindow, source: RegisterSource): void {
   }
   registeredWindows.add(win);
   note(`register main window (source=${source})`);
+  plog(`registerMainWindow source=${source}`);
   try {
     injectFtl(win);
     ensureMenu(win);
@@ -264,6 +276,30 @@ function registerMainWindow(win: ZoteroWindow, source: RegisterSource): void {
 export async function startup(ctx: PluginContext): Promise<void> {
   context = ctx;
   note('startup begin');
+  let logTarget: string | null = null;
+  let rootSeen: unknown = null;
+  try {
+    rootSeen = pref('bridge.root');
+    if (typeof rootSeen === 'string' && rootSeen) {
+      logTarget = `${rootSeen}/plugin.log`;
+      setLogPath(logTarget);
+    }
+  } catch (error) {
+    rootSeen = `error:${String(error)}`;
+  }
+  try {
+    const dir = zotero().DataDirectory?.dir;
+    if (dir) {
+      // Boot marker with no pref dependency: proves the bundle executed, and records
+      // what the plugin believes its log target is.
+      await appendLine(`${dir}\\paperloop-boot.txt`,
+                       `${new Date().toISOString()} startup ${ctx.version}`
+                       + ` bridgeRoot=${JSON.stringify(rootSeen)} log=${String(logTarget)}\n`);
+    }
+  } catch {
+    /* the marker is diagnostic only */
+  }
+  plog(`startup version=${ctx.version}`);
   const z = zotero();
   if (z.initializationPromise) await z.initializationPromise;
   if (z.unlockPromise) await z.unlockPromise;

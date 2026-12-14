@@ -94,29 +94,49 @@ export async function applyWriteRequest(
   host: WriteHost,
   request: WriteRequest,
   readNote?: (path: string) => Promise<string>,
+  trace?: (message: string) => void,
 ): Promise<WriteReceipt> {
   if (!isRequest(request)) throw new Error('write request is incomplete');
 
-  const item = new host.Item('journalArticle');
-  item.setField('title', request.title);
+  // A preprint is the Zotero type that actually owns archiveID/repository; a
+  // journalArticle rejects those field names outright.
+  const itemType = request.arxivId ? 'preprint' : 'journalArticle';
+  const item = new host.Item(itemType);
+  const put = (field: string, value: string | null | undefined): void => {
+    if (!value) return;
+    try {
+      item.setField(field, value);
+    } catch (error) {
+      // A field the item type does not own must never abort the write.
+      trace?.(`ignored field ${field}: ${String(error)}`);
+    }
+  };
+  put('title', request.title);
   if (request.arxivId) {
-    item.setField('archiveID', `arXiv:${request.arxivId}`);
-    item.setField('url', `https://arxiv.org/abs/${request.arxivId}`);
-    item.setField('libraryCatalog', 'arXiv');
-    item.setField('repository', 'arXiv');
+    put('archiveID', `arXiv:${request.arxivId}`);
+    put('url', `https://arxiv.org/abs/${request.arxivId}`);
+    put('libraryCatalog', 'arXiv');
+    put('repository', 'arXiv');
   }
-  if (request.venue) item.setField('publicationTitle', request.venue);
-  if (request.date) item.setField('date', request.date);
+  if (request.venue) {
+    put('publicationTitle', request.venue);
+    put('repository', request.venue);
+  }
+  put('date', request.date);
   for (const tag of request.tags ?? []) item.addTag?.(tag, 0);
+  trace?.('saving item');
   await item.saveTx();
+  trace?.(`saved item ${item.key ?? item.id}`);
 
   const attachments: WriteReceipt['attachments'] = [];
   for (const entry of request.attachments) {
+    trace?.(`importing ${entry.role} ${entry.path}`);
     const child = await host.Attachments.importFromFile({
       file: entry.path,
       parentItemID: item.id,
       title: entry.title,
     });
+    trace?.(`imported ${entry.role} -> ${child.key ?? child.id}`);
     attachments.push({ role: entry.role, itemKey: String(child.key ?? ''), itemId: child.id });
   }
 

@@ -65,6 +65,7 @@
 | `m2-history-result.json` | `worker/validation/m2-history/result.json`（脚本 [m2_history_evidence.py](../../worker/tools/m2_history_evidence.py)） | M2-4：两个真实 ledger 的历史（快照哈希一致）；机器队列 2 Job / 阅读队列 1 项；submit 不改画像；显式应用 `profile-v1 → profile-v1+fb-m2-4` 且 topics 未变 |
 | `m2-reading-queue-live.json` | `integration/zotero-m1/data/reading-queue-live/evidence.json` | T0264：真实插件按钮写出 `reading.enqueue`/`reading.dequeue`，常驻 Worker ACK（`added=true`/`removed=true`），快照与 UI 队列 1→2→1；含截图哈希与限制 |
 | `m2-schedule-loop.json` | `integration/zotero-m1/data/paperloop/` | T0278：`serve` 每轮 reclaim → tick → **build queued Job** → flush；真实构建（缓存命中）到 `pending_write`，写回停在 Zotero 本地授权弹窗；含 `artifact_per_candidate`、caption 分块/消毒、`job.retry` 不重放 `writing` 四项修复 |
+| `m2-in-plugin-write.json` | `integration/zotero-m1/data/paperloop/` + 隔离库 | T0279：插件在 Zotero 内建 `preprint` 条目 `4H68Q67R` + 两个 PDF（14/15）+ 导航 note（16），提交 `write.complete`，Worker 标记 Job `ready`；**全程无本地 API 授权弹窗**；含 archiveID/preprint、原生路径、append 日志三条坑 |
 | `m2-queue-two-items.png` | 同上 | 阅读队列面板两项（基线 + 新入队），每行带“移出” |
 | `m2-queue-after-dequeue.png` | 同上 | 出队后队列回到基线一项 |
 | `m2-add-to-reading-queue.png` | 同上 | 候选详情的“加入阅读队列”按钮（与“生成双语 PDF 并入库/只入库原文”并列） |

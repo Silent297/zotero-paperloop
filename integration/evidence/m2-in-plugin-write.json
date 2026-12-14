@@ -1,0 +1,71 @@
+{
+  "task": "T0279 in-plugin write: Zotero-side receipts finish the Job without a local-API key",
+  "generatedAt": "2026-12-14T08:46:13+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "jobId": "job-f332cfe1aba54879b7ee036579df40f0",
+  "jobState": "ready",
+  "resultItem": {
+    "deleted": false,
+    "exists": true,
+    "itemId": 13,
+    "itemKey": "4H68Q67R",
+    "itemType": "journalArticle",
+    "libraryId": 0,
+    "serverId": "GQ8niRhtqV07",
+    "title": "Agentic Video Motion Editing with Point Tracks",
+    "version": 0
+  },
+  "artifacts": [
+    {
+      "role": "original_pdf",
+      "attachmentKey": "9VIDJW9F",
+      "attachmentId": 14
+    },
+    {
+      "role": "bilingual_pdf",
+      "attachmentKey": "7DUBMW7W",
+      "attachmentId": 15
+    }
+  ],
+  "library": {
+    "parent": {
+      "itemId": 13,
+      "key": "4H68Q67R",
+      "type": "preprint",
+      "title": "Agentic Video Motion Editing with Point Tracks"
+    },
+    "children": [
+      {
+        "itemId": 14,
+        "parentItemId": 13
+      },
+      {
+        "itemId": 15,
+        "parentItemId": 13
+      }
+    ],
+    "noteItemIds": [
+      16
+    ],
+    "itemsAfter": 4
+  },
+  "flow": [
+    "Worker build ends pending_write and publishes writes/<jobId>.json with absolute paths",
+    "plugin (autoWrite=true) creates the preprint item, both PDFs and the navigation note inside Zotero",
+    "plugin submits write.complete with item/attachment keys+ids",
+    "Worker serve --once consumes the command, validates every role and marks the Job ready"
+  ],
+  "authorizationDialog": "none - the write never touches the local HTTP API",
+  "findings": [
+    "Zotero rejects archiveID/publicationTitle on journalArticle; the writer uses the preprint type and ignores fields the type does not own.",
+    "Zotero's file API needs native separators; a mixed '' + '/' path made every log write fail silently.",
+    "plog appends via IOUtils append mode and serialises writes, because read-modify-write lost lines under concurrent refreshes.",
+    "The workbench controller only runs while a tab is open; the headless auto-writer at startup is what makes the loop unattended."
+  ],
+  "tests": {
+    "worker": "246/246 OK",
+    "plugin": "124/124 pass",
+    "fixtures": "9/9 PASS"
+  },
+  "noSecrets": true
+}

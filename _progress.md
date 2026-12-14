@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-13 21:40 by dsh:lead（T0264–T0279） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-14 08:50 by dsh:lead（T0264–T0279） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279
 
 ## 目标
 
@@ -172,8 +172,8 @@
 - [x] 插件写入器：`applyWriteRequest` 在 Zotero 内建父条目 + 每角色一个附件 + 导航 note；`FileBridge.listWriteRequests()` 读取写需求；controller 在每次 refresh 后自动应用并回报 — 2026-12-13 by dsh:lead → `plugin/src/content/writer.ts`、`plugin/src/ui/controller.ts`
 - [x] 无人值守启动：插件启动时若 `paperloop.autoWrite=true` 就起一个无 UI 的 WorkbenchController 并每 15s refresh（此前只有打开工作台标签才启动）— 2026-12-13 by dsh:lead → `plugin/src/content/plugin.ts`
 - [x] 测试：Worker **246/246**（新增 write.complete 四例 + 构建发布写需求）、插件 **124/124**（新增 writer 三例 + controller 自动写入一例）
-- [ ] 实机联验未完成：Zotero 内 auto-writer 没有提交 `write.complete`（outbox 无该命令），且最后一次手工启动因 `-profile` 路径未加引号**回落到默认库**（主库 42,762,240 bytes 未变，WAL 4,820,456→5,213,960），已立即停掉该实例
-- [ ] 下一步：用 Zotero Browser Console 查看 `auto-writer started` / `auto-writer failed` 记录，或把插件日志写到文件；确认后补一次真实写入证据
+- [x] 实机闭环：插件建 `preprint` 条目 `4H68Q67R`（itemId 13）+ 两个 PDF（`9VIDJW9F`/14、`7DUBMW7W`/15）+ 导航 note（`5B9NUNFC`/16），提交 `write.complete`，Worker 置 `ready`；**全程无本地 API 授权弹窗**；陈旧 Job 已取消 — 2026-12-14 by dsh:lead → `integration/evidence/m2-in-plugin-write.json`
+- [x] 三个实机坑：`journalArticle` 不认 `archiveID`/`publicationTitle`（改用 `preprint` 且字段容错）；Zotero 文件 API 拒绝混合分隔符（日志路径归一化）；日志读-改-写在并发 refresh 下丢行（改 IOUtils append + 串行队列）— 2026-12-14 by dsh:lead
 
 ## Git 基线（T0250）
 
@@ -184,7 +184,7 @@
 
 ## 下一步
 
-2026-12-13 by dsh:lead — T0278 完成（用户已授权 P0）：`serve` 现在每轮 reclaim → tick → **build queued Job** → flush，`integration/paperloop_daily.ps1` 是每日入口；真实周期里构建走到 `pending_write`，写回停在 Zotero 的本地授权弹窗。历史 M2 验收仍为 **Go（附条件）**。当前断点：① **首次无人值守写回**只差在 Zotero 弹窗点一次 Always Allow（DB 只存 serverID）；② arXiv API 会限流（本轮 `Rate exceeded`），e-print 需重试/退避；③ 网关模型/预算策略（`group/paper-translation` 600s 超时、qwen 需 chunk=1、$30/3h 无告警）；④ M2 契约遗留（租约/预算错误码、`stale`、数字 ID、多源开关、ctex 文本层）；⑤ `M2_FINAL_ACCEPTANCE.md` §3/§5 待刷新。本节为当前断点，早期记录保留供追溯。
+2026-12-14 by dsh:lead — T0279 完成：插件在 Zotero 内直接写入（`write.complete` 回执），实机建条目 `4H68Q67R` + 双 PDF + note 并置 Job `ready`，**不再需要本地 API 授权弹窗**。历史 M2 验收仍为 **Go（附条件）**。当前断点：① 每日调度已具备无人值守条件（`paperloop_daily.ps1` + `autoWrite`），但**系统计划任务尚未注册**、且真实日更还要等 arXiv 解除限流（镜像数据止于 2026-12-10）；② arXiv API 限流需退避/重试；③ 网关模型/预算策略（600s 超时、chunk=1、$30/3h 无告警）；④ M2 契约遗留（租约/预算错误码、`stale`、数字 ID、多源开关、ctex 文本层）；⑤ `M2_FINAL_ACCEPTANCE.md` §3/§5 待刷新。本节为当前断点，早期记录保留供追溯。
 
 ## 已知坑
 
@@ -199,4 +199,6 @@
 - 隔离实例的 `prefs.js` 要在 Zotero 完全退出后再改，否则会被退出时的事务覆盖；插件读 `extensions.zotero.paperloop.*`。
 - **`-jsconsole` 会打乱插件加载时序**：Zotero 10 在该 flag 下 `Zotero.Plugins.init()` 可能在 AddonManager 激活插件之前执行，导致 PaperLoop 不启动；普通启动可稳定加载（两次重启已验证）。诊断时用 `-ZoteroDebugText` + stdout 重定向查 `Calling bootstrap method 'startup'`。
 - **新建 Zotero profile 的 `user.js` 必须用双反斜杠**：`user_pref("extensions.zotero.dataDir", "C:\\...")`。单反斜杠会解析失败并回落到默认库；启动前先在生成的 `prefs.js` 核对 `extensions.zotero.dataDir`。
-- **默认库只应读元数据**：本项目两次误连（09:25 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效）使默认库 WAL 从 393KB 涨到 4.8MB（主库未变）。用户选择保持现状；后续不要启动 dataDir 未验证的实例。
+- **默认库只应读元数据**：本项目三次误连（09:25 与 T0279 21:32 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效）使默认库 WAL 从 393KB 涨到 5.2MB（主库始终未变：42,762,240 bytes / 2026-12-09 23:31:16）。用户选择保持现状；**手工启动一律走 `launch_isolated_zotero.ps1`，不要自己拼 `Start-Process` 参数**。
+- **插件写入要用 `preprint`**：`journalArticle` 不拥有 `archiveID`/`repository`/`publicationTitle`，`setField` 会直接抛错；写入器按 `preprint` 建条目并对每个字段容错。
+- **插件日志**：`plog` 用 `IOUtils.writeUTF8(..., {mode:'append'})` 并串行化；读-改-写会在并发 refresh 下丢行。日志落在 `<bridge>/plugin.log`，排查插件问题时先看它。

@@ -30,6 +30,8 @@ export interface ControllerDeps {
   now?: () => string;
   /** In-plugin write path; disabled unless `paperloop.autoWrite` is on. */
   writer?: { enabled: boolean; host: WriteHost; onError?: (error: unknown, request: WriteRequest) => void };
+  /** Optional file log; the headless writer passes one so failures leave a trace. */
+  log?: (message: string) => void;
 }
 
 const DEFAULT_PRODUCER = 'paperloop-plugin/0.0.0';
@@ -49,6 +51,7 @@ export class WorkbenchController {
   private readonly newId: (prefix: string) => string;
   private readonly now: () => string;
   private readonly writer?: ControllerDeps['writer'];
+  private readonly log?: (message: string) => void;
   private readonly appliedWrites = new Set<string>();
   private disposed = false;
 
@@ -59,6 +62,7 @@ export class WorkbenchController {
     this.newId = deps.newId ?? defaultNewId;
     this.now = deps.now ?? defaultNow;
     this.writer = deps.writer;
+    this.log = deps.log;
     this.store =
       deps.store ??
       createStore(
@@ -149,15 +153,23 @@ export class WorkbenchController {
     const writer = this.writer;
     if (!writer?.enabled || this.disposed) return 0;
     const listed = await this.bridge.listWriteRequests();
-    if (!listed.ok) return 0;
+    if (!listed.ok) {
+      this.log?.('write requests could not be read');
+      return 0;
+    }
+    this.log?.(`write requests=${listed.value.length} jobs=${this.state.jobs.length}`);
     let applied = 0;
     for (const { request } of listed.value) {
       if (this.appliedWrites.has(request.jobId)) continue;
       const job = this.state.jobs.find((entry) => entry.jobId === request.jobId);
-      if (!job || job.state !== 'pending_write') continue;
+      if (!job || job.state !== 'pending_write') {
+        this.log?.(`skip ${request.jobId}: job=${job ? job.state : 'missing'}`);
+        continue;
+      }
       this.appliedWrites.add(request.jobId);
       try {
-        const receipt = await applyWriteRequest(writer.host, request);
+        const trace = (message: string) => this.log?.(`${request.jobId}: ${message}`);
+        const receipt = await applyWriteRequest(writer.host, request, undefined, trace);
         const command: Command = {
           contractVersion: CONTRACT_VERSION,
           requestId: this.newId('req-write'),
@@ -170,7 +182,9 @@ export class WorkbenchController {
         };
         await this.bridge.submit(command);
         applied += 1;
+        this.log?.(`wrote ${request.jobId} as ${receipt.item.itemKey}`);
       } catch (error) {
+        this.log?.(`write failed for ${request.jobId}: ${String(error)}`);
         writer.onError?.(error, request);
       }
     }

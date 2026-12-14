@@ -99,6 +99,7 @@ export interface ZoteroGlobal {
   };
   MenuManager?: ZoteroMenuManager;
   Utilities?: { randomString(length?: number): string };
+  DataDirectory?: { dir: string };
   File?: {
     getContentsAsync(path: string): Promise<string>;
     putContents?(path: string, content: string): Promise<void>;
@@ -128,7 +129,7 @@ export function hasZotero(): boolean {
 /** Gecko file APIs (present in Zotero 10 / Gecko 140). */
 declare const IOUtils: {
   readUTF8(path: string): Promise<string>;
-  writeUTF8(path: string, data: string): Promise<number>;
+  writeUTF8(path: string, data: string, options?: { mode?: 'overwrite' | 'append' | 'create' }): Promise<number>;
   exists(path: string): Promise<boolean>;
   getChildren(path: string): Promise<string[]>;
   makeDirectory(path: string, options?: { ignoreExisting?: boolean }): Promise<void>;
