@@ -1,0 +1,62 @@
+{
+  "task": "T0280 arXiv fetch retry/backoff and tick resilience",
+  "generatedAt": "2026-12-14T08:53:57+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "policy": {
+    "attempts": 4,
+    "backoffSeconds": [
+      5,
+      15,
+      45
+    ],
+    "retryOn": [
+      "429",
+      "500",
+      "502",
+      "503",
+      "504",
+      "403 with a rate-limit body",
+      "URLError/Timeout/ConnectionError/IncompleteRead"
+    ],
+    "retryAfterHeader": "honoured (seconds or HTTP date)",
+    "minRequestIntervalSeconds": 3.5
+  },
+  "liveFetch": {
+    "2026-12-10": {
+      "ok": true,
+      "entriesInWindow": 5,
+      "seconds": 3.2,
+      "first": "2612.17347"
+    },
+    "2026-12-14": {
+      "ok": true,
+      "entriesInWindow": 0,
+      "seconds": 3.5,
+      "note": "the mirror has no submissions for today; an empty issue is correct"
+    }
+  },
+  "productionTick": {
+    "command": "serve --once --enable-schedule --tick-date 2026-12-10 --build-max 0",
+    "result": {
+      "status": "ok",
+      "localDate": "2026-12-10",
+      "created": [
+        "issue-2026-12-10-live-demo-68ca9bde"
+      ],
+      "candidates": 200,
+      "fetchFailed": null
+    }
+  },
+  "resilience": {
+    "scheduler": "a failing fetch returns status=fetch_failed, records the day in fetchFailed, and leaves it out of the state so the next cycle retries it",
+    "tests": [
+      "worker/tests/test_scheduler.py::test_a_source_outage_leaves_the_day_unfinished_for_the_next_tick",
+      "worker/tests/test_daily_issue.py::DayFetchRetryTests"
+    ]
+  },
+  "tests": {
+    "worker": "251/251 OK",
+    "fixtures": "9/9 PASS"
+  },
+  "noSecrets": true
+}

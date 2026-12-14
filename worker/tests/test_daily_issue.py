@@ -14,7 +14,13 @@ from worker.paperloop_worker.__main__ import main
 from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
 from worker.paperloop_worker.daily_issue import IssueProfile, build_issue, ensure_issue
 from worker.paperloop_worker.ledger import Ledger
-from worker.paperloop_worker.source_arxiv import fetch_entries_for_day, parse_atom
+import urllib.error
+
+from worker.paperloop_worker.source_arxiv import (
+    ArxivUnavailable,
+    fetch_entries_for_day,
+    parse_atom,
+)
 
 XML = Path(__file__).parent / "data/arxiv_sample.xml"
 
@@ -144,6 +150,55 @@ class DayFetchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_entries_for_day("cs.AI", "2026-12-10", max_results=0)
 
+
+
+class DayFetchRetryTests(unittest.TestCase):
+    """arXiv rate-limits and drops connections; a tick must survive both."""
+
+    def test_a_rate_limited_response_is_retried(self):
+        calls = {"n": 0}
+
+        def opener(request, timeout=0):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise urllib.error.HTTPError(request.full_url, 503, "Rate exceeded",
+                                             {}, io.BytesIO(b"Rate exceeded."))
+            return io.BytesIO(XML.read_bytes())
+
+        with patch("worker.paperloop_worker.source_arxiv.urllib.request.urlopen",
+                   side_effect=opener):
+            entries = fetch_entries_for_day("cs.AI", "2026-12-10", max_results=5,
+                                            sleep=lambda _seconds: None, min_interval=0)
+        self.assertEqual(calls["n"], 3)
+        self.assertTrue(entries)
+
+    def test_a_retry_after_header_is_respected(self):
+        slept: list[float] = []
+
+        def opener(request, timeout=0):
+            if not slept:
+                headers = {"Retry-After": "7"}
+                raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests",
+                                             headers, io.BytesIO(b"slow down"))
+            return io.BytesIO(XML.read_bytes())
+
+        with patch("worker.paperloop_worker.source_arxiv.urllib.request.urlopen",
+                   side_effect=opener):
+            fetch_entries_for_day("cs.AI", "2026-12-10", max_results=5,
+                                  sleep=slept.append, min_interval=0)
+        self.assertEqual(slept, [7.0])
+
+    def test_a_persistent_outage_raises_after_every_attempt(self):
+        def opener(request, timeout=0):
+            raise urllib.error.HTTPError(request.full_url, 503, "Rate exceeded",
+                                         {}, io.BytesIO(b"Rate exceeded."))
+
+        with patch("worker.paperloop_worker.source_arxiv.urllib.request.urlopen",
+                   side_effect=opener):
+            with self.assertRaises(ArxivUnavailable) as caught:
+                fetch_entries_for_day("cs.AI", "2026-12-10", max_results=5, attempts=3,
+                                      sleep=lambda _seconds: None, min_interval=0)
+        self.assertIn("HTTP 503", str(caught.exception))
 
 if __name__ == "__main__":
     unittest.main()

@@ -121,7 +121,15 @@ class Scheduler:
                 # Already produced on an earlier tick: report it, do not refetch.
                 result["replayed"].append(done[stamp])
                 continue
-            fetched = list(self.fetch(stamp))
+            try:
+                fetched = list(self.fetch(stamp))
+            except Exception as exc:  # noqa: BLE001 - a source outage must not kill the loop
+                # Do not record the day as done: the next cycle has to retry it.
+                result.setdefault("fetchFailed", []).append(
+                    {"day": stamp, "error": str(exc)[:300]})
+                if not result["created"] and not result["replayed"]:
+                    result["status"] = "fetch_failed"
+                continue
             if self.extra_fetches:
                 from .multi_source import build_multi_source_issue, from_arxiv_entry
 

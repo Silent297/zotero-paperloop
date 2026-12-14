@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-14 08:50 by dsh:lead（T0264–T0279） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-14 09:05 by dsh:lead（T0264–T0280） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280
 
 ## 目标
 
@@ -174,6 +174,13 @@
 - [x] 测试：Worker **246/246**（新增 write.complete 四例 + 构建发布写需求）、插件 **124/124**（新增 writer 三例 + controller 自动写入一例）
 - [x] 实机闭环：插件建 `preprint` 条目 `4H68Q67R`（itemId 13）+ 两个 PDF（`9VIDJW9F`/14、`7DUBMW7W`/15）+ 导航 note（`5B9NUNFC`/16），提交 `write.complete`，Worker 置 `ready`；**全程无本地 API 授权弹窗**；陈旧 Job 已取消 — 2026-12-14 by dsh:lead → `integration/evidence/m2-in-plugin-write.json`
 - [x] 三个实机坑：`journalArticle` 不认 `archiveID`/`publicationTitle`（改用 `preprint` 且字段容错）；Zotero 文件 API 拒绝混合分隔符（日志路径归一化）；日志读-改-写在并发 refresh 下丢行（改 IOUtils append + 串行队列）— 2026-12-14 by dsh:lead
+
+## arXiv 抓取退避（T0280）
+
+- [x] `source_arxiv` 重试：429/5xx/403-限流/URLError/Timeout/ConnectionError/IncompleteRead 最多 4 次，退避 5/15/45s，遵守 `Retry-After`（秒或 HTTP 日期），并保证请求最小间隔 3.5s — 2026-12-14 by dsh:lead → `worker/paperloop_worker/source_arxiv.py`
+- [x] tick 韧性：抓取最终失败时 `tick` 返回 `status=fetch_failed` + `fetchFailed[day]`，**不把该日记入 state**，下一轮自动重试；已建 issue 的日子不受影响 — 2026-12-14 by dsh:lead → `worker/paperloop_worker/scheduler.py`
+- [x] 真实复跑：限流解除后 2026-12-10 抓取 3.2s 成功；生产 tick（`--tick-date 2026-12-10`）建出 **200 候选** issue `issue-2026-12-10-live-demo-68ca9bde`；2026-12-14 镜像无投稿（0 条，空 issue 属正确）— 2026-12-14 by dsh:lead → `integration/evidence/m2-arxiv-retry.json`
+- [x] 测试：Worker **251/251**、fixtures 9/9 — 2026-12-14 by dsh:lead
 
 ## Git 基线（T0250）
 

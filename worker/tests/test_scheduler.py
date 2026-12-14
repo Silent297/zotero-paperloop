@@ -70,6 +70,31 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(second["replayed"], first["created"])
         self.assertEqual(self.fetched, ["2026-12-12"])
 
+    def test_a_source_outage_leaves_the_day_unfinished_for_the_next_tick(self):
+        from worker.paperloop_worker.source_arxiv import ArxivUnavailable
+
+        calls = {"n": 0}
+
+        def failing(day: str):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise ArxivUnavailable("arXiv feed unavailable after 4 attempts: HTTP 503")
+            return entries(day)
+
+        scheduler = Scheduler(self.ledger,
+                              ScheduleConfig(time_zone=TZ, enabled=True, lookback_days=7),
+                              fetch=failing, profile=IssueProfile(profile_id="live-demo"),
+                              state_path=self.state, scope=SCOPE)
+        failed = scheduler.tick(now=at("2026-12-12"))
+        self.assertEqual(failed["status"], "fetch_failed")
+        self.assertEqual(failed["created"], [])
+        self.assertEqual(failed["fetchFailed"][0]["day"], "2026-12-12")
+        self.assertIn("503", failed["fetchFailed"][0]["error"])
+
+        retried = scheduler.tick(now=at("2026-12-12", hour=11))
+        self.assertEqual(len(retried["created"]), 1)
+        self.assertEqual(calls["n"], 2)
+
     def test_downtime_is_caught_up_once_per_missing_day(self):
         self.scheduler().tick(now=at("2026-12-09"))
         result = self.scheduler().tick(now=at("2026-12-12"))

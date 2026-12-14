@@ -6,14 +6,18 @@ pretends that a candidate has been scored: scoring is injected by the caller.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from typing import Callable
+from email.utils import parsedate_to_datetime
+from typing import Callable, Sequence
 
 ATOM = "http://www.w3.org/2005/Atom"
 ARXIV = "http://arxiv.org/schemas/atom"
@@ -93,8 +97,71 @@ def parse_atom(xml_bytes: bytes, *, source_id: str | None = None) -> list[ArxivE
     return entries
 
 
+class ArxivUnavailable(RuntimeError):
+    """The feed stayed unreadable after every retry (rate limit, 5xx, network)."""
+
+
+RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+DEFAULT_ATTEMPTS = 4
+DEFAULT_BACKOFF = (5.0, 15.0, 45.0)
+# arXiv asks callers to space requests out; a daily tick makes at most a handful.
+MIN_REQUEST_INTERVAL = 3.5
+_last_request_at = 0.0
+
+
+def _retry_after_seconds(value: str | None) -> float | None:
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+    except (TypeError, ValueError):
+        return None
+
+
+def _read_atom(query: str, *, timeout: int, api_url: str, attempts: int,
+               backoff: Sequence[float], sleep: Callable[[float], None],
+               min_interval: float) -> bytes:
+    """GET one query, retrying rate limits and transient network failures."""
+    global _last_request_at
+    request = urllib.request.Request(f"{api_url}?{query}", headers={"User-Agent": USER_AGENT})
+    last_error = ""
+    for attempt in range(attempts):
+        if min_interval > 0:
+            wait = min_interval - (time.monotonic() - _last_request_at)
+            if wait > 0:
+                sleep(wait)
+        _last_request_at = time.monotonic()
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            body = ""
+            try:
+                body = exc.read()[:200].decode("utf-8", errors="replace").strip()
+            except Exception:  # noqa: BLE001 - the body is diagnostic only
+                body = ""
+            last_error = f"HTTP {exc.code} {body}".strip()
+            retryable = exc.code in RETRY_STATUSES or (exc.code == 403 and "rate" in body.lower())
+            delay = _retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.IncompleteRead) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            retryable = True
+            delay = None
+        if not retryable or attempt + 1 >= attempts:
+            break
+        sleep(delay if delay is not None else backoff[min(attempt, len(backoff) - 1)])
+    raise ArxivUnavailable(f"arXiv feed unavailable after {attempts} attempts: {last_error}")
+
+
 def fetch_entries(category: str, *, max_results: int = 50, timeout: int = 30,
-                  api_url: str = DEFAULT_API) -> list[ArxivEntry]:
+                  api_url: str = DEFAULT_API, attempts: int = DEFAULT_ATTEMPTS,
+                  backoff: Sequence[float] = DEFAULT_BACKOFF,
+                  sleep: Callable[[float], None] = time.sleep,
+                  min_interval: float = MIN_REQUEST_INTERVAL) -> list[ArxivEntry]:
     """Fetch the newest entries for one arXiv category (network; not used by unit tests)."""
     if max_results < 1 or max_results > 200:
         raise ValueError("max_results must be between 1 and 200")
@@ -105,13 +172,16 @@ def fetch_entries(category: str, *, max_results: int = 50, timeout: int = 30,
         "sortBy": "submittedDate",
         "sortOrder": "descending",
     })
-    request = urllib.request.Request(f"{api_url}?{query}", headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return parse_atom(response.read(), source_id=category)
+    raw = _read_atom(query, timeout=timeout, api_url=api_url, attempts=attempts,
+                     backoff=backoff, sleep=sleep, min_interval=min_interval)
+    return parse_atom(raw, source_id=category)
 
 
 def fetch_entries_for_day(category: str, day: str, *, max_results: int = 50, timeout: int = 30,
-                          api_url: str = DEFAULT_API) -> list[ArxivEntry]:
+                          api_url: str = DEFAULT_API, attempts: int = DEFAULT_ATTEMPTS,
+                          backoff: Sequence[float] = DEFAULT_BACKOFF,
+                          sleep: Callable[[float], None] = time.sleep,
+                          min_interval: float = MIN_REQUEST_INTERVAL) -> list[ArxivEntry]:
     """Fetch one category's submissions for a specific day (``YYYY-MM-DD``).
 
     A daily tick has to fetch the day it is ticking, not "whatever is newest
@@ -131,9 +201,9 @@ def fetch_entries_for_day(category: str, day: str, *, max_results: int = 50, tim
         "sortBy": "submittedDate",
         "sortOrder": "descending",
     })
-    request = urllib.request.Request(f"{api_url}?{query}", headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return parse_atom(response.read(), source_id=category)
+    raw = _read_atom(query, timeout=timeout, api_url=api_url, attempts=attempts,
+                     backoff=backoff, sleep=sleep, min_interval=min_interval)
+    return parse_atom(raw, source_id=category)
 
 
 def source_only_score(entry: ArxivEntry, computed_at: str) -> dict:

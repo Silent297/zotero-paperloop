@@ -18,7 +18,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 
 ## 当前状态
 
-- **Worker**：246/246 单测通过；fixtures 9/9。
+- **Worker**：251/251 单测通过；fixtures 9/9。
 - **插件**：124/124 通过（含 typecheck；T0279 加入 writer/auto-writer）。
 - **XPI**：`plugin/dist/paperloop-0.0.0.xpi`，T0279 最终重建为 `259f816e…`；隔离 profile 中的同名 XPI 与它一致。
 - **隔离 Zotero**：当前**已停止**；profile `integration/zotero-m1/profile`，data `integration/zotero-m1/data`，Server-ID `GQ8niRhtqV07`，Zotero 10.0.10；`extensions.zotero.paperloop.gate.enabled=false`；无 spike prefs。
@@ -49,6 +49,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 | T0278 调度闭环 | `serve` 每轮 reclaim → tick → **build queued Job** → flush；真实构建到 `pending_write`，写回停在 Zotero 授权弹窗 | `integration/evidence/m2-schedule-loop.json`、`worker/paperloop_worker/runtime_build.py` |
 | T0278 每日入口 | `integration/paperloop_daily.ps1`：起隔离 Zotero → 一次 Worker 周期（`--enable-schedule`）→ 可选停止；网关密钥只进进程环境 | `integration/paperloop_daily.ps1` |
 | T0279 插件内写入 | `writes/<jobId>.json` 写需求 + `write.complete` 回执；插件在 Zotero 内建 `preprint` 条目 + 双 PDF + note 并置 Job `ready`，**无本地 API 授权弹窗**；实机条目 `4H68Q67R`（附件 14/15、note 16） | `integration/evidence/m2-in-plugin-write.json`、`plugin/src/content/writer.ts` |
+| T0280 arXiv 退避 | 抓取 4 次退避（5/15/45s）+ `Retry-After` + 3.5s 间隔；tick 抓取失败记 `fetch_failed` 且当日不记账；真实 12-10 tick 建 200 候选 | `integration/evidence/m2-arxiv-retry.json`、`worker/paperloop_worker/source_arxiv.py` |
 
 ## 已有证据
 
@@ -111,7 +112,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 ```powershell
 git status --short
 git log -10 --oneline
-python -B -m unittest discover -s worker/tests            # 期望 242/242
+python -B -m unittest discover -s worker/tests            # 期望 251/251
 python -B -m worker.paperloop_worker validate-fixtures     # 期望 9/9
 Push-Location plugin
 try { npm test } finally { Pop-Location }                  # 期望 120/120
