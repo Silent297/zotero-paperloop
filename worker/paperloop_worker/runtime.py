@@ -17,10 +17,12 @@ import json
 import os
 import threading
 from datetime import datetime, timezone
+from uuid import uuid4
 from pathlib import Path
 from typing import Callable
 
 from .bridge import Bridge, atomic_json
+from .contracts import VERSION
 from .scheduler import Scheduler
 
 Clock = Callable[[], datetime]
@@ -131,6 +133,8 @@ class WorkerRuntime:
         max_ticks: int | None = None,
         build: Callable[[str, tuple[str, str]], dict] | None = None,
         max_builds: int = 1,
+        auto_select: Callable[[dict], list[dict]] | None = None,
+        auto_select_action: str = "build_bilingual",
     ):
         if interval < 0:
             raise ValueError("interval must not be negative")
@@ -145,6 +149,8 @@ class WorkerRuntime:
         self.max_ticks = max_ticks
         self.build = build
         self.max_builds = max_builds
+        self.auto_select = auto_select
+        self.auto_select_action = auto_select_action
         self.lock = InstanceLock(lock_path)
         self.ticks = 0
         self.started_at: str | None = None
@@ -172,6 +178,24 @@ class WorkerRuntime:
         }
         atomic_json(self.status_path, payload)
 
+    def _select_command(self, pick: dict, at: datetime) -> dict:
+        """Command envelope for one auto-selected candidate (idempotent per issue)."""
+        return {
+            "contractVersion": VERSION,
+            "requestId": f"req-auto-{uuid4().hex[:12]}",
+            "correlationId": "daily-auto",
+            "producer": "paperloop-worker/auto-select",
+            "occurredAt": self._iso(at),
+            "name": "select.submit",
+            "idempotencyKey": f"auto:{pick['issueId']}:{pick['candidateId']}",
+            "profileId": self.scheduler.scope[0],
+            "serverId": self.scheduler.scope[1],
+            "payload": {"candidateIds": [pick["candidateId"]],
+                        "issueId": pick["issueId"],
+                        "action": self.auto_select_action,
+                        "options": {}},
+        }
+
     def _append_log(self, record: dict) -> None:
         if self.log_path is None:
             return
@@ -193,6 +217,14 @@ class WorkerRuntime:
         if tick.get("status") == "disabled":
             # A disabled timer must not strand pending writes: flush on every cycle.
             tick["flush"] = self.scheduler.flush_pending()
+        if self.auto_select is not None and tick.get("created"):
+            picks = self.auto_select(tick) or []
+            if picks:
+                for pick in picks:
+                    self.bridge.submit(self._select_command(pick, at))
+                acks = self.bridge.poll()
+                tick["autoSelect"] = {"candidateIds": [pick["candidateId"] for pick in picks],
+                                      "acks": self._ack_summary(acks)}
         built: list[dict] = []
         if self.build is not None:
             for job_id in self.scheduler.ledger.queued_jobs(self.scheduler.scope,

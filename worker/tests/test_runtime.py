@@ -102,6 +102,34 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(order, [("build", job_id), ("flush", job_id)])
         self.assertEqual(self.ledger.get_job(job_id)["state"], "pending_write")
 
+
+    def test_auto_select_submits_a_select_command_for_a_new_issue(self):
+        seen: list[list[str]] = []
+
+        def planner(tick: dict) -> list[dict]:
+            created = list(tick.get("created") or [])
+            seen.append(created)
+            if not created:
+                return []
+            return [{"candidateId": "arxiv:0000.00001", "issueId": created[0]}]
+
+        runtime = WorkerRuntime(
+            self.scheduler(enabled=True), self.bridge,
+            lock_path=self.root / "worker.lock",
+            interval=0.0, max_ticks=1, now=lambda: at("2026-12-12"),
+            auto_select=planner)
+        runtime.run()
+
+        self.assertTrue(seen and seen[0], "the planner must see the issue created by this tick")
+        outbox = self.root / "bridge" / "commands" / "outbox"
+        commands = [json.loads(path.read_text(encoding="utf-8"))
+                    for path in outbox.glob("*.json")]
+        selects = [command for command in commands if command["name"] == "select.submit"]
+        self.assertEqual(len(selects), 1)
+        self.assertEqual(selects[0]["idempotencyKey"],
+                         f"auto:{seen[0][0]}:arxiv:0000.00001")
+        self.assertEqual(selects[0]["payload"]["action"], "build_bilingual")
+
     def pending_job(self, job_id: str = "job-pending-1") -> str:
         self.ledger.seed_job({
             "jobId": job_id, "candidateId": "arxiv:2612.17347", "issueId": "issue-1",

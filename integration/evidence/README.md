@@ -68,6 +68,7 @@
 | `m2-in-plugin-write.json` | `integration/zotero-m1/data/paperloop/` + 隔离库 | T0279：插件在 Zotero 内建 `preprint` 条目 `4H68Q67R` + 两个 PDF（14/15）+ 导航 note（16），提交 `write.complete`，Worker 标记 Job `ready`；**全程无本地 API 授权弹窗**；含 archiveID/preprint、原生路径、append 日志三条坑 |
 | `m2-arxiv-retry.json` | `worker/paperloop_worker/source_arxiv.py` | T0280：arXiv 抓取 4 次退避（5/15/45s）+ `Retry-After` + 3.5s 最小间隔；真实 12-10 抓取 3.2s 成功、生产 tick 建出 200 候选 issue；抓取失败时 tick 记 `fetch_failed` 且当日不记账，下一轮重试 |
 | `m2-daily-run.json` | `integration/paperloop_daily.ps1` + 生产 ledger | T0281：注册 Windows 任务 `PaperLoopDaily`（每天 09:00，NextRun 2026-12-15 09:00）并跑首轮真实日更：首轮补跑 12-11/12/13 三个空 issue，当天 429 被记为 `fetchFailed`，4 分钟后重试成功建出 `issue-2026-12-14-live-demo-49a1a5ed`（镜像无 12-14 投稿 → 0 候选为正确结果） |
+| `m2-auto-select.json` | `worker/validation/m2-auto-select/`（`serve --auto-select`） | T0282：按画像评分自动选题：200 个评分候选中选中 `arxiv:2612.16566`（63 分 C 级、gate 通过）并建出 queued Job；重放同一日不再选题；候选已有任意 Job 即跳过 |
 | `m2-queue-two-items.png` | 同上 | 阅读队列面板两项（基线 + 新入队），每行带“移出” |
 | `m2-queue-after-dequeue.png` | 同上 | 出队后队列回到基线一项 |
 | `m2-add-to-reading-queue.png` | 同上 | 候选详情的“加入阅读队列”按钮（与“生成双语 PDF 并入库/只入库原文”并列） |

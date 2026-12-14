@@ -18,7 +18,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 
 ## 当前状态
 
-- **Worker**：251/251 单测通过；fixtures 9/9。
+- **Worker**：258/258 单测通过；fixtures 9/9。
 - **插件**：124/124 通过（含 typecheck；T0279 加入 writer/auto-writer）。
 - **XPI**：`plugin/dist/paperloop-0.0.0.xpi`，T0279 最终重建为 `259f816e…`；隔离 profile 中的同名 XPI 与它一致。
 - **隔离 Zotero**：当前**已停止**；profile `integration/zotero-m1/profile`，data `integration/zotero-m1/data`，Server-ID `GQ8niRhtqV07`，Zotero 10.0.10；`extensions.zotero.paperloop.gate.enabled=false`；无 spike prefs。
@@ -50,6 +50,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 | T0278 每日入口 | `integration/paperloop_daily.ps1`：起隔离 Zotero → 一次 Worker 周期（`--enable-schedule`）→ 可选停止；网关密钥只进进程环境 | `integration/paperloop_daily.ps1` |
 | T0279 插件内写入 | `writes/<jobId>.json` 写需求 + `write.complete` 回执；插件在 Zotero 内建 `preprint` 条目 + 双 PDF + note 并置 Job `ready`，**无本地 API 授权弹窗**；实机条目 `4H68Q67R`（附件 14/15、note 16） | `integration/evidence/m2-in-plugin-write.json`、`plugin/src/content/writer.ts` |
 | T0280 arXiv 退避 | 抓取 4 次退避（5/15/45s）+ `Retry-After` + 3.5s 间隔；tick 抓取失败记 `fetch_failed` 且当日不记账；真实 12-10 tick 建 200 候选 | `integration/evidence/m2-arxiv-retry.json`、`worker/paperloop_worker/source_arxiv.py` |
+| T0282 画像自动选题 | `--auto-select`：按 profile 评分选题（每轮 1 篇、要求 gate、已建过的跳过）；实跑 200 个评分候选选中 `arxiv:2612.16566`（63/C）并建 Job；重放不重复选 | `integration/evidence/m2-auto-select.json`、`worker/paperloop_worker/auto_select.py` |
 | T0281 每日调度注册 | Windows 任务 `PaperLoopDaily`（每天 09:00，NextRun 2026-12-15 09:00）；首轮真实日更：3 个补跑空 issue + 当天 429 后重试建出 `issue-2026-12-14-…49a1a5ed` | `integration/evidence/m2-daily-run.json`、`integration/register_daily_task.ps1` |
 
 ## 已有证据
@@ -73,7 +74,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 1. **真实日更全链路（已完成，T0276）**：真实译文进入 Job（60 次调用 / 30,519 tokens）→ `pending_write` → `serve --once --flush-pipeline` 两阶段 → `ready` → 插件打开附件 6/7；默认库与 WAL 未变，证据 `integration/evidence/m2-daily-real-chain.json`。
 2. **论文源获取（已完成，T0277）**：`source_dir=None` + `arxiv_id` 时由 `scaffold.ps1` 抓 e-print 并基线编译；新论文实跑 26→34 页，见 `integration/evidence/m2-new-paper-chain.json`。
 3. **按真实日期的工作日 tick（已完成，T0277）**：`fetch_entries_for_day` 用 `submittedDate` 窗口取当日 feed，`serve` 与 `daily-issue` 都按被 tick 的日期取数；2026-12-10 实跑 200 篇，见 `integration/evidence/m2-weekday-tick.json`。
-4. **每日调度已注册（T0281）**：Windows 任务 `PaperLoopDaily`，每天 09:00，`StartWhenAvailable`，动作 `integration/paperloop_daily.ps1`（起隔离 Zotero → `serve --enable-schedule` 一次周期）。首轮实跑：补跑 3 个空 issue，当天 429 记为 `fetchFailed` 后重试成功。**日常无需人工点击**。
+4. **每日调度已注册（T0281）+ 自动选题（T0282）**：Windows 任务 `PaperLoopDaily`，每天 09:00，`StartWhenAvailable`，动作 `integration/paperloop_daily.ps1`（起隔离 Zotero → `serve --enable-schedule` 一次周期）。首轮实跑：补跑 3 个空 issue，当天 429 记为 `fetchFailed` 后重试成功。**日常无需人工点击**：tick 后按画像自动选 1 篇并构建，插件写回。
 5. **模型/预算策略**：`group/paper-translation` 在 `4_proposed` 上 600s 超时重试、20 分钟未完成；`ustc/qwen-flash` 需 `PAPERLOOP_TRANSLATOR_CHUNK=1`（默认 8 会并段/折行）。网关 $30/3h 会耗尽，仍无预算告警。
 6. **Zotero 写入授权是人工步骤**：实例每次重启后首次写入会弹本地授权框，`--authorization-timeout` 内无人点击即 `not_authorized`；真日更需先确认 Always Allow 的持久性。
 
@@ -113,7 +114,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0264–T0273 
 ```powershell
 git status --short
 git log -10 --oneline
-python -B -m unittest discover -s worker/tests            # 期望 251/251
+python -B -m unittest discover -s worker/tests            # 期望 258/258
 python -B -m worker.paperloop_worker validate-fixtures     # 期望 9/9
 Push-Location plugin
 try { npm test } finally { Pop-Location }                  # 期望 120/120
@@ -174,6 +175,7 @@ Select-String -Path integration/zotero-m1/profile/prefs.js -Pattern "paperloop.g
 - **无人值守写入 = 插件内写入**：WorkbenchController 只在打开工作台标签时启动；`paperloop.autoWrite=true` 会在主窗口注册时另起一个无 UI 实例（每 15s refresh）。日志在 `<bridge>/plugin.log`（`IOUtils` append + 串行队列），排查先看它。
 - **插件建条目要用 `preprint`**：`journalArticle` 不拥有 `archiveID`/`repository`/`publicationTitle`，`setField` 直接抛错；写入器按类型容错，未知字段只记一行 trace。
 - **Zotero 文件 API 只吃原生分隔符**：日志路径若混用 `\` 与 `/` 会静默失败（本项目的插件日志就因此丢过好几轮）。
+- **画像文件会覆盖 `--profile-id`**：`m2-profile.json` 里的 `profileId` 优先，scope 不一致时 `select_candidate` 返回 None，自动选题的 ACK 全部 rejected。
 - **PS 5.1 按 ANSI 读无 BOM 的 .ps1**：`paperloop_daily.ps1` 里的 `网关.txt` 字面量因此失效，脚本要存 UTF-8 **带 BOM**。
 - **`Invoke-WebRequest` 打不通 Zotero 本地 API**（连接被对端关闭，Python/curl 正常）：启动器改用 TCP 端口探测再跑 `serve`。
 - **FTL 路径**：必须放在 XPI 根 `locale/zh-CN/paperloop.ftl`，用 `insertFTLIfNeeded("paperloop.ftl")` 相对名。

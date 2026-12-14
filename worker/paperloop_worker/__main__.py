@@ -20,6 +20,7 @@ from .runtime import RuntimeBusy, WorkerRuntime
 from .runtime_build import load_pipeline_builder
 from .runtime_flush import load_pipeline_flush
 from .scorer import load_profile, profile_scorer
+from .auto_select import AutoSelectPolicy, plan as auto_select_plan
 from .source_arxiv import fetch_entries_for_day, parse_atom
 from .scheduler import ScheduleConfig, Scheduler
 from . import zotero_smoke
@@ -126,6 +127,14 @@ def main(argv: list[str] | None = None) -> int:
                        help="run the tick as if it were this local date (YYYY-MM-DD)")
     serve.add_argument("--build-max", type=int, default=1,
                        help="queued Jobs to build per cycle (0 disables the build step)")
+    serve.add_argument("--auto-select", action="store_true",
+                       help="turn the best profile-gated candidates of a new issue into Jobs")
+    serve.add_argument("--auto-select-max", type=int, default=1,
+                       help="papers to auto-select per tick")
+    serve.add_argument("--auto-select-min-score", type=int,
+                       help="override the profile gate with a minimum total score")
+    serve.add_argument("--allow-ungated", action="store_true",
+                       help="auto-select even when the profile gate failed")
     serve.add_argument("--resolve-ids", type=Path,
                        help="JSON map of item keys to isolated numeric IDs")
     serve.add_argument("--authorization-timeout", type=float, default=240.0)
@@ -214,6 +223,14 @@ def main(argv: list[str] | None = None) -> int:
                                                  authorization_timeout=args.authorization_timeout,
                                                  max_tokens=200_000)
                            if args.flush_pipeline and args.build_max > 0 else None)
+                planner = None
+                if args.auto_select:
+                    policy = AutoSelectPolicy(
+                        max_papers=args.auto_select_max,
+                        min_total=args.auto_select_min_score,
+                        require_gate=not args.allow_ungated)
+                    scope = (args.profile_id, args.server_id)
+                    planner = lambda tick: auto_select_plan(tick, ledger, scope, policy)
                 bridge = Bridge(root, ledger, flush=flush)
                 fixed = (parse_atom(args.xml.read_bytes(), source_id=args.category)
                          if args.xml else None)
@@ -302,6 +319,7 @@ def main(argv: list[str] | None = None) -> int:
                                             interval=args.interval, stop_event=stop,
                                             max_ticks=1 if args.once else args.max_ticks,
                                             build=builder, max_builds=args.build_max,
+                                            auto_select=planner,
                                             now=(lambda: fixed_now) if args.tick_date else None)
                     report = runtime.run()
                 finally:

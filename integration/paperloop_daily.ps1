@@ -28,6 +28,9 @@ param(
   [string]$Model = 'ustc/qwen-flash',
   [int]$Chunk = 1,
   [int]$AuthorizationTimeout = 300,
+  [string]$Profile = 'worker/validation/m2-profile.json',
+  [bool]$AutoSelect = $true,
+  [int]$AutoSelectMax = 1,
   [switch]$Daemon,
   [switch]$StopZotero,
   [switch]$SkipZoteroStart
@@ -94,6 +97,18 @@ $serveArgs = @(
   '--profile-id', 'live-demo', '--server-id', 'GQ8niRhtqV07',
   '--authorization-timeout', "$AuthorizationTimeout"
 ) + $gatewayArg
+
+# Scoring profile: without it every candidate is source-only and auto-select has
+# nothing gated to pick.
+$profilePath = Join-Path $project $Profile
+if (Test-Path $profilePath) {
+  $serveArgs += @('--profile', $profilePath)
+} else {
+  Write-Warning "profile not found: $profilePath (candidates stay unscored)"
+}
+if ($AutoSelect) {
+  $serveArgs += @('--auto-select', '--auto-select-max', "$AutoSelectMax")
+}
 if ($Daemon) {
   Write-Output 'Running the Worker loop (Ctrl-C to stop); scheduling stays enabled for every cycle.'
 } else {

@@ -1,0 +1,80 @@
+{
+  "task": "T0282 profile-based auto-selection wired into the daily loop",
+  "generatedAt": "2026-12-14T09:39:27+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "policy": {
+    "maxPapersPerTick": 1,
+    "requireProfileGate": true,
+    "minTotal": null,
+    "action": "build_bilingual",
+    "dedupe": "a candidate that already has any Job in this ledger is skipped"
+  },
+  "run": {
+    "command": "serve --once --enable-schedule --tick-date 2026-12-10 --profile worker/validation/m2-profile.json --auto-select --auto-select-max 1 --build-max 0",
+    "issue": {
+      "issueId": "issue-2026-12-10-live-demo-68ca9bde",
+      "localDate": "2026-12-10",
+      "candidates": 200,
+      "gated": 4
+    },
+    "top3": [
+      {
+        "candidateId": "arxiv:2612.16566",
+        "total": 63,
+        "grade": "C"
+      },
+      {
+        "candidateId": "arxiv:2612.17347",
+        "total": 56,
+        "grade": "C"
+      },
+      {
+        "candidateId": "arxiv:2612.17336",
+        "total": 56,
+        "grade": "C"
+      }
+    ],
+    "picked": {
+      "candidateId": "arxiv:2612.16566",
+      "title": "PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery",
+      "total": 63,
+      "grade": "C",
+      "gatePassed": true
+    },
+    "job": [
+      {
+        "jobId": "job-df463c6f0899403b97b89d5d5d0ab8a1",
+        "candidateId": "arxiv:2612.16566",
+        "state": "queued",
+        "kind": "build_bilingual"
+      }
+    ]
+  },
+  "replay": {
+    "secondRun": {
+      "created": [],
+      "replayed": [
+        "issue-2026-12-10-live-demo-68ca9bde"
+      ],
+      "autoSelect": null
+    },
+    "jobCount": 1
+  },
+  "wiring": {
+    "cli": [
+      "--auto-select",
+      "--auto-select-max",
+      "--auto-select-min-score",
+      "--allow-ungated"
+    ],
+    "launcher": "paperloop_daily.ps1 now passes --profile <m2-profile.json> and --auto-select (default on)",
+    "runtime": "after tick, plan() -> bridge.submit(select) -> poll -> build in the same cycle"
+  },
+  "gotcha": "the profile file's profileId wins over --profile-id; a mismatched scope makes select_candidate return None and every auto-select ACK is rejected",
+  "tests": {
+    "worker": "258/258 OK",
+    "plugin": "124/124",
+    "fixtures": "9/9 PASS"
+  },
+  "noSecrets": true
+}

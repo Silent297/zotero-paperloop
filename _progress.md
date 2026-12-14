@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-14 09:35 by dsh:lead（T0264–T0281） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-14 09:55 by dsh:lead（T0264–T0282） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282
 
 ## 目标
 
@@ -188,6 +188,14 @@
 - [x] 首轮真实日更（2026-12-14）：补跑 12-11/12/13 三个空 issue；当天抓取撞 **HTTP 429** 被记入 `fetchFailed` 且不记账；约 4 分钟后重试成功建出 `issue-2026-12-14-live-demo-49a1a5ed`（镜像无 12-14 投稿 → 0 候选） — 2026-12-14 by dsh:lead → `integration/evidence/m2-daily-run.json`
 - [x] 启动器两个坑：PS 5.1 读无 BOM 的 .ps1 会按 ANSI 解析，`网关.txt` 字面量直接失效（已加 BOM）；`Invoke-WebRequest` 会被 Zotero 本地 API 断连（Python 正常），探测改用 TCP 端口 — 2026-12-14 by dsh:lead → `integration/paperloop_daily.ps1`
 - [x] 测试：Worker **251/251**、fixtures 9/9、插件 124/124 — 2026-12-14 by dsh:lead
+
+## 画像自动选题（T0282）
+
+- [x] `auto_select.py`：策略（每轮最多 N 篇、要求 profile gate、可选最低分、动作过滤）+ 去重（候选已有任意 Job 即跳过）+ 按分数降序 — 2026-12-14 by dsh:lead → `worker/paperloop_worker/auto_select.py`
+- [x] runtime 接入：tick 之后对**本轮新建**的 issue 选题 → 提交 `select.submit` → 同一轮 poll + 构建；重放的日子不重复选题 — 2026-12-14 by dsh:lead → `worker/paperloop_worker/runtime.py`
+- [x] CLI/入口：`--auto-select/--auto-select-max/--auto-select-min-score/--allow-ungated`；`paperloop_daily.ps1` 默认带 `--profile` 与 `--auto-select` — 2026-12-14 by dsh:lead
+- [x] 实跑：12-10 的 200 个评分候选中选中 **`arxiv:2612.16566`（63 分、C 级、gate 通过）**，建出 queued Job；同日重放 `autoSelect=null`、Job 数不变 — 2026-12-14 by dsh:lead → `integration/evidence/m2-auto-select.json`
+- [x] 测试：Worker **258/258**（新增 auto_select 6 例 + runtime 接线 1 例）— 2026-12-14 by dsh:lead
 
 ## Git 基线（T0250）
 

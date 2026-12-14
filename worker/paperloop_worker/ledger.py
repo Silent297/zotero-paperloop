@@ -160,6 +160,13 @@ class Ledger:
                     return candidate
         return None
 
+    def candidates_with_jobs(self, scope: tuple[str, str]) -> set[str]:
+        """Candidate ids that already have a Job in this scope, in any state."""
+        return {row[0] for row in self.db.execute(
+            """SELECT candidate_id FROM jobs
+               WHERE (? = '' OR profile_id = ?) AND (? = '' OR server_id = ?)""",
+            (scope[0], scope[0], scope[1], scope[1]))}
+
     def find_job(self, scope: tuple[str, str], candidate_id: str, idem: str) -> dict | None:
         row = self.db.execute("""SELECT id, data FROM jobs WHERE profile_id = ? AND server_id = ?
                               AND candidate_id = ? AND idem = ?""", (*scope, candidate_id, idem)).fetchone()
