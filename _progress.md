@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-14 09:55 by dsh:lead（T0264–T0282） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 08:15 by dsh:lead（T0264–T0283） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283
 
 ## 目标
 
@@ -163,7 +163,7 @@
 - [x] `serve` 新增 `--gateway-file/--gateway-model/--gateway-chunk/--zotero-db/--tick-date/--build-max`；网关密钥只进进程环境 — 2026-12-13 by dsh:lead
 - [x] 每日入口脚本：`integration/paperloop_daily.ps1`（起隔离 Zotero → 一次 Worker 周期 → 可选停止）— 2026-12-13 by dsh:lead
 - [x] 首次真实周期：真实构建（缓存命中）到 `pending_write`，写回停在 Zotero 授权弹窗（`not_authorized`，300s）；崩溃回收在同轮真实触发（`reclaimed=[job-32649a…]`）→ `integration/evidence/m2-schedule-loop.json`
-- [ ] 首次**无人值守写回**：需在 Zotero 弹窗点一次 Always Allow（DB 只存 serverID，无法预置 key）；点完后 `paperloop_daily.ps1` 即可闭环
+- [x] 首次**无人值守写回**：改由 T0279 的插件内写入实现（`write.complete`），不再需要 Zotero 本地 API 授权弹窗（`paperloop.autoWrite=true`，启动即跑的 headless 写入器）
 - [x] 测试：Worker 234→**242/242**、fixtures 9/9 — 2026-12-13 by dsh:lead
 
 ## 插件内写入（T0279）
@@ -197,6 +197,10 @@
 - [x] 实跑：12-10 的 200 个评分候选中选中 **`arxiv:2612.16566`（63 分、C 级、gate 通过）**，建出 queued Job；同日重放 `autoSelect=null`、Job 数不变 — 2026-12-14 by dsh:lead → `integration/evidence/m2-auto-select.json`
 - [x] 测试：Worker **258/258**（新增 auto_select 6 例 + runtime 接线 1 例）— 2026-12-14 by dsh:lead
 
+## 交接文档（T0283）
+
+- [x] 重写 `docs/HANDOFF_M2.md`：基线 `b467681`、Worker 258/258、fixtures 9/9、插件 124/124、XPI `259f816e…`、隔离/生产现场、T0276–T0282 结果、P0/P1/P2 剩余任务、首轮命令与已知坑（preprint 字段、原生分隔符、plog append、PS5.1 BOM、IWR→TCP、profileId 覆盖、既有 issue 挡同日评分 issue） — 2026-12-15 by dsh:lead → `docs/HANDOFF_M2.md`、`_progress.md`
+
 ## Git 基线（T0250）
 
 - [x] 仅在 `zotero-daily-paper/` 初始化独立 `main` 仓库；父工作区仍无 Git — 2026-12-11 by qoder。
@@ -206,7 +210,7 @@
 
 ## 下一步
 
-2026-12-14 by dsh:lead — T0279 完成：插件在 Zotero 内直接写入（`write.complete` 回执），实机建条目 `4H68Q67R` + 双 PDF + note 并置 Job `ready`，**不再需要本地 API 授权弹窗**。历史 M2 验收仍为 **Go（附条件）**。当前断点：① 每日调度已具备无人值守条件（`paperloop_daily.ps1` + `autoWrite`），但**系统计划任务尚未注册**、且真实日更还要等 arXiv 解除限流（镜像数据止于 2026-12-10）；② arXiv API 限流需退避/重试；③ 网关模型/预算策略（600s 超时、chunk=1、$30/3h 无告警）；④ M2 契约遗留（租约/预算错误码、`stale`、数字 ID、多源开关、ctex 文本层）；⑤ `M2_FINAL_ACCEPTANCE.md` §3/§5 待刷新。本节为当前断点，早期记录保留供追溯。
+2026-12-15 by dsh:lead — 交接（T0283）：T0276–T0282 完成，日更主干全线已通：真实译文进 Job → `serve` 每轮 reclaim/tick/build/flush → 插件内写入（无授权弹窗）→ 画像自动选题 → arXiv 退避重试 → Windows 任务 `PaperLoopDaily`（每日 09:00，尚未首次运行）已注册。历史 M2 验收仍为 **Go（附条件）**。当前断点：① **一次完整的“自动选中→构建→写回”实跑**（生产 ledger 无 queued Job；`arxiv:2612.16566` 只在 scratch ledger 里 queued，需要带 `--build-max 1` 的 30 分钟构建）；② 既有 issue 会挡住同日评分 issue（要用新 ledger 或新 profileId）；③ 任意论文鲁棒性（编译失败/多文件结构 → `QUALITY_DEGRADED`）；④ 网关预算护栏（$30/3h 无告警）；⑤ M2 契约遗留与 `M2_FINAL_ACCEPTANCE.md` §3/§5 刷新；⑥ 镜像数据止于 2026-12-10，空日报是正确结果。详见 `docs/HANDOFF_M2.md`。本节为当前断点，早期记录保留供追溯。
 
 ## 已知坑
 
