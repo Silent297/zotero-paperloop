@@ -409,7 +409,6 @@ class PaperBilingualBuilder:
         section_paths = {
             path.relative_to(self.build).as_posix(): path
             for path in sorted((self.build / sub).glob("*.tex"))
-            if path != self.build / main
         } if sub is not None else {}
         for relative in map(self._normalize_rel, self.spec.extra_prose_files):
             path = self.build / relative
@@ -656,13 +655,47 @@ class PaperBilingualBuilder:
                                    f"{label} log has TeX errors or missing characters")
 
     def _verify(self, main: str) -> dict:
-        sub = self._pick_sub() or "sections"
+        # ``_pick_sub`` returns "" for a single-file paper rooted at the build
+        # directory; that is a real layout, so only None falls back to "sections".
+        sub = self._pick_sub()
+        if sub is None:
+            sub = "sections"
         counts = self._run([sys.executable, "-B", str(self.skill_root / "scripts/verify_counts.py"),
                             str(self.src), str(self.build), sub, Path(main).stem], self.build, "verify:counts")
+        english_build = self.build
+        if sub == "":
+            # The root main.tex is also the file patch_bilingual.py added the
+            # generated BILINGUAL PATCH preamble to. English integrity means the
+            # paper text, so compare a view with that generated block removed;
+            # otherwise the patched preamble is reported as a prose change.
+            english_build = self._english_view()
         english = self._run([sys.executable, "-B", str(self.skill_root / "scripts/check_english_intact.py"),
-                             str(self.src), str(self.build), sub], self.build, "verify:english")
+                             str(self.src), str(english_build), sub], self.build, "verify:english")
         return {"counts": counts.returncode == 0, "english": english.returncode == 0,
                 "countsOutput": counts.stdout[-2000:], "englishOutput": english.stdout[-2000:]}
+
+    _PATCH_START = "% ===================== BILINGUAL PATCH (Chinese-English) ====================="
+    _PATCH_END = "% ============================================================================"
+
+    @classmethod
+    def _strip_patch_block(cls, text: str) -> str:
+        start = text.find(cls._PATCH_START)
+        if start < 0:
+            return text
+        end = text.find(cls._PATCH_END, start)
+        if end < 0:
+            return text
+        return text[:start] + text[end + len(cls._PATCH_END):]
+
+    def _english_view(self) -> Path:
+        view = self.work / "english_view"
+        if view.exists():
+            shutil.rmtree(view)
+        view.mkdir(parents=True)
+        for path in sorted(self.build.glob("*.tex")):
+            text = path.read_text(encoding="utf-8")
+            (view / path.name).write_text(self._strip_patch_block(text), encoding="utf-8")
+        return view
 
     # ---- helpers -----------------------------------------------------------
     def _run(self, command: list[str], cwd: Path, stage: str) -> subprocess.CompletedProcess:

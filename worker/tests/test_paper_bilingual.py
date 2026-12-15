@@ -137,6 +137,29 @@ class PaperBilingualTests(unittest.TestCase):
         section = result.build / "sections/intro.tex"
         self.assertIn("\\zh{这是中文译文。}", section.read_text(encoding="utf-8"))
 
+    def test_single_file_root_layout_translates_main_and_passes_checkers(self):
+        source = self.root / "single_file"
+        source.mkdir(parents=True)
+        (source / "main.tex").write_text(
+            "\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n"
+            "\\section{Introduction}\n"
+            "This is the first synthetic paragraph with enough words to be "
+            "recognized as prose by the line-level detector.\n"
+            "This is the second synthetic paragraph with enough words to verify "
+            "the count assertion and English integrity checker.\n"
+            "\\end{document}\n", encoding="utf-8")
+        spec = BuildSpec(name="single-file", out_root=self.root, skill_root=SKILL,
+                         source_dir=source, main_tex="main.tex")
+        result = PaperBilingualBuilder(spec, fake_translator).run()
+        self.assertEqual(result.status, "built")
+        self.assertTrue(result.checks["counts"])
+        self.assertTrue(result.checks["english"])
+        self.assertEqual([item["path"] for item in result.sections], ["main.tex"])
+        self.assertGreaterEqual(result.sections[0]["runs"], 1)
+        self.assertGreaterEqual(result.sections[0]["translated"], 1)
+        main = (result.build / "main.tex").read_text(encoding="utf-8")
+        self.assertIn("\\zh{这是中文译文。}", main)
+        self.assertNotIn("\\zh{", main.split("\\begin{document}")[0])
 
     def test_scaffold_only_builds_without_translation(self):
         spec = BuildSpec(name="scaffold", out_root=self.root, skill_root=SKILL,
