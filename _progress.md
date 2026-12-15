@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 09:50 by dsh:lead（T0264–T0289） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283 · T0284 · T0285 · T0286 · T0287 · T0288 · T0289
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 12:00 by dsh:lead（T0264–T0289 · T0295） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283 · T0284 · T0285 · T0286 · T0287 · T0288 · T0289 · T0295
 
 ## 目标
 
@@ -247,7 +247,14 @@
 - [x] 用户确认“全部”后，将 T0284–T0287 证据提升到 `integration/evidence/`：`m2-auto-select-full-chain.json`、`m2-daily-task-fix.json`、`m2-build-fallback.json`、`m2-budget-guard.json`；更新 `integration/evidence/README.md`（目录 80 个文件，索引链接 0 缺失） — 2026-12-15 by dsh:lead
 - [x] 最终复测：Worker 270/270、fixtures 10/10、插件 125/125；默认库 `42,762,240` bytes / mtime `2026-12-14T01:43:53Z` / WAL 0；计划任务 LastRun 2026-12-15 09:06:45、LastTaskResult 0、NextRun 2026-12-16 09:00；Zotero 0 进程 — 2026-12-15 by dsh:lead
 
+## GitHub 发布（T0295）
+
+- [x] 添加 GitHub 远程 `Silent297/zotero-paperloop`（fetch 用用户给出的 HTTPS URL；本机 HTTPS 被重置，push URL 用 SSH 443，经 `ssh.github.com:443` 已验证身份 Silent297）；推送 `main` 至 `c7e4fb9`，远端 `refs/heads/main` 与 API 核对一致 — 2026-12-15 by dsh:lead
+- [x] 推送前核对：工作区干净（271 个跟踪文件）、`网关.txt`/隔离 profile/data/validation/dist 均被忽略、凭据模式扫描 0 命中；仓库为 public，证据 JSON 含本地绝对路径但无密钥 — 2026-12-15 by dsh:lead
+
 ## 下一步
+
+2026-12-15 by dsh:lead — T0295：仓库已推送到 https://github.com/Silent297/zotero-paperloop （`main`，基线 `c7e4fb9`），git 提交因本机 HTTPS 重置改用 SSH 443 推送；本机 HTTPS fetch 仍可能被重置，可用 `git@github.com:Silent297/zotero-paperloop.git` 或 `ssh.github.com:443`。其余项目状态见上一节。
 
 2026-12-15 by dsh:lead — T0286–T0289 完成：构建失败换篇+通知、网关预算护栏（`BUDGET_EXCEEDED`）、契约/验收/交接/README 刷新、证据提升（80 文件）；Worker 270/270、fixtures 10/10、插件 125/125、XPI `4450bb7d…`、`PaperLoopDaily` 已实跑成功。剩余长期项见 `docs/HANDOFF_M2.md` 的「2026-12-15 后续」节。
 
