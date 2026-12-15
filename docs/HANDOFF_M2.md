@@ -24,7 +24,7 @@ M0、M1 门禁已通过，M2 总验收为 **Go（附条件）**。T0276–T0282 
 1. 读本页、[项目断点](../_progress.md)、[M2 总验收](../integration/M2_FINAL_ACCEPTANCE.md)；
 2. 只读核对 Git、隔离实例、计划任务和证据（不要先启动 Zotero）；
 3. 按「接手首轮」复测；
-4. 新工作按用户的新指令登记，不要续写 T0251。台账里 T0278 仍为 `in_progress`（已由 T0279/T0281 覆盖，可在确认后结项）。
+4. 新工作按用户的新指令登记，不要续写 T0251。T0278 已在交接时结项（由 T0279/T0281 覆盖）。
 
 ## 当前状态（2026-12-15 08:15 实测）
 
@@ -192,4 +192,4 @@ Get-ScheduledTaskInfo -TaskName PaperLoopDaily             # 看 LastRun / NextR
 
 ## 可直接发给接手 Agent
 
-> 接手 PaperLoop，工作目录为 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`。先完整读 `docs/HANDOFF_M2.md`、`_progress.md` 和 `integration/M2_FINAL_ACCEPTANCE.md`，只读核对 Git、隔离环境、计划任务（`PaperLoopDaily`）和现有证据，按交接中的「接手首轮」复测（期望 Worker 258/258、fixtures 9/9、插件 124/124）。T0251 是历史结项，T0252–T0282 已完成（T0278 台账仍 in_progress，可确认后结项）；后续工作按我的新指令登记。仍由主 Agent 串行执行，默认只允许写 `integration/zotero-m1/data`（证据提升需另行确认），禁止连接默认库、修改外部 `paper-bilingual-tex` 或记录密钥。每日调度已由我授权并注册（每日 09:00，`paperloop_daily.ps1`），自动选题已接入；不要擅自删除计划任务。网关信息在项目根 `网关.txt`（已 gitignore），密钥只进环境变量；真实验收以可复核证据为准。
+> 接手 PaperLoop，工作目录为 `C:\Users\35150\Desktop\Agentic Coding\zotero-daily-paper`。先完整读 `docs/HANDOFF_M2.md`、`_progress.md` 和 `integration/M2_FINAL_ACCEPTANCE.md`，只读核对 Git、隔离环境、计划任务（`PaperLoopDaily`）和现有证据，按交接中的「接手首轮」复测（期望 Worker 258/258、fixtures 9/9、插件 124/124）。T0251 是历史结项，T0252–T0283 已完成；后续工作按我的新指令登记。仍由主 Agent 串行执行，默认只允许写 `integration/zotero-m1/data`（证据提升需另行确认），禁止连接默认库、修改外部 `paper-bilingual-tex` 或记录密钥。每日调度已由我授权并注册（每日 09:00，`paperloop_daily.ps1`），自动选题已接入；不要擅自删除计划任务。网关信息在项目根 `网关.txt`（已 gitignore），密钥只进环境变量；真实验收以可复核证据为准。
