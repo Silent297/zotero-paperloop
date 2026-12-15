@@ -1,10 +1,10 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 08:15 by dsh:lead（T0264–T0283） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 09:10 by dsh:lead（T0264–T0285） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283 · T0284 · T0285
 
 ## 目标
 
-形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0、M1 门禁已通过；M2 自动化与故障恢复已完成，总验收为 **Go（附条件）**；Reader 实机与 gate 探针已在 T0252 复核关闭。尚未启用自动调度，不写默认文库。项目已在子目录内建立 Git 基线与 M1 标签。
+形成 Zotero 10 内每日推荐、论文选择、paper-bilingual-tex 双语 PDF 构建、自动入库与阅读反馈的一体化方案。M0、M1 门禁已通过；M2 自动化与故障恢复已完成，总验收为 **Go（附条件）**；Reader 实机与 gate 探针已在 T0252 复核关闭。每日调度已由用户授权并注册（`PaperLoopDaily`，每日 09:00），不写默认文库。项目已在子目录内建立 Git 基线与 M1 标签。
 
 ## 步骤
 
@@ -208,7 +208,23 @@
 - [x] 首个基线提交 `fbba421`：120 files / 17,957 insertions；敏感模式扫描与 `git fsck` 通过 — 2026-12-11 by qoder → `.git`
 - [x] 记录提交 `45f23c7`，标签 `baseline-2026-12-11`；工作区干净、无远程、仓库约 287 KiB — 2026-12-11 by qoder。
 
+## 自动选题全链路实跑（T0284）
+
+- [x] 修复单文件根目录论文构建：`_translate_sections` 不再把根目录主文件排除在正文翻译之外，`_verify` 保留根目录布局的空字符串，根目录英文完整性检查使用剔除生成 BILINGUAL PATCH 预导言块后的视图；新增单文件根目录回归测试 — 2026-12-15 by dsh:lead → `worker/paperloop_worker/paper_bilingual.py`、`worker/tests/test_paper_bilingual.py`
+- [x] 测试：Worker **259/259**（新增 1 例）— 2026-12-15 by dsh:lead
+- [x] 自动选题 Job `job-df463c6f0899403b97b89d5d5d0ab8a1`（`arxiv:2612.16566`）首次构建因单文件根目录缺陷在 `VERIFY_COUNTS_FAILED` 失败；修复后第 2 次尝试构建通过：原版 37 页 → 双语 47 页、`\\zh` 145 段、`\\zhcap` 30/30、counts/english 双 checker 通过，正文 146 调用 / 97,079 tokens / 1059.8s，标题复用首次缓存 — 2026-12-15 by dsh:lead → `worker/validation/m2-auto-select/chain-evidence.json`
+- [x] 插件内自动写回：`autoWrite=true` 建 `preprint` 父条目 `HMRHP4LF`（itemId 17）+ 原版附件 18/`EVF2KJVG`、双语附件 19/`ICNSCQAF`、note 20/`RUDF9CSN`，提交 `write.complete` 后 Worker 置 Job `ready`；gate 探针打开双 PDF（openedKeys 两条、settled=ok），隔离 server `GQ8niRhtqV07` 回读 3 子项；默认库 `42,762,240` bytes / mtime 未变、WAL 0；prefs 已恢复 — 2026-12-15 by dsh:lead → scratch `write.json`、`gate.json`、`gate-report.json`
+- [x] 测试：Worker 259/259、fixtures 9/9、插件 124/124；证据保留在 scratch，未提升到 `integration/evidence`（待用户确认） — 2026-12-15 by dsh:lead
+- [x] 发现：2026-12-15 09:00 计划任务 `PaperLoopDaily` 实际触发但 exit 1（Zotero 未启动、生产状态未变）；根因是 `paperloop_daily.ps1` 传给 `Start-Process` 的启动脚本路径含空格未加引号，另立 T0285 修复
+
+## 每日任务启动修复（T0285）
+
+- [x] 修复 `paperloop_daily.ps1` 的 `Start-Process` 路径引号（`$launcherArg = '"' + $launcher + '"'`），保留 UTF-8 BOM 并通过 PowerShell 解析 — 2026-12-15 by dsh:lead → `integration/paperloop_daily.ps1`
+- [x] 实际触发注册任务 `PaperLoopDaily` 验证：LastRunTime 2026-12-15 09:06:45、LastTaskResult **0**、Zotero 3 进程启动、生产 `localDate=2026-12-15` 建出 issue `issue-2026-12-15-live-demo-35813caa`（0 候选，镜像无数据）、下次运行 2026-12-16 09:00；任务定义未改未删；随后停止隔离 Zotero、默认库未变 — 2026-12-15 by dsh:lead → scratch `daily-task-fix-evidence.json`
+
 ## 下一步
+
+2026-12-15 by dsh:lead — T0284/T0285 完成后：① 自动选题→构建→写回→打开全链路已在 scratch 实跑通过（Job `job-df463c6f…`，预印本 `HMRHP4LF`，证据留 scratch，待确认是否提升）；② 单文件根目录论文构建缺陷已修复，Worker 259/259；③ 09:00 计划任务启动失败已修复并由注册任务实跑验证，2026-12-15 issue 已建；④ 仍待：任意论文鲁棒性（编译失败/多文件结构）、网关预算护栏、M2 契约与文档刷新、证据提升确认。每日任务定义未改未删。
 
 2026-12-15 by dsh:lead — 交接（T0283）：T0276–T0282 完成，日更主干全线已通：真实译文进 Job → `serve` 每轮 reclaim/tick/build/flush → 插件内写入（无授权弹窗）→ 画像自动选题 → arXiv 退避重试 → Windows 任务 `PaperLoopDaily`（每日 09:00，尚未首次运行）已注册。历史 M2 验收仍为 **Go（附条件）**。当前断点：① **一次完整的“自动选中→构建→写回”实跑**（生产 ledger 无 queued Job；`arxiv:2612.16566` 只在 scratch ledger 里 queued，需要带 `--build-max 1` 的 30 分钟构建）；② 既有 issue 会挡住同日评分 issue（要用新 ledger 或新 profileId）；③ 任意论文鲁棒性（编译失败/多文件结构 → `QUALITY_DEGRADED`）；④ 网关预算护栏（$30/3h 无告警）；⑤ M2 契约遗留与 `M2_FINAL_ACCEPTANCE.md` §3/§5 刷新；⑥ 镜像数据止于 2026-12-10，空日报是正确结果。详见 `docs/HANDOFF_M2.md`。本节为当前断点，早期记录保留供追溯。
 
@@ -228,3 +244,4 @@
 - **默认库只应读元数据**：本项目三次误连（09:25 与 T0279 21:32 未加引号的 `-profile`、12:16 新 profile 的 dataDir 未生效）使默认库 WAL 从 393KB 涨到 5.2MB（主库始终未变：42,762,240 bytes / 2026-12-09 23:31:16）。用户选择保持现状；**手工启动一律走 `launch_isolated_zotero.ps1`，不要自己拼 `Start-Process` 参数**。
 - **插件写入要用 `preprint`**：`journalArticle` 不拥有 `archiveID`/`repository`/`publicationTitle`，`setField` 会直接抛错；写入器按 `preprint` 建条目并对每个字段容错。
 - **插件日志**：`plog` 用 `IOUtils.writeUTF8(..., {mode:'append'})` 并串行化；读-改-写会在并发 refresh 下丢行。日志落在 `<bridge>/plugin.log`，排查插件问题时先看它。
+- **`Start-Process -ArgumentList` 不自动加引号**：路径含空格必须自行用双引号包裹（`'"' + $path + '"'`）；编辑 `paperloop_daily.ps1` 后必须核对 UTF-8 BOM，否则 PS 5.1 按 ANSI 读错 `网关.txt` 字面量。

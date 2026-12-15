@@ -79,9 +79,13 @@ if (-not $SkipZoteroStart) {
                Where-Object { $_.CommandLine -like "*$PSScriptRoot*" })
   if ($running.Count -eq 0) {
     Write-Output 'Starting the isolated Zotero instance...'
+    # Start-Process joins -ArgumentList with spaces and does not quote on its
+    # own; the project path contains spaces, so pass the script path quoted.
+    $launcher = Join-Path $PSScriptRoot 'launch_isolated_zotero.ps1'
+    $launcherArg = '"' + $launcher + '"'
     Start-Process -FilePath 'powershell' -ArgumentList @(
       '-NoProfile', '-ExecutionPolicy', 'Bypass',
-      '-File', (Join-Path $PSScriptRoot 'launch_isolated_zotero.ps1'),
+      '-File', $launcherArg,
       '-Instance', $Instance) -WindowStyle Minimized
   }
   $serverId = Wait-LocalApi
