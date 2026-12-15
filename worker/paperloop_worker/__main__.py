@@ -20,7 +20,8 @@ from .runtime import RuntimeBusy, WorkerRuntime
 from .runtime_build import load_pipeline_builder
 from .runtime_flush import load_pipeline_flush
 from .scorer import load_profile, profile_scorer
-from .auto_select import AutoSelectPolicy, plan as auto_select_plan
+from .auto_select import (AutoSelectPolicy, plan as auto_select_plan,
+                          plan_issue as auto_select_issue)
 from .source_arxiv import fetch_entries_for_day, parse_atom
 from .scheduler import ScheduleConfig, Scheduler
 from . import zotero_smoke
@@ -127,10 +128,15 @@ def main(argv: list[str] | None = None) -> int:
                        help="run the tick as if it were this local date (YYYY-MM-DD)")
     serve.add_argument("--build-max", type=int, default=1,
                        help="queued Jobs to build per cycle (0 disables the build step)")
+    serve.add_argument("--max-build-tokens", type=int, default=200_000,
+                       help="token budget for one build/round; also caps the gateway translator")
     serve.add_argument("--auto-select", action="store_true",
                        help="turn the best profile-gated candidates of a new issue into Jobs")
     serve.add_argument("--auto-select-max", type=int, default=1,
                        help="papers to auto-select per tick")
+    serve.add_argument("--fallback-max", type=int, default=1,
+                       help="after a paper-specific build failure try up to N next "
+                            "profile-gated candidates from the same issue (needs --auto-select)")
     serve.add_argument("--auto-select-min-score", type=int,
                        help="override the profile gate with a minimum total score")
     serve.add_argument("--allow-ungated", action="store_true",
@@ -201,13 +207,18 @@ def main(argv: list[str] | None = None) -> int:
             root = args.root.resolve()
             db_path = args.ledger or root / "ledger.sqlite3"
             db_path.parent.mkdir(parents=True, exist_ok=True)
-            if args.gateway_file:
-                import os
+            if args.max_build_tokens < 1:
+                parser.error("--max-build-tokens must be positive")
+            import os
 
+            if args.gateway_file:
                 from .http_translator import load_gateway_env
 
                 os.environ.update(load_gateway_env(args.gateway_file, model=args.gateway_model,
                                                    chunk=args.gateway_chunk))
+            # One build/round budget: the JobRunner and the translator both stop at
+            # this number, so a huge paper cannot spend without bound in one call.
+            os.environ["PAPERLOOP_TRANSLATOR_MAX_TOKENS"] = str(args.max_build_tokens)
             state_path = args.state or root / "scheduler-state.json"
             lock_path = args.lock or root / "worker.lock"
             status_path = args.status or root / "runtime-status.json"
@@ -221,9 +232,10 @@ def main(argv: list[str] | None = None) -> int:
                                                  db_path=args.zotero_db,
                                                  bridge_root=root,
                                                  authorization_timeout=args.authorization_timeout,
-                                                 max_tokens=200_000)
+                                                 max_tokens=args.max_build_tokens)
                            if args.flush_pipeline and args.build_max > 0 else None)
                 planner = None
+                fallback = None
                 if args.auto_select:
                     policy = AutoSelectPolicy(
                         max_papers=args.auto_select_max,
@@ -231,6 +243,12 @@ def main(argv: list[str] | None = None) -> int:
                         require_gate=not args.allow_ungated)
                     scope = (args.profile_id, args.server_id)
                     planner = lambda tick: auto_select_plan(tick, ledger, scope, policy)
+                    fallback_policy = AutoSelectPolicy(
+                        max_papers=1,
+                        min_total=args.auto_select_min_score,
+                        require_gate=not args.allow_ungated)
+                    fallback = lambda issue_id: auto_select_issue(
+                        ledger, scope, issue_id, fallback_policy)
                 bridge = Bridge(root, ledger, flush=flush)
                 fixed = (parse_atom(args.xml.read_bytes(), source_id=args.category)
                          if args.xml else None)
@@ -320,6 +338,9 @@ def main(argv: list[str] | None = None) -> int:
                                             max_ticks=1 if args.once else args.max_ticks,
                                             build=builder, max_builds=args.build_max,
                                             auto_select=planner,
+                                            fallback_select=fallback,
+                                            max_fallbacks=(args.fallback_max
+                                                           if args.auto_select else 0),
                                             now=(lambda: fixed_now) if args.tick_date else None)
                     report = runtime.run()
                 finally:

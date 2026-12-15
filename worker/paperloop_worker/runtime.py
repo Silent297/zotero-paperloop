@@ -27,6 +27,12 @@ from .scheduler import Scheduler
 
 Clock = Callable[[], datetime]
 
+# A failure that no other paper can fix: trying the next candidate would only
+# burn time or tokens, so the runtime reports it instead of falling back.
+NON_FALLBACK_ERROR_CODES = frozenset({
+    "ENV_DEPENDENCY_MISSING", "CONTRACT_MISMATCH", "BUDGET_EXCEEDED", "CANCELLED",
+})
+
 
 class RuntimeBusy(RuntimeError):
     """Another Worker runtime already owns this Bridge root."""
@@ -135,9 +141,13 @@ class WorkerRuntime:
         max_builds: int = 1,
         auto_select: Callable[[dict], list[dict]] | None = None,
         auto_select_action: str = "build_bilingual",
+        fallback_select: Callable[[str], list[dict]] | None = None,
+        max_fallbacks: int = 0,
     ):
         if interval < 0:
             raise ValueError("interval must not be negative")
+        if max_fallbacks < 0:
+            raise ValueError("max_fallbacks must not be negative")
         self.scheduler = scheduler
         self.bridge = bridge
         self.lock_path = lock_path
@@ -151,6 +161,8 @@ class WorkerRuntime:
         self.max_builds = max_builds
         self.auto_select = auto_select
         self.auto_select_action = auto_select_action
+        self.fallback_select = fallback_select
+        self.max_fallbacks = max_fallbacks
         self.lock = InstanceLock(lock_path)
         self.ticks = 0
         self.started_at: str | None = None
@@ -226,16 +238,69 @@ class WorkerRuntime:
                 tick["autoSelect"] = {"candidateIds": [pick["candidateId"] for pick in picks],
                                       "acks": self._ack_summary(acks)}
         built: list[dict] = []
+        failures: list[dict] = []
+        fallbacks: list[dict] = []
+        budget_exceeded = False
         if self.build is not None:
-            for job_id in self.scheduler.ledger.queued_jobs(self.scheduler.scope,
-                                                            limit=self.max_builds):
+            queue = list(self.scheduler.ledger.queued_jobs(self.scheduler.scope,
+                                                           limit=self.max_builds))
+            attempted: set[str] = set()
+            fallback_left = self.max_fallbacks
+            while queue and not budget_exceeded:
+                job_id = queue.pop(0)
+                if job_id in attempted:
+                    continue
+                attempted.add(job_id)
                 outcome = self.build(job_id, self.scheduler.scope) or {}
                 built.append({"jobId": job_id, "status": outcome.get("status"),
                               "reason": outcome.get("reason")})
+                job = self.scheduler.ledger.get_job(job_id) or {}
+                if job.get("state") != "failed":
+                    continue
+                error = job.get("error") or {}
+                code = error.get("code")
+                failure = {
+                    "jobId": job_id, "candidateId": job.get("candidateId"),
+                    "issueId": job.get("issueId"), "code": code,
+                    "message": error.get("message"), "retryable": error.get("retryable"),
+                    "stage": error.get("stage"),
+                }
+                failures.append(failure)
+                fallback_candidate = None
+                if (self.fallback_select is not None and fallback_left > 0
+                        and code not in NON_FALLBACK_ERROR_CODES and job.get("issueId")):
+                    picks = self.fallback_select(job["issueId"]) or []
+                    pick = picks[0] if picks else None
+                    if pick:
+                        self.bridge.submit(self._select_command(pick, at))
+                        fallback_acks = self._ack_summary(self.bridge.poll())
+                        idem = f"auto:{pick['issueId']}:{pick['candidateId']}"
+                        next_job = self.scheduler.ledger.find_job(
+                            self.scheduler.scope, pick["candidateId"], idem)
+                        if next_job is not None:
+                            fallback_left -= 1
+                            fallback_candidate = pick["candidateId"]
+                            fallbacks.append({"fromJobId": job_id,
+                                              "candidateId": pick["candidateId"],
+                                              "jobId": next_job["jobId"],
+                                              "acks": fallback_acks})
+                            queue.append(next_job["jobId"])
+                # The UI shows failed Jobs from the snapshot; this event makes the
+                # failure explicit for event consumers without changing state.
+                self.scheduler.ledger.emit("job.failed", {
+                    **failure, "fallbackCandidateId": fallback_candidate})
+                if code == "BUDGET_EXCEEDED":
+                    budget_exceeded = True
         if built:
             # A build that finished leaves a pending write; write it in the same cycle.
             tick["build"] = built
             tick["flushAfterBuild"] = self.scheduler.flush_pending()
+        if failures:
+            tick["buildFailures"] = failures
+        if fallbacks:
+            tick["fallbacks"] = fallbacks
+        if budget_exceeded:
+            tick["budgetExceeded"] = True
         if reclaimed:
             tick["reclaimed"] = reclaimed
         self.bridge.publish()

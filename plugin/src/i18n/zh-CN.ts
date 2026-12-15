@@ -81,6 +81,7 @@ export const ZH_CN = {
   'job.progress': '进度 {percent}%（{done}/{total} {unit}）',
   'job.progressUnknown': '进度未知',
   'job.errorTitle': '失败原因',
+  'job.failedNotice': '任务失败：{candidateId}（{code}），请查看任务卡并决定是否重试',
   'job.errorStage': '出错阶段：{stage}',
   'job.errorRetryable': '可重试',
   'job.errorNotRetryable': '不可重试',

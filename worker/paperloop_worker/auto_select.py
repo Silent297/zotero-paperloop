@@ -78,3 +78,19 @@ def plan(tick: dict, ledger, scope: tuple[str, str],
             if len(planned) >= policy.max_papers:
                 return planned
     return planned
+
+
+def plan_issue(ledger, scope: tuple[str, str], issue_id: str,
+               policy: AutoSelectPolicy) -> list[dict]:
+    """Best eligible candidates for one existing issue.
+
+    This is the fallback path after a paper-specific build failure: the failed
+    candidate already owns a Job (in any state), so ``choose`` skips it and returns
+    the next profile-gated candidate instead of retrying the same broken paper.
+    """
+    issue = ledger.get_issue(issue_id)
+    if not issue:
+        return []
+    known = set(ledger.candidates_with_jobs(scope))
+    return [{"candidateId": entry["candidateId"], "issueId": issue_id}
+            for entry in choose(issue, known_candidate_ids=known, policy=policy)]

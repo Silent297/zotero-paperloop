@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from worker.paperloop_worker.auto_select import AutoSelectPolicy, choose
+from worker.paperloop_worker.auto_select import AutoSelectPolicy, choose, plan_issue
 
 
 def candidate(candidate_id: str, total: int, *, gate: bool = True,
@@ -51,6 +51,30 @@ class ChooseTests(unittest.TestCase):
         picks = choose(issue(candidate("arxiv:a", 99)), known_candidate_ids=set(),
                        policy=AutoSelectPolicy(max_papers=0))
         self.assertEqual(picks, [])
+
+
+class PlanIssueTests(unittest.TestCase):
+    class Ledger:
+        def __init__(self, issue, known):
+            self.issue = issue
+            self.known = set(known)
+
+        def get_issue(self, issue_id):
+            return self.issue if issue_id == self.issue["issueId"] else None
+
+        def candidates_with_jobs(self, scope):
+            return set(self.known)
+
+    def test_fallback_skips_the_failed_candidate_and_picks_the_next(self):
+        ledger = self.Ledger(issue(candidate("arxiv:a", 99), candidate("arxiv:b", 70),
+                                   candidate("arxiv:c", 60)),
+                             {"arxiv:a"})
+        picks = plan_issue(ledger, ("p", "s"), "issue-1", AutoSelectPolicy())
+        self.assertEqual(picks, [{"candidateId": "arxiv:b", "issueId": "issue-1"}])
+
+    def test_unknown_issue_plans_nothing(self):
+        ledger = self.Ledger(issue(candidate("arxiv:a", 99)), set())
+        self.assertEqual(plan_issue(ledger, ("p", "s"), "missing", AutoSelectPolicy()), [])
 
 
 if __name__ == "__main__":

@@ -150,8 +150,11 @@ def make_build_handler(config: PipelineConfig) -> StageHandler:
                                retryable=exc.code not in {"PAPER_MISMATCH", "ENV_DEPENDENCY_MISSING"}) from exc
         except TranslationError as exc:
             # A gateway timeout or bad payload is transient; it must not become a
-            # permanent INTERNAL_ERROR that the runner refuses to retry.
-            raise StageFailure(exc.code, exc.message, retryable=True) from exc
+            # permanent INTERNAL_ERROR that the runner refuses to retry. Budget
+            # exhaustion and missing dependencies are not worth retrying.
+            retryable = exc.code not in {"BUDGET_EXCEEDED", "ENV_DEPENDENCY_MISSING",
+                                         "CONTRACT_MISMATCH"}
+            raise StageFailure(exc.code, exc.message, retryable=retryable) from exc
         artifacts = artifacts_from_build(job["jobId"], result, config.artifact_root,
                                          source_version=config.meta.source_version,
                                          source_updated=config.meta.source_updated)

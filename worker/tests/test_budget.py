@@ -100,6 +100,7 @@ class CheckpointTests(unittest.TestCase):
             next_stage="scaffolding")}, lambda _job: {}, max_seconds=1)
         result = runner.run_next(job_id=job["jobId"])
         self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"]["code"], "BUDGET_EXCEEDED")
         self.assertIn("time budget exceeded", result["error"]["message"])
         self.assertFalse(result["error"]["retryable"])
 
@@ -114,6 +115,7 @@ class CheckpointTests(unittest.TestCase):
         result = JobRunner(self.ledger, handlers, lambda _job: {}, max_tokens=10).run_next(
             job_id=job["jobId"])
         self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"]["code"], "BUDGET_EXCEEDED")
         self.assertIn("token budget exceeded", result["error"]["message"])
         self.assertEqual(self.ledger.get_job(job["jobId"])["cost"]["tokens"], 12)
 
@@ -128,6 +130,7 @@ class CheckpointTests(unittest.TestCase):
         result = JobRunner(self.ledger, handlers, lambda _job: {}, max_cost=1.0).run_next(
             job_id=job["jobId"])
         self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"]["code"], "BUDGET_EXCEEDED")
         self.assertIn("cost budget exceeded", result["error"]["message"])
         self.assertAlmostEqual(self.ledger.get_job(job["jobId"])["cost"]["cost"], 1.1)
         self.assertEqual(self.ledger.get_job(job["jobId"])["cost"]["currency"], "USD")
@@ -147,6 +150,7 @@ class CheckpointTests(unittest.TestCase):
         result = JobRunner(self.ledger, {"confirming_paper": first, "scaffolding": second},
                            lambda _job: {}, max_turns=1).run_next(job_id=job["jobId"])
         self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error"]["code"], "BUDGET_EXCEEDED")
         self.assertIn("turn budget exceeded", result["error"]["message"])
         self.assertEqual(calls, ["first"])
 

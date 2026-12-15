@@ -5,6 +5,7 @@
     {"path": "issues/empty.json", "definition": "DailyIssue", "scenario": "empty_issue"},
     {"path": "issues/today.json", "definition": "DailyIssue", "scenario": "candidate_with_degraded_source"},
     {"path": "jobs/compile_failed.json", "definition": "Job", "scenario": "baseline_compile_failed"},
+    {"path": "jobs/budget_exceeded.json", "definition": "Job", "scenario": "translator_budget_exceeded"},
     {"path": "jobs/pending_write.json", "definition": "Job", "scenario": "zotero_offline_after_verify"},
     {"path": "jobs/ready.json", "definition": "Job", "scenario": "dual_pdf_ready"},
     {"path": "commands/select.json", "definition": "Command", "scenario": "idempotent_select"},

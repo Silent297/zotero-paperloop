@@ -161,6 +161,28 @@ class PaperBilingualTests(unittest.TestCase):
         self.assertIn("\\zh{这是中文译文。}", main)
         self.assertNotIn("\\zh{", main.split("\\begin{document}")[0])
 
+    def test_translator_usage_sums_prose_and_caption_backends(self):
+        class Usage:
+            def __init__(self, calls, tokens, seconds):
+                self.calls = calls
+                self.tokens = tokens
+                self.seconds = seconds
+
+            def usage(self):
+                return {"calls": self.calls, "promptTokens": self.tokens // 2,
+                        "completionTokens": self.tokens - self.tokens // 2,
+                        "totalTokens": self.tokens, "seconds": self.seconds,
+                        "joinedBlocks": 0}
+
+        spec = BuildSpec(name="usage", out_root=self.root, skill_root=SKILL,
+                         source_dir=MINI, main_tex="main.tex",
+                         caption_translator=Usage(1, 30, 2.0))
+        builder = PaperBilingualBuilder(spec, Usage(2, 100, 3.5))
+        usage = builder._translator_usage()
+        self.assertEqual(usage["calls"], 3)
+        self.assertEqual(usage["totalTokens"], 130)
+        self.assertEqual(usage["seconds"], 5.5)
+
     def test_scaffold_only_builds_without_translation(self):
         spec = BuildSpec(name="scaffold", out_root=self.root, skill_root=SKILL,
                          source_dir=MINI, main_tex="main.tex", skip_translation=True)

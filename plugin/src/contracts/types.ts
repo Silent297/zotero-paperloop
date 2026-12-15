@@ -26,6 +26,7 @@ export type ErrorCode =
   | 'SERVER_CHANGED'
   | 'UPLOAD_INTERRUPTED'
   | 'CONTRACT_MISMATCH'
+  | 'BUDGET_EXCEEDED'
   | 'CANCELLED'
   | 'INTERNAL_ERROR';
 

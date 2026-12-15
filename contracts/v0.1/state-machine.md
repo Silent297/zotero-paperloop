@@ -46,8 +46,15 @@ Worker 是共享真源，插件只缓存/离线 outbox。打开 PDF 只能产生
 | `SERVER_CHANGED` | Server-ID 与缓存实例不符 | 废弃旧实例缓存并重建 |
 | `UPLOAD_INTERRUPTED` | 文件上传中断/key 过期 | 回读后重传或复用 |
 | `CONTRACT_MISMATCH` | 契约/schema 不符 | 升级对应端，不执行命令 |
+| `BUDGET_EXCEEDED` | 本轮 token/时间/轮次预算或网关 422 `budget_exceeded` | 不重试；等预算恢复或调高上限后再跑 |
 | `CANCELLED` | 用户取消 | 可从断点重新排队 |
 | `INTERNAL_ERROR` | 未分类内部错误 | 查看脱敏诊断，由负责人归类 |
+
+补充说明：
+
+- 预算类失败（token/cost/time/turn 或网关 402/422 `budget_exceeded`）统一使用 `BUDGET_EXCEEDED`，`retryable=false`，不自动换下一篇。
+- 租约丢失不写入 `Job.error`：旧 owner 已被 fencing 拒绝写入，JobRunner 返回 `status=lease_lost`，`reclaim_expired` 在 `job.updated` 事件中记录 `reason=lease_expired`；因此没有单独的租约 ErrorInfo 枚举。
+- `stale` 没有独立 Job 状态：以 Job `degraded` 与 artifact `status=stale` / `quality.staleReasons` 承载。
 
 ## 迁移纪律
 

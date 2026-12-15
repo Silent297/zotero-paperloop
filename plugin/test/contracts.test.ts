@@ -41,6 +41,7 @@ describe('contract v0.1 validation', () => {
       'issues/empty.json': FIXTURES.issues.empty,
       'issues/today.json': FIXTURES.issues.today,
       'jobs/compile_failed.json': FIXTURES.jobs.compileFailed,
+      'jobs/budget_exceeded.json': FIXTURES.jobs.budgetExceeded,
       'jobs/pending_write.json': FIXTURES.jobs.pendingWrite,
       'jobs/ready.json': FIXTURES.jobs.ready,
       'commands/select.json': FIXTURES.commands.select,
@@ -49,7 +50,7 @@ describe('contract v0.1 validation', () => {
       'snapshots/ready.json': FIXTURES.snapshots.ready,
     };
 
-    assert.equal(FIXTURE_MANIFEST.fixtures.length, 9);
+    assert.equal(FIXTURE_MANIFEST.fixtures.length, 10);
     for (const entry of FIXTURE_MANIFEST.fixtures) {
       const value = available[entry.path];
       assert.ok(value, `缺少 fixture ${entry.path}`);

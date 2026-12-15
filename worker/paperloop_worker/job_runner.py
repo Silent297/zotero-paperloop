@@ -142,13 +142,13 @@ class JobRunner:
             return self._lease_lost(job, "lease_lost_before_stage")
         for _ in range(self.max_steps):
             if self.max_seconds is not None and self._elapsed(started) > self.max_seconds:
-                return self._fail(job, "INTERNAL_ERROR",
+                return self._fail(job, "BUDGET_EXCEEDED",
                                   f"time budget exceeded ({self.max_seconds:.0f}s)", retryable=False)
             if self.cancel_requested and self.cancel_requested(job["jobId"]):
                 return self._cancel(job)
             usage = self._usage(job)
             if self.max_turns is not None and int(usage.get("turns") or 0) >= self.max_turns:
-                return self._fail(job, "INTERNAL_ERROR",
+                return self._fail(job, "BUDGET_EXCEEDED",
                                   f"turn budget exceeded ({self.max_turns})", retryable=False)
             if self.lease_owner and not self.ledger.heartbeat(job["jobId"], self.lease_owner,
                                                               self.lease_seconds):
@@ -174,7 +174,7 @@ class JobRunner:
             job["cost"] = usage
             budget = self._budget_message(usage)
             if budget:
-                return self._fail(job, "INTERNAL_ERROR", budget, retryable=False)
+                return self._fail(job, "BUDGET_EXCEEDED", budget, retryable=False)
 
             previous_stage = job["stage"]
             self._apply_artifacts(job, output)
@@ -205,7 +205,7 @@ class JobRunner:
         usage = self._usage(job)
         budget = self._budget_message(usage)
         if budget:
-            return self._fail(job, "INTERNAL_ERROR", budget, retryable=False)
+            return self._fail(job, "BUDGET_EXCEEDED", budget, retryable=False)
         started = ((self.ledger.checkpoint(job["jobId"]) or {}).get("data", {}).get("startedAt")
                    or now())
         try:

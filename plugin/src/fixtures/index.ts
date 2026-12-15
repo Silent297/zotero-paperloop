@@ -10,6 +10,7 @@ import manifestJson from './manifest.json';
 import emptyIssueJson from './issues/empty.json';
 import todayIssueJson from './issues/today.json';
 import compileFailedJobJson from './jobs/compile_failed.json';
+import budgetExceededJobJson from './jobs/budget_exceeded.json';
 import pendingWriteJobJson from './jobs/pending_write.json';
 import readyJobJson from './jobs/ready.json';
 import selectCommandJson from './commands/select.json';
@@ -42,6 +43,7 @@ export const FIXTURES = {
   },
   jobs: {
     compileFailed: compileFailedJobJson as unknown as Job,
+    budgetExceeded: budgetExceededJobJson as unknown as Job,
     pendingWrite: pendingWriteJobJson as unknown as Job,
     ready: readyJobJson as unknown as Job,
   },

@@ -319,5 +319,34 @@ class DegradedBuildPersistenceTests(unittest.TestCase):
         self.assertFalse(stored["error"]["retryable"])
 
 
+class BudgetPersistenceTests(unittest.TestCase):
+    def test_budget_exceeded_is_part_of_the_error_contract(self):
+        Contract(PROJECT_ROOT / "contracts").validate("ErrorInfo", {
+            "code": "BUDGET_EXCEEDED",
+            "message": "translator token budget exceeded",
+            "retryable": False, "stage": "translating_sections",
+            "correlationId": "t-budget"})
+
+    def test_translation_budget_failure_is_not_retryable(self):
+        from worker.paperloop_worker.codex_translator import TranslationError
+
+        temp = tempfile.TemporaryDirectory(dir=PROJECT_ROOT / "worker/tests")
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        config = PipelineConfig(
+            spec=BuildSpec(name="mini", out_root=root, skill_root=SKILL,
+                           source_dir=MINI, main_tex="main.tex"),
+            meta=PaperMeta(title="A paper", canonical_id="arxiv:test"),
+            translator=translator,
+        )
+        with patch("worker.paperloop_worker.pipeline.PaperBilingualBuilder") as builder:
+            builder.return_value.run.side_effect = TranslationError(
+                "BUDGET_EXCEEDED", "translator token budget exceeded")
+            with self.assertRaises(StageFailure) as caught:
+                make_build_handler(config)({"jobId": "job-1"})
+        self.assertEqual(caught.exception.code, "BUDGET_EXCEEDED")
+        self.assertFalse(caught.exception.retryable)
+
+
 if __name__ == "__main__":
     unittest.main()

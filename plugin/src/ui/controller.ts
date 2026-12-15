@@ -90,6 +90,9 @@ export class WorkbenchController {
   /** Full reconciliation from the snapshot, then event hints (events never override state). */
   async refresh(): Promise<void> {
     if (this.disposed) return;
+    const failedBefore = new Set(this.state.jobs
+      .filter((job) => job.state === 'failed')
+      .map((job) => job.jobId));
     this.store.dispatch({ type: 'snapshot/loading' });
 
     const first = await this.bridge.readSnapshot();
@@ -102,6 +105,8 @@ export class WorkbenchController {
       return;
     }
     this.store.dispatch({ type: 'snapshot/loaded', snapshot: first.value });
+    const newlyFailed = first.value.jobs
+      .find((job) => job.state === 'failed' && !failedBefore.has(job.jobId)) ?? null;
 
     const poll = await this.bridge.pollEvents(this.state.lastSeq);
     if (!poll.ok) {
@@ -136,6 +141,19 @@ export class WorkbenchController {
         notice: {
           kind: 'error',
           text: t('bridge.skippedFiles', { count: poll.value.skipped.length }),
+        },
+      });
+    }
+
+    if (newlyFailed) {
+      this.store.dispatch({
+        type: 'notice/set',
+        notice: {
+          kind: 'error',
+          text: t('job.failedNotice', {
+            candidateId: newlyFailed.candidateId,
+            code: newlyFailed.error?.code ?? t('common.unknown'),
+          }),
         },
       });
     }

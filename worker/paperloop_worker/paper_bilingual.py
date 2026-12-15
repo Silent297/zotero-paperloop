@@ -528,13 +528,27 @@ class PaperBilingualBuilder:
         return guarded
 
     def _translator_usage(self) -> dict | None:
-        getter = getattr(self.translator, "usage", None)
-        if not callable(getter):
+        parts: list[dict] = []
+        for candidate in (self.translator, self.spec.caption_translator):
+            getter = getattr(candidate, "usage", None)
+            if not callable(getter):
+                continue
+            try:
+                value = dict(getter())
+            except Exception:
+                continue
+            parts.append(value)
+        if not parts:
             return None
-        try:
-            return dict(getter())
-        except Exception:
-            return None
+        if len(parts) == 1:
+            return parts[0]
+        merged: dict = {}
+        for key in ("calls", "promptTokens", "completionTokens", "totalTokens",
+                    "seconds", "joinedBlocks"):
+            if any(key in part for part in parts):
+                total = sum(float(part.get(key) or 0) for part in parts)
+                merged[key] = round(total, 2) if key == "seconds" else int(total)
+        return merged
 
     @staticmethod
     def _usage_delta(before: dict | None, after: dict | None) -> dict | None:

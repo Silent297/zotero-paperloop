@@ -159,6 +159,21 @@ describe('WorkbenchController', () => {
     assert.equal(controller.state.issues.length, 0);
     assert.equal(controller.state.notice?.kind, 'error');
   });
+
+  test('a failed job raises one notice on refresh', async () => {
+    const { controller } = makeController('compile_failed');
+    await controller.start();
+    const job = controller.state.jobs[0]!;
+    assert.equal(job.state, 'failed');
+    assert.equal(controller.state.notice?.kind, 'error');
+    assert.equal(
+      controller.state.notice?.text,
+      t('job.failedNotice', {
+        candidateId: job.candidateId,
+        code: job.error?.code ?? t('common.unknown'),
+      }),
+    );
+  });
 });
 
 describe('workbench store', () => {

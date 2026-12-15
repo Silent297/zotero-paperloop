@@ -138,6 +138,58 @@ class HttpTranslatorTests(unittest.TestCase):
             self.assertEqual(translator("### [1] A", "sections/x.tex"), ["中文一"])
         self.assertEqual(translator.usage()["totalTokens"], 8)
 
+    def test_a_token_budget_of_zero_stops_before_any_http_call(self):
+        translator = OpenAIChatTranslator(base_url="http://local/v1", model="m",
+                                          max_total_tokens=0)
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen") as opened:
+            with self.assertRaises(TranslationError) as caught:
+                translator("### [1] A", "sections/x.tex")
+        self.assertEqual(caught.exception.code, "BUDGET_EXCEEDED")
+        opened.assert_not_called()
+
+    def test_a_response_that_crosses_the_token_budget_stops_the_build(self):
+        body = json.dumps({
+            "choices": [{"message": {"content": "中文一\n中文二\n"}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
+        }).encode("utf-8")
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   return_value=_Response(body)) as opened:
+            translator = OpenAIChatTranslator(base_url="http://local/v1", model="m",
+                                              chunk_size=2, max_total_tokens=20)
+            with self.assertRaises(TranslationError) as caught:
+                translator("### [1] A\n### [2] B\n", "sections/x.tex")
+        self.assertEqual(caught.exception.code, "BUDGET_EXCEEDED")
+        self.assertEqual(opened.call_count, 1)
+        self.assertEqual(translator.usage()["totalTokens"], 30)
+
+    def test_gateway_budget_422_maps_to_budget_exceeded_without_retry(self):
+        import io
+        import urllib.error
+
+        detail = json.dumps({"error": {"code": "budget_exceeded",
+                                       "message": "three-hour budget exhausted"}}).encode("utf-8")
+        error = urllib.error.HTTPError(
+            "http://local/v1/chat/completions", 422, "Unprocessable Entity",
+            {"Content-Type": "application/json"}, io.BytesIO(detail))
+        with patch("worker.paperloop_worker.http_translator.urllib.request.urlopen",
+                   side_effect=error) as opened:
+            translator = OpenAIChatTranslator(base_url="http://local/v1", model="m",
+                                              attempts=2)
+            with self.assertRaises(TranslationError) as caught:
+                translator("### [1] A", "sections/x.tex")
+        self.assertEqual(caught.exception.code, "BUDGET_EXCEEDED")
+        self.assertIn("budget_exceeded", caught.exception.message)
+        self.assertEqual(opened.call_count, 1)
+
+    def test_environment_token_budget_is_read_by_from_env(self):
+        with patch.dict("os.environ", {
+            "PAPERLOOP_TRANSLATOR_URL": "http://local/v1",
+            "PAPERLOOP_TRANSLATOR_MODEL": "m",
+            "PAPERLOOP_TRANSLATOR_MAX_TOKENS": "1234",
+        }, clear=True):
+            translator = OpenAIChatTranslator.from_env()
+        self.assertEqual(translator.max_total_tokens, 1234)
+
 
 class GatewayFileTests(unittest.TestCase):
     def test_a_gateway_file_becomes_translator_environment_values(self):

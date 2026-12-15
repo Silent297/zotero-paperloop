@@ -1,6 +1,7 @@
 """Runtime tests: daemon lock, restart/catch-up, scoped flush and command ACKs."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import tempfile
@@ -10,8 +11,9 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from worker.paperloop_worker.auto_select import AutoSelectPolicy, plan_issue
 from worker.paperloop_worker.bridge import Bridge
-from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract
+from worker.paperloop_worker.contracts import PROJECT_ROOT, Contract, read_json
 from worker.paperloop_worker.daily_issue import IssueProfile
 from worker.paperloop_worker.ledger import Ledger
 from worker.paperloop_worker.runtime import InstanceLock, RuntimeBusy, WorkerRuntime
@@ -261,6 +263,112 @@ class RuntimeTests(unittest.TestCase):
         flush = load_pipeline_flush(config_path, self.ledger)
         self.assertEqual(flush("job-x", ("other", SCOPE[1]))["reason"], "scope_mismatch")
         self.assertEqual(flush("job-x", (SCOPE[0], "OTHER"))["reason"], "scope_mismatch")
+
+    # ---- failed-build fallback ------------------------------------------
+    def seed_fallback_issue(self) -> tuple[str, str]:
+        issue = copy.deepcopy(read_json(PROJECT_ROOT / "fixtures/issues/today.json"))
+        issue["profileId"] = SCOPE[0]
+        first = issue["candidates"][0]
+        second = copy.deepcopy(first)
+        second["candidateId"] = "arxiv:0000.00002"
+        second["identifiers"]["arxivId"] = "0000.00002"
+        second["title"] = "Second synthetic paper for fallback"
+        second["score"]["total"] = 70
+        issue["candidates"].append(second)
+        self.ledger.seed_issue(issue)
+        job_id = "job-fallback-1"
+        self.ledger.seed_job({
+            "jobId": job_id, "candidateId": first["candidateId"],
+            "issueId": issue["issueId"], "kind": "build_bilingual", "state": "queued",
+            "stage": "selected", "attempt": 0,
+            "idempotencyKey": f"auto:{issue['issueId']}:{first['candidateId']}",
+            "progress": None, "error": None, "pendingWriteReason": None,
+            "artifacts": [], "resultItem": None, "cost": None,
+            "createdAt": "2026-12-12T00:00:00Z", "updatedAt": "2026-12-12T00:00:00Z",
+        }, SCOPE)
+        return job_id, issue["issueId"]
+
+    def test_build_failure_falls_back_to_the_next_gated_candidate(self):
+        _, issue_id = self.seed_fallback_issue()
+        built: list[str] = []
+
+        def build(job_id: str, scope) -> dict:
+            job = self.ledger.get_job(job_id)
+            built.append(job["candidateId"])
+            if job["candidateId"] == "arxiv:0000.00001":
+                job.update(
+                    state="failed", stage="scaffolding",
+                    error={"code": "BASELINE_COMPILE_FAILED", "message": "boom",
+                           "retryable": True, "stage": "scaffolding",
+                           "correlationId": "test"},
+                )
+                self.ledger.update_job(job)
+                return {"status": "failed"}
+            job.update(state="pending_write", stage="pending_write",
+                       pendingWriteReason="other")
+            self.ledger.update_job(job)
+            return {"status": "pending_write"}
+
+        policy = AutoSelectPolicy()
+        runtime = WorkerRuntime(
+            self.scheduler(enabled=False), self.bridge,
+            lock_path=self.root / "worker.lock",
+            interval=0.0, max_ticks=1, now=lambda: at("2026-12-12"),
+            build=build,
+            fallback_select=lambda target: plan_issue(self.ledger, SCOPE, target, policy),
+            max_fallbacks=1)
+        result = runtime.run()
+        tick = result["lastResult"]["tick"]
+
+        self.assertEqual(built, ["arxiv:0000.00001", "arxiv:0000.00002"])
+        self.assertEqual(tick["buildFailures"][0]["code"], "BASELINE_COMPILE_FAILED")
+        self.assertEqual(tick["fallbacks"][0]["candidateId"], "arxiv:0000.00002")
+        self.assertEqual(tick["fallbacks"][0]["fromJobId"], "job-fallback-1")
+        self.assertEqual(len(tick["build"]), 2)
+        jobs = {job["candidateId"]: job for job in self.ledger.all_jobs(SCOPE)}
+        self.assertEqual(jobs["arxiv:0000.00001"]["state"], "failed")
+        self.assertEqual(jobs["arxiv:0000.00002"]["state"], "pending_write")
+        failed_events = [event for event in self.ledger.events_since(0)
+                         if event["name"] == "job.failed"]
+        self.assertEqual(failed_events[-1]["payload"]["code"], "BASELINE_COMPILE_FAILED")
+        self.assertEqual(failed_events[-1]["payload"]["fallbackCandidateId"],
+                         "arxiv:0000.00002")
+        self.assertEqual(tick["fallbacks"][0]["acks"][0]["status"], "completed")
+
+    def test_environment_failure_notifies_without_trying_another_paper(self):
+        self.seed_fallback_issue()
+        built: list[str] = []
+
+        def build(job_id: str, scope) -> dict:
+            job = self.ledger.get_job(job_id)
+            built.append(job["candidateId"])
+            job.update(
+                state="failed", stage="confirming_paper",
+                error={"code": "ENV_DEPENDENCY_MISSING", "message": "no latexmk",
+                       "retryable": False, "stage": "confirming_paper",
+                       "correlationId": "test"},
+            )
+            self.ledger.update_job(job)
+            return {"status": "failed"}
+
+        fallback_calls: list[str] = []
+        runtime = WorkerRuntime(
+            self.scheduler(enabled=False), self.bridge,
+            lock_path=self.root / "worker.lock",
+            interval=0.0, max_ticks=1, now=lambda: at("2026-12-12"),
+            build=build,
+            fallback_select=lambda target: fallback_calls.append(target) or [],
+            max_fallbacks=1)
+        result = runtime.run()
+        tick = result["lastResult"]["tick"]
+
+        self.assertEqual(built, ["arxiv:0000.00001"])
+        self.assertEqual(fallback_calls, [])
+        self.assertNotIn("fallbacks", tick)
+        failed_events = [event for event in self.ledger.events_since(0)
+                         if event["name"] == "job.failed"]
+        self.assertEqual(failed_events[-1]["payload"]["code"], "ENV_DEPENDENCY_MISSING")
+        self.assertIsNone(failed_events[-1]["payload"]["fallbackCandidateId"])
 
 
 if __name__ == "__main__":

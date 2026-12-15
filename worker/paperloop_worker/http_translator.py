@@ -81,11 +81,14 @@ def load_gateway_env(path, *, model: str | None = None, chunk: int | None = None
 class OpenAIChatTranslator:
     def __init__(self, *, base_url: str, model: str, api_key: str | None = None,
                  timeout_seconds: int = 600, temperature: float = 0.0,
-                 chunk_size: int = 8, attempts: int = 2):
+                 chunk_size: int = 8, attempts: int = 2,
+                 max_total_tokens: int | None = None):
         if chunk_size < 1:
             raise ValueError("chunk_size must be positive")
         if attempts < 1:
             raise ValueError("attempts must be positive")
+        if max_total_tokens is not None and max_total_tokens < 0:
+            raise ValueError("max_total_tokens must not be negative")
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
@@ -93,6 +96,7 @@ class OpenAIChatTranslator:
         self.temperature = temperature
         self.chunk_size = chunk_size
         self.attempts = attempts
+        self.max_total_tokens = max_total_tokens
         self.calls = 0
         self.joined_blocks = 0
         self.prompt_tokens = 0
@@ -112,9 +116,11 @@ class OpenAIChatTranslator:
         if not base or not model:
             raise TranslationError("ENV_DEPENDENCY_MISSING",
                                    "set PAPERLOOP_TRANSLATOR_URL and PAPERLOOP_TRANSLATOR_MODEL")
+        limit = os.environ.get("PAPERLOOP_TRANSLATOR_MAX_TOKENS")
         return cls(base_url=base, model=model, api_key=key,
                    timeout_seconds=int(os.environ.get("PAPERLOOP_TRANSLATOR_TIMEOUT", "600")),
-                   chunk_size=int(os.environ.get("PAPERLOOP_TRANSLATOR_CHUNK", "8")))
+                   chunk_size=int(os.environ.get("PAPERLOOP_TRANSLATOR_CHUNK", "8")),
+                   max_total_tokens=int(limit) if limit else None)
 
     def __call__(self, dump_text: str, relative: str) -> list[str]:
         blocks = split_dump(dump_text)
@@ -166,9 +172,14 @@ class OpenAIChatTranslator:
                      **({"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})},
             method="POST",
         )
+        if self.max_total_tokens is not None and self.total_tokens >= self.max_total_tokens:
+            raise TranslationError(
+                "BUDGET_EXCEEDED",
+                f"translator token budget reached ({self.total_tokens} >= {self.max_total_tokens})")
         started = time.monotonic()
         body = None
         last_error: Exception | None = None
+        budget_error: TranslationError | None = None
         for attempt in range(self.attempts):
             try:
                 body = self._perform(request)
@@ -177,10 +188,19 @@ class OpenAIChatTranslator:
                 raise
             except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError) as exc:
                 last_error = exc
+                if isinstance(exc, urllib.error.HTTPError) and exc.code in (402, 422):
+                    detail = self._http_error_detail(exc)
+                    if exc.code == 402 or "budget" in detail.lower():
+                        budget_error = TranslationError(
+                            "BUDGET_EXCEEDED",
+                            f"gateway budget exceeded (HTTP {exc.code}): {detail[:300]}")
+                        break
                 if isinstance(exc, urllib.error.HTTPError) and exc.code < 500:
                     break  # a rejected request will not become valid on retry
                 if attempt + 1 < self.attempts:
                     time.sleep(min(2.0 * (attempt + 1), 5.0))
+        if budget_error is not None:
+            raise budget_error
         if body is None:
             raise TranslationError("TRANSLATION_FAILED",
                                    f"translator request failed: {last_error}") from last_error
@@ -191,6 +211,10 @@ class OpenAIChatTranslator:
             self.prompt_tokens += int(usage.get("prompt_tokens") or 0)
             self.completion_tokens += int(usage.get("completion_tokens") or 0)
             self.total_tokens += int(usage.get("total_tokens") or 0)
+        if self.max_total_tokens is not None and self.total_tokens > self.max_total_tokens:
+            raise TranslationError(
+                "BUDGET_EXCEEDED",
+                f"translator token budget exceeded ({self.total_tokens} > {self.max_total_tokens})")
         choices = body.get("choices") if isinstance(body, dict) else None
         if not isinstance(choices, list) or not choices:
             raise TranslationError("TRANSLATION_FAILED", "translator returned no choices")
@@ -199,6 +223,23 @@ class OpenAIChatTranslator:
         if not isinstance(content, str):
             raise TranslationError("TRANSLATION_FAILED", "translator returned no message content")
         return content
+
+    @staticmethod
+    def _http_error_detail(exc: urllib.error.HTTPError) -> str:
+        try:
+            raw = exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            return ""
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return raw
+        if isinstance(payload, dict):
+            error = payload.get("error")
+            if isinstance(error, dict):
+                return json.dumps(error, ensure_ascii=False)
+            return json.dumps(payload, ensure_ascii=False)
+        return raw
 
     def _read_json(self, request: urllib.request.Request) -> dict:
         with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
