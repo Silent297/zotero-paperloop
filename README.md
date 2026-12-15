@@ -4,9 +4,9 @@ Zotero 10 内的论文闭环工作台：每日候选 → 用户选择 → `paper
 
 ## 当前状态
 
-**M0、M1 门禁已完成，M2 自动化与故障恢复总验收为 Go（附条件）。每日调度仍默认关闭，不写默认文库。**
+**M0、M1 门禁已完成，M2 自动化与故障恢复总验收为 Go（附条件）。每日调度已由用户授权并注册（`PaperLoopDaily`，每日 09:00，`integration/paperloop_daily.ps1`）；自动选题与插件内写入已接入，不写默认文库。**
 
-已验证：契约 9/9、Worker 214/214、插件 120/120；真实 arXiv 日报与 `keyword-profile-v1`；真实 `paper-bilingual-tex` 整篇 21→30 页双语与双 checker；隔离写回 `I66KY99J` + 双 PDF + 导航 note，重放零新增；Reader 实机确认双语 9/30 正常渲染；插件 FileBridge 真实打开；调度 tick/补跑/flush、恢复、多源、历史均有隔离证据。常规入口 `python -m worker.paperloop_worker serve` 已接通守护循环、单实例锁、重启补跑与 ACK 重放；每日调度需显式 `--enable-schedule`；真实隔离 daemon flush 已在 `job-schedule-flush-1` 上完成（复用 `I66KY99J` 与附件 6/7，回读 3 个子项）。租约 fencing、token/成本/turn 硬上限与中途取消已补（离线证据）；常规 tick 已支持 OpenAlex 注入与版本 stale（v1→v2 → degraded/stale）；插件新增历史/阅读队列面板、阅读队列入队/移出与评分反馈，真实 Zotero 菜单/面板已截图验证。详见 [M2 总验收](integration/M2_FINAL_ACCEPTANCE.md) 与 [交接](docs/HANDOFF_M2.md)。
+已验证：契约 10/10、Worker 270/270、插件 125/125；真实 arXiv 日报与 `keyword-profile-v1`；自动选题 Job 真实构建并通过插件内写回（`preprint` `HMRHP4LF`、附件 18/19、note 20）与 gate 打开双 PDF；每日任务 `PaperLoopDaily` 实际触发成功（2026-12-15，LastTaskResult 0）并建出当日空 issue；构建失败可按画像换下一篇并通知、网关预算护栏返回 `BUDGET_EXCEEDED`；真实 `paper-bilingual-tex` 整篇 21→30 页双语与双 checker；隔离写回 `I66KY99J` + 双 PDF + 导航 note，重放零新增；Reader 实机确认双语 9/30 正常渲染；插件 FileBridge 真实打开；调度 tick/补跑/flush、恢复、多源、历史均有隔离证据。常规入口 `python -m worker.paperloop_worker serve` 已接通守护循环、单实例锁、重启补跑与 ACK 重放；每日调度需显式 `--enable-schedule`；真实隔离 daemon flush 已在 `job-schedule-flush-1` 上完成（复用 `I66KY99J` 与附件 6/7，回读 3 个子项）。租约 fencing、token/成本/turn 硬上限、`--max-build-tokens`（默认 200000）与中途取消已补；常规 tick 已支持 OpenAlex 定向注入与版本 stale（v1→v2 → degraded/stale）；插件新增历史/阅读队列面板、阅读队列入队/移出与评分反馈，真实 Zotero 菜单/面板已截图验证。详见 [M2 总验收](integration/M2_FINAL_ACCEPTANCE.md) 与 [交接](docs/HANDOFF_M2.md)。
 
 ## Worker 运行入口
 

@@ -1,0 +1,71 @@
+{
+  "task": "T0287 gateway budget guard: per-round token cap, budget errors and real-gateway probe",
+  "generatedAt": "2026-12-15T09:40:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "guard": {
+    "round_vs_job": "serve --max-build-tokens (default 200000) is passed to JobRunner.max_tokens and exported as PAPERLOOP_TRANSLATOR_MAX_TOKENS, so the translator also stops inside a single build stage",
+    "translator_check": "before each request: total_tokens >= max_total_tokens -> TranslationError(BUDGET_EXCEEDED) without touching HTTP; after recording a response: total_tokens > max_total_tokens -> TranslationError(BUDGET_EXCEEDED)",
+    "gateway_422": "HTTP 402/422 with a budget error body maps to TranslationError(BUDGET_EXCEEDED) and is not retried",
+    "job_runner": "token/cost/time/turn budget failures now use code BUDGET_EXCEEDED (retryable=false) instead of INTERNAL_ERROR",
+    "accounting": "PaperBilingualBuilder._translator_usage() now sums prose and caption usage, so Job.cost/token budget sees both backends",
+    "fallback": "BUDGET_EXCEEDED is in NON_FALLBACK_ERROR_CODES; WorkerRuntime stops further builds in the cycle and records tick.budgetExceeded"
+  },
+  "contract": {
+    "canonical_enum_added": "BUDGET_EXCEEDED",
+    "plugin_schema_synced": true,
+    "plugin_types_synced": true,
+    "state_machine_row_added": true,
+    "fixture_added": "fixtures/jobs/budget_exceeded.json",
+    "fixtures_total": 10
+  },
+  "real_gateway_probe": {
+    "model": "ustc/qwen-flash",
+    "chunkSize": 1,
+    "maxTotalTokens": 100,
+    "raised": {
+      "code": "BUDGET_EXCEEDED",
+      "message": "translator token budget exceeded (247 > 100)"
+    },
+    "usage": {
+      "calls": 1,
+      "promptTokens": 177,
+      "completionTokens": 70,
+      "totalTokens": 247,
+      "seconds": 2.35,
+      "joinedBlocks": 0
+    },
+    "note": "the second paragraph was never requested; the key exists only in the process environment"
+  },
+  "tests": {
+    "http_translator": "17/17 OK (zero budget stops before HTTP, crossing budget stops after one response, 422 budget maps without retry, env limit parsed)",
+    "budget": "20/20 OK (all four budget failures assert BUDGET_EXCEEDED)",
+    "pipeline": "18/18 OK (ErrorInfo accepts BUDGET_EXCEEDED; translation budget failure is non-retryable)",
+    "worker_full": "270/270 OK",
+    "plugin": "125/125 pass",
+    "fixtures": "10/10 PASS"
+  },
+  "files": [
+    "worker/paperloop_worker/http_translator.py",
+    "worker/paperloop_worker/job_runner.py",
+    "worker/paperloop_worker/pipeline.py",
+    "worker/paperloop_worker/paper_bilingual.py",
+    "worker/paperloop_worker/__main__.py",
+    "worker/paperloop_worker/runtime.py",
+    "contracts/v0.1/paperloop.schema.json",
+    "contracts/v0.1/state-machine.md",
+    "plugin/src/contracts/paperloop.schema.json",
+    "plugin/src/contracts/types.ts",
+    "fixtures/jobs/budget_exceeded.json",
+    "worker/tests/test_http_translator.py",
+    "worker/tests/test_budget.py",
+    "worker/tests/test_pipeline.py",
+    "worker/tests/test_paper_bilingual.py"
+  ],
+  "noSecrets": true,
+  "promotion": {
+    "promotedTo": "integration/evidence/m2-budget-guard.json",
+    "promotedAt": "2026-12-15",
+    "approvedByUser": true,
+    "sourceScratch": "worker\\validation\\m2-auto-select\\budget-evidence.json"
+  }
+}

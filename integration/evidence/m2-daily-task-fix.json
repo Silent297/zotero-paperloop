@@ -1,0 +1,81 @@
+{
+  "task": "T0285 PaperLoopDaily failed to launch isolated Zotero; fix Start-Process quoting and verify",
+  "generatedAt": "2026-12-15T09:08:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "scheduledTask": {
+    "name": "PaperLoopDaily",
+    "action": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"...\\integration\\paperloop_daily.ps1\"",
+    "trigger": "daily 09:00 Asia/Shanghai (StartBoundary 2026-12-14T09:00:00+08:00), unchanged",
+    "nextRun": "2026-12-16T09:00:00+08:00",
+    "taskDefinitionChanged": false,
+    "deleted": false
+  },
+  "failureAt0900": {
+    "lastRunTime": "2026-12-15T09:00:01+08:00",
+    "lastTaskResult": 1,
+    "zoteroProcesses": 0,
+    "productionRuntimeLogChanged": false,
+    "symptom": "Wait-LocalApi timed out after 90s because the child launch script never started Zotero"
+  },
+  "rootCause": {
+    "file": "integration/paperloop_daily.ps1",
+    "detail": "Start-Process -ArgumentList joins entries with spaces and does not quote them; project path contains spaces, so '-File <path>' was split at the first space and the launch script never ran",
+    "whyUntestedBefore": "the first T0281 real cycle reused an already-running Zotero instance, so the Start-Process branch was not exercised"
+  },
+  "fix": {
+    "change": "$launcher = Join-Path $PSScriptRoot 'launch_isolated_zotero.ps1'; $launcherArg = '\"' + $launcher + '\"'; Start-Process ... '-File', $launcherArg ...",
+    "encoding": "UTF-8 with BOM preserved (PS 5.1 must read the Chinese gateway literal correctly)",
+    "gatewayLiteralIntact": true,
+    "powershellParse": "ok",
+    "files": [
+      "integration/paperloop_daily.ps1"
+    ]
+  },
+  "verification": {
+    "method": "Start-ScheduledTask -TaskName PaperLoopDaily (the registered task, not a hand-built command)",
+    "lastRunTime": "2026-12-15T09:06:45+08:00",
+    "lastTaskResult": 0,
+    "taskStateAfter": "Ready",
+    "zoteroProcessesDuringRun": 3,
+    "productionRuntimeLog": {
+      "event": "start/tick/stop",
+      "localDate": "2026-12-15",
+      "createdIssues": [
+        "issue-2026-12-15-live-demo-35813caa"
+      ],
+      "candidates": 0,
+      "explanation": "the sandbox arXiv mirror has no submissions after 2026-12-10, so an empty issue is the correct digest"
+    },
+    "schedulerState": {
+      "lastTickLocalDate": "2026-12-15",
+      "lastTickAt": "2026-12-15T01:06:49.204564+00:00",
+      "lastIssueIdsHas20261215": true
+    },
+    "cleanup": {
+      "isolatedZoteroStopped": true,
+      "zoteroProcessesAfterStop": 0,
+      "pluginPrefs": {
+        "autoWrite": true,
+        "bridge.root": "integration/zotero-m1/data/paperloop/bridge",
+        "gate.enabled": false,
+        "reader.real": true
+      }
+    }
+  },
+  "safety": {
+    "defaultLibrary": {
+      "bytes": 42762240,
+      "mtimeUtc": "2026-12-14T01:43:53Z",
+      "walBytes": 0,
+      "connected": false
+    },
+    "noSecrets": true,
+    "evidenceLocation": "integration/evidence/m2-daily-task-fix.json (promoted 2026-12-15 with user approval)"
+  },
+  "promotion": {
+    "promotedTo": "integration/evidence/m2-daily-task-fix.json",
+    "promotedAt": "2026-12-15",
+    "approvedByUser": true,
+    "sourceScratch": "worker\\validation\\m2-auto-select\\daily-task-fix-evidence.json"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "task": "T0286 build-failure fallback, next-paper selection and notification",
+  "generatedAt": "2026-12-15T09:40:00+08:00",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "policy": {
+    "trigger": "a build leaves the Job in state=failed after the Worker's build callback",
+    "fallback": "when auto-select is enabled, choose the next profile-gated candidate from the same issue (the failed candidate already has a Job so it is skipped); submit select.submit with the existing auto:{issue}:{candidate} idempotency key and build the new Job in the same cycle",
+    "limit": "serve --fallback-max (default 1; 0 disables); each failure can use at most that many fallbacks; total build attempts per cycle <= max-builds + fallbacks",
+    "no_fallback_codes": [
+      "ENV_DEPENDENCY_MISSING",
+      "CONTRACT_MISMATCH",
+      "BUDGET_EXCEEDED",
+      "CANCELLED"
+    ],
+    "budget_stop": "a BUDGET_EXCEEDED failure stops further builds in the cycle and records tick.budgetExceeded",
+    "degrade_rule": "degraded artifacts are still never marked ready; the Job stays failed with its stable error code"
+  },
+  "notification": {
+    "event": "ledger.emit('job.failed', {jobId, candidateId, issueId, code, message, retryable, stage, fallbackCandidateId})",
+    "runtime": "tick.buildFailures / tick.fallbacks / tick.budgetExceeded are written to runtime.log and runtime-status.json",
+    "plugin": "WorkbenchController.refresh shows an error notice when a Job newly enters state=failed; the Job card already shows the error code, stage and retry hint"
+  },
+  "files": [
+    "worker/paperloop_worker/auto_select.py",
+    "worker/paperloop_worker/runtime.py",
+    "worker/paperloop_worker/__main__.py",
+    "plugin/src/ui/controller.ts",
+    "plugin/src/i18n/zh-CN.ts"
+  ],
+  "tests": {
+    "auto_select": "8/8 OK (adds PlanIssueTests: skips the failed candidate, unknown issue plans nothing)",
+    "runtime": "12/12 OK (adds fallback success and non-fallback environment failure)",
+    "plugin": "125/125 pass (adds failed-job notice)",
+    "worker_full": "270/270 OK",
+    "fixtures": "10/10 PASS"
+  },
+  "checks": {
+    "fallback_select_receives_issue": true,
+    "failed_job_event_emitted": true,
+    "no_fallback_codes_tested": [
+      "ENV_DEPENDENCY_MISSING"
+    ],
+    "idempotency_replay": "select.submit uses the existing per-issue/per-candidate key; a replayed primary selection is untouched"
+  },
+  "noSecrets": true,
+  "promotion": {
+    "promotedTo": "integration/evidence/m2-build-fallback.json",
+    "promotedAt": "2026-12-15",
+    "approvedByUser": true,
+    "sourceScratch": "worker\\validation\\m2-auto-select\\fallback-evidence.json"
+  }
+}

@@ -1,0 +1,295 @@
+{
+  "task": "T0284 auto-selected full chain on the scratch ledger: auto-select -> build -> plugin write -> plugin open",
+  "generatedAt": "2026-12-15T09:05:39+0800",
+  "operator": "dsh:lead (main agent, serial, no subagents)",
+  "boundary": {
+    "scratchLedger": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-auto-select\\ledger.sqlite3",
+    "scratchBridge": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-auto-select\\bridge",
+    "isolatedLibrary": "integration/zotero-m1/data (Server-ID GQ8niRhtqV07)",
+    "defaultLibrary": "metadata only; never connected",
+    "evidenceLocation": "integration/evidence/m2-auto-select-full-chain.json (promoted 2026-12-15 with user approval)"
+  },
+  "selection": {
+    "issueId": "issue-2026-12-10-live-demo-68ca9bde",
+    "localDate": "2026-12-10",
+    "candidates": 200,
+    "candidateId": "arxiv:2612.16566",
+    "title": "PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery",
+    "score": {
+      "computedAt": "2026-12-10T01:00:00+00:00",
+      "dimensions": {
+        "application": 10,
+        "archive": 10,
+        "method": 0,
+        "network": 0,
+        "source": 15,
+        "topic": 28
+      },
+      "gatePassed": true,
+      "gateReason": null,
+      "grade": "C",
+      "scorerVersion": "keyword-profile-v1",
+      "total": 63,
+      "weights": {
+        "application": 10,
+        "archive": 10,
+        "method": 20,
+        "network": 10,
+        "source": 15,
+        "topic": 35
+      }
+    },
+    "jobId": "job-df463c6f0899403b97b89d5d5d0ab8a1",
+    "idempotencyKey": "auto:issue-2026-12-10-live-demo-68ca9bde:arxiv:2612.16566"
+  },
+  "firstAttempt": {
+    "state": "failed",
+    "error": {
+      "code": "VERIFY_COUNTS_FAILED",
+      "retryable": true
+    },
+    "rootCause": "single-file root layout: root main.tex was excluded from prose translation, and _verify turned the root subdir '' into 'sections'",
+    "fix": [
+      "paper_bilingual._translate_sections includes root-level *.tex (including main.tex)",
+      "paper_bilingual._verify keeps the root layout '' and only falls back to 'sections' for None",
+      "root-layout English check compares a view with the generated BILINGUAL PATCH preamble removed"
+    ],
+    "regressionTest": "worker/tests/test_paper_bilingual.py::test_single_file_root_layout_translates_main_and_passes_checkers"
+  },
+  "build": {
+    "attempt": 2,
+    "state": "ready",
+    "status": "built",
+    "pages": {
+      "original": 37,
+      "bilingual": 47
+    },
+    "jobCost": {
+      "tokens": 97079,
+      "turns": 4
+    },
+    "artifacts": [
+      {
+        "role": "original_pdf",
+        "status": "ready",
+        "bytes": 10572438,
+        "sha256": "c2923c468cb3b84cb57f5405a8bdb4dc627a6363a25b1f29a020ae2d824ae6a2",
+        "pages": {
+          "bilingual": null,
+          "original": 37
+        }
+      },
+      {
+        "role": "bilingual_pdf",
+        "status": "ready",
+        "bytes": 11587435,
+        "sha256": "a389407d8978ea8b3b8cc6a0eae17c376229f6ce41e02d40cb9e57e655e3034d",
+        "pages": {
+          "bilingual": 47,
+          "original": null
+        }
+      }
+    ],
+    "prose": {
+      "file": "main.tex",
+      "runs": 146,
+      "translated": 145,
+      "skippedRuns": 1,
+      "translationCache": "miss",
+      "calls": 146,
+      "completionTokens": 50395,
+      "promptTokens": 46684,
+      "seconds": 1059.79,
+      "totalTokens": 97079
+    },
+    "captions": {
+      "cache": {
+        "hit": 1,
+        "miss": 0
+      },
+      "insertable": 30,
+      "inserted": 30,
+      "provided": 30,
+      "required": 30,
+      "translated": true,
+      "unsupported": []
+    },
+    "counts": true,
+    "englishIntact": true,
+    "gateway": {
+      "model": "ustc/qwen-flash",
+      "chunkSize": 1
+    }
+  },
+  "write": {
+    "path": "plugin auto-write inside isolated Zotero (paperloop.autoWrite=true)",
+    "jobStateAfterPoll": "ready",
+    "parent": {
+      "itemId": 17,
+      "itemKey": "HMRHP4LF",
+      "itemType": "preprint",
+      "title": "PhysCoder: Monocular Video-to-Simulation via Agentic Algorithm Discovery"
+    },
+    "libraryItems": [
+      {
+        "itemId": 17,
+        "itemKey": "HMRHP4LF",
+        "itemType": "preprint"
+      },
+      {
+        "itemId": 18,
+        "itemKey": "EVF2KJVG",
+        "itemType": "attachment"
+      },
+      {
+        "itemId": 19,
+        "itemKey": "ICNSCQAF",
+        "itemType": "attachment"
+      },
+      {
+        "itemId": 20,
+        "itemKey": "RUDF9CSN",
+        "itemType": "note"
+      }
+    ],
+    "attachments": [
+      {
+        "itemId": 18,
+        "itemKey": "EVF2KJVG",
+        "parentItemId": 17,
+        "contentType": "application/pdf",
+        "path": "storage:main.pdf"
+      },
+      {
+        "itemId": 19,
+        "itemKey": "ICNSCQAF",
+        "parentItemId": 17,
+        "contentType": "application/pdf",
+        "path": "storage:main.pdf"
+      }
+    ],
+    "pluginLogExcerpt": [
+      "2026-12-15T01:03:05.074Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: ignored field publicationTitle: Error: 'publicationTitle' is not a valid field for type 'preprint'",
+      "2026-12-15T01:03:05.075Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: saving item",
+      "2026-12-15T01:03:05.180Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: saved item HMRHP4LF",
+      "2026-12-15T01:03:05.180Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: importing original_pdf C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-auto-select\\build\\arxiv2612-auto-arxiv_2612.16566\\src\\main.pdf",
+      "2026-12-15T01:03:06.031Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: imported original_pdf -> EVF2KJVG",
+      "2026-12-15T01:03:06.031Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: importing bilingual_pdf C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-auto-select\\build\\arxiv2612-auto-arxiv_2612.16566\\build\\main.pdf",
+      "2026-12-15T01:03:06.855Z auto-writer: job-df463c6f0899403b97b89d5d5d0ab8a1: imported bilingual_pdf -> ICNSCQAF",
+      "2026-12-15T01:03:06.909Z auto-writer: wrote job-df463c6f0899403b97b89d5d5d0ab8a1 as HMRHP4LF"
+    ]
+  },
+  "open": {
+    "bridgeKind": "file",
+    "jobFound": true,
+    "jobState": "ready",
+    "reads": {
+      "original_pdf": {
+        "settled": "ok",
+        "openedKeys": [
+          "job-df463c6f0899403b97b89d5d5d0ab8a1:original_pdf:18"
+        ],
+        "notice": {
+          "kind": "info",
+          "text": "已打开附件 18"
+        }
+      },
+      "bilingual_pdf": {
+        "settled": "ok",
+        "openedKeys": [
+          "job-df463c6f0899403b97b89d5d5d0ab8a1:bilingual_pdf:19"
+        ],
+        "notice": {
+          "kind": "info",
+          "text": "已打开附件 19"
+        }
+      }
+    },
+    "readback": {
+      "parentKey": "HMRHP4LF",
+      "children": 3,
+      "childTypes": [
+        "attachment",
+        "note"
+      ],
+      "attachmentKeys": [
+        "EVF2KJVG",
+        "ICNSCQAF",
+        "RUDF9CSN"
+      ]
+    },
+    "gateArtifacts": [
+      {
+        "role": "original_pdf",
+        "status": "ready",
+        "attachmentId": 18,
+        "attachmentKey": "EVF2KJVG",
+        "pathRef": "src/main.pdf"
+      },
+      {
+        "role": "bilingual_pdf",
+        "status": "ready",
+        "attachmentId": 19,
+        "attachmentKey": "ICNSCQAF",
+        "pathRef": "build/main.pdf"
+      }
+    ],
+    "readerTabs": [],
+    "gateReport": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\worker\\validation\\m2-auto-select\\gate-report.json"
+  },
+  "defaultLibrary": {
+    "path": "C:\\Users\\35150\\Zotero\\zotero.sqlite",
+    "bytes": 42762240,
+    "mtimeUtc": "2026-12-14T01:43:53Z",
+    "walBytes": 0,
+    "walMtimeUtc": "2026-12-14T01:43:53Z"
+  },
+  "isolation": {
+    "serverIdentity": {
+      "server_id": "GQ8niRhtqV07",
+      "api_version": "3",
+      "schema_version": "44",
+      "status": 200
+    },
+    "prefsRestored": {
+      "autoWrite": true,
+      "bridge.root": "C:\\Users\\35150\\Desktop\\Agentic Coding\\zotero-daily-paper\\integration\\zotero-m1\\data\\paperloop\\bridge",
+      "gate.enabled": false,
+      "gate.jobId": "job-01c584d7cefc44f091875fe53551a278",
+      "reader.real": true
+    }
+  },
+  "tests": {
+    "worker": "259/259 OK",
+    "fixtures": "9/9 PASS",
+    "plugin": "124/124 pass"
+  },
+  "scheduledTaskObservation": {
+    "task": "PaperLoopDaily",
+    "lastRunTime": "2026-12-15T09:00:01+08:00",
+    "lastTaskResult": 1,
+    "nextRun": "2026-12-16T09:00:00+08:00",
+    "zoteroProcessesDuringRun": 0,
+    "productionRuntimeLogChanged": false,
+    "suspectedCause": "paperloop_daily.ps1 passes the launch script path with spaces to Start-Process without quoting; fix tracked separately as T0285"
+  },
+  "findings": [
+    "Single-file root-layout papers (root main.tex) hit two defects: prose skipped and verifier pointed at a nonexistent sections/ dir; fixed and covered by a regression test.",
+    "The retry reused all 30 caption translations from the on-disk cache; only the 146 prose calls (97,079 tokens, 1059.79 s) were paid in attempt 2.",
+    "Plugin auto-write created a preprint item with two PDFs + note and Worker marked the Job ready; the gate probe opened both PDFs by attachmentId.",
+    "The 09:00 scheduled task ran and failed with exit 1 because the isolated Zotero launch did not happen; production state is unchanged."
+  ],
+  "limitations": [
+    "The scratch ledger Job was selected by T0282; this run proves build -> write -> open on that Job, not a brand-new selection in production.",
+    "Reader tab probing still returns [] on Zotero 10 (known); the proof is the opened attachment ids.",
+    "Evidence promoted to integration/evidence/m2-auto-select-full-chain.json on 2026-12-15 with user approval."
+  ],
+  "noSecrets": true,
+  "noDefaultLibraryConnection": true,
+  "promotion": {
+    "promotedTo": "integration/evidence/m2-auto-select-full-chain.json",
+    "promotedAt": "2026-12-15",
+    "approvedByUser": true,
+    "sourceScratch": "worker\\validation\\m2-auto-select\\chain-evidence.json"
+  }
+}

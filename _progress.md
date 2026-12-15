@@ -1,6 +1,6 @@
 # zotero-daily-paper · 断点
 
-> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 09:10 by dsh:lead（T0264–T0285） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283 · T0284 · T0285
+> 项目：`zotero-daily-paper` ｜ 更新：2026-12-15 09:50 by dsh:lead（T0264–T0289） ｜ 台账：T0247 · T0248 · T0249 · T0250 · T0251 · T0252 · T0253 · T0254 · T0255 · T0260 · T0261 · T0262 · T0263 · T0264 · T0265 · T0266 · T0267 · T0268 · T0269 · T0270 · T0271 · T0272 · T0273 · T0275 · T0276 · T0277 · T0278 · T0279 · T0280 · T0281 · T0282 · T0283 · T0284 · T0285 · T0286 · T0287 · T0288 · T0289
 
 ## 目标
 
@@ -222,7 +222,34 @@
 - [x] 修复 `paperloop_daily.ps1` 的 `Start-Process` 路径引号（`$launcherArg = '"' + $launcher + '"'`），保留 UTF-8 BOM 并通过 PowerShell 解析 — 2026-12-15 by dsh:lead → `integration/paperloop_daily.ps1`
 - [x] 实际触发注册任务 `PaperLoopDaily` 验证：LastRunTime 2026-12-15 09:06:45、LastTaskResult **0**、Zotero 3 进程启动、生产 `localDate=2026-12-15` 建出 issue `issue-2026-12-15-live-demo-35813caa`（0 候选，镜像无数据）、下次运行 2026-12-16 09:00；任务定义未改未删；随后停止隔离 Zotero、默认库未变 — 2026-12-15 by dsh:lead → scratch `daily-task-fix-evidence.json`
 
+## 构建失败换下一篇与通知（T0286）
+
+- [x] 自动选题新增 `plan_issue`：同一 issue 内跳过已有 Job 的候选（含失败候选），按画像 gate/分数选下一篇 — 2026-12-15 by dsh:lead → `worker/paperloop_worker/auto_select.py`
+- [x] runtime 构建失败处理：记录 `buildFailures`，对论文级失败自动提交 `select.submit` 并在同轮构建下一篇（`--fallback-max` 默认 1；`ENV_DEPENDENCY_MISSING`/`CONTRACT_MISMATCH`/`BUDGET_EXCEEDED`/`CANCELLED` 不换篇）；`BUDGET_EXCEEDED` 停止本轮后续构建；发出 `job.failed` 事件（含 `fallbackCandidateId`）；tick 写入 `fallbacks`/`budgetExceeded` — 2026-12-15 by dsh:lead → `worker/paperloop_worker/runtime.py`、`__main__.py`
+- [x] 插件通知：新进入 `failed` 的 Job 在 Workbench refresh 时提示 `job.failedNotice` 错误；任务卡继续显示错误码/阶段/是否可重试 — 2026-12-15 by dsh:lead → `plugin/src/ui/controller.ts`、`plugin/src/i18n/zh-CN.ts`
+- [x] 测试：Worker 270/270、插件 125/125、fixtures 10/10；证据 `worker/validation/m2-auto-select/fallback-evidence.json` — 2026-12-15 by dsh:lead
+
+## 网关预算护栏（T0287）
+
+- [x] translator 预算上限：`max_total_tokens`（env `PAPERLOOP_TRANSLATOR_MAX_TOKENS`），请求前/响应后检查，超限抛 `BUDGET_EXCEEDED`；HTTP 402/422 budget 映射为 `BUDGET_EXCEEDED` 不重试 — 2026-12-15 by dsh:lead → `worker/paperloop_worker/http_translator.py`
+- [x] `serve --max-build-tokens`（默认 200000）同时约束 JobRunner 与 translator；JobRunner 的 token/cost/time/turn 预算失败改用 `BUDGET_EXCEEDED`；正文+标题 usage 合并计入 `Job.cost` — 2026-12-15 by dsh:lead → `__main__.py`、`job_runner.py`、`paper_bilingual.py`
+- [x] 契约加入 `BUDGET_EXCEEDED`（canonical + plugin schema + types.ts + state-machine），新增 fixture `jobs/budget_exceeded.json`；真实网关小预算实测 1 次请求 247 tokens 触发 `BUDGET_EXCEEDED`，第二段未请求 — 2026-12-15 by dsh:lead → `budget-evidence.json`
+
+## 契约、验收与交接文档刷新（T0288）
+
+- [x] 契约新增 `BUDGET_EXCEEDED`（canonical/plugin schema/types.ts/state-machine），补租约丢失与 `stale` 说明；新增 `jobs/budget_exceeded.json`，插件 fixture 副本与校验器同步（10/10） — 2026-12-15 by dsh:lead → `contracts/v0.1/`、`fixtures/`、`plugin/src/fixtures/`
+- [x] `M2_FINAL_ACCEPTANCE.md` §3 测试数刷新为 Worker 270/270、fixtures 10/10、插件 125/125；§5 更新错误码/多源/Zotero ID/单文件结构；新增 §8 T0284–T0289 结果表 — 2026-12-15 by dsh:lead → `integration/M2_FINAL_ACCEPTANCE.md`
+- [x] `README.md` 与 `docs/HANDOFF_M2.md` 刷新当前状态、测试数、XPI `4450bb7d…`、每日任务实跑结果、新入口（`--fallback-max`/`--max-build-tokens`/`plan_issue`）、新坑与当前剩余 — 2026-12-15 by dsh:lead
+- [x] 重建插件 XPI（SHA-256 `4450bb7d476a0d56c2e164009f63ff1d0dac8a4ec3e9fa3e718582014b08e731`）并安装到隔离 profile，两者哈希一致；插件 125/125 — 2026-12-15 by dsh:lead → `plugin/dist/paperloop-0.0.0.xpi`
+
+## 证据提升（T0289）
+
+- [x] 用户确认“全部”后，将 T0284–T0287 证据提升到 `integration/evidence/`：`m2-auto-select-full-chain.json`、`m2-daily-task-fix.json`、`m2-build-fallback.json`、`m2-budget-guard.json`；更新 `integration/evidence/README.md`（目录 80 个文件，索引链接 0 缺失） — 2026-12-15 by dsh:lead
+- [x] 最终复测：Worker 270/270、fixtures 10/10、插件 125/125；默认库 `42,762,240` bytes / mtime `2026-12-14T01:43:53Z` / WAL 0；计划任务 LastRun 2026-12-15 09:06:45、LastTaskResult 0、NextRun 2026-12-16 09:00；Zotero 0 进程 — 2026-12-15 by dsh:lead
+
 ## 下一步
+
+2026-12-15 by dsh:lead — T0286–T0289 完成：构建失败换篇+通知、网关预算护栏（`BUDGET_EXCEEDED`）、契约/验收/交接/README 刷新、证据提升（80 文件）；Worker 270/270、fixtures 10/10、插件 125/125、XPI `4450bb7d…`、`PaperLoopDaily` 已实跑成功。剩余长期项见 `docs/HANDOFF_M2.md` 的「2026-12-15 后续」节。
 
 2026-12-15 by dsh:lead — T0284/T0285 完成后：① 自动选题→构建→写回→打开全链路已在 scratch 实跑通过（Job `job-df463c6f…`，预印本 `HMRHP4LF`，证据留 scratch，待确认是否提升）；② 单文件根目录论文构建缺陷已修复，Worker 259/259；③ 09:00 计划任务启动失败已修复并由注册任务实跑验证，2026-12-15 issue 已建；④ 仍待：任意论文鲁棒性（编译失败/多文件结构）、网关预算护栏、M2 契约与文档刷新、证据提升确认。每日任务定义未改未删。
 
