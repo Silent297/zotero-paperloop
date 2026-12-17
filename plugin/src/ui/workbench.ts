@@ -7,14 +7,16 @@
  */
 
 import cssText from './workbench.css';
-import { t } from '../i18n/zh-CN';
+import { t, tOrRaw } from '../i18n/zh-CN';
 import type { StringKey } from '../i18n/zh-CN';
 import { describeCandidate, describeIssue, describeJob } from '../state/views';
 import type { CandidateView, JobView, OpenTargetView } from '../state/views';
 import { FAKE_SCENARIOS, SCENARIO_IDS } from '../fixtures';
 import type { ScenarioId } from '../fixtures';
 import type { WorkbenchController } from './controller';
+import { sortIssuesByDateDesc } from '../store/workbenchStore';
 import type { WorkbenchState } from '../store/workbenchStore';
+import type { Candidate } from '../contracts/types';
 import type { PdfRole } from '../reader/adapter';
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -71,6 +73,32 @@ function stateTone(state: JobView['state']): 'ok' | 'danger' | 'warn' | 'neutral
     case 'needs_input':
     case 'degraded':
       return 'warn';
+    default:
+      return 'neutral';
+  }
+}
+
+/** The candidate in the shown issue first, then newest issue first; null when unknown. */
+function findCandidate(state: WorkbenchState, candidateId: string): Candidate | null {
+  const byDate = sortIssuesByDateDesc(state.issues);
+  const shown = byDate.find((issue) => issue.issueId === state.selectedIssueId);
+  const ordered = shown ? [shown, ...byDate.filter((issue) => issue !== shown)] : byDate;
+  for (const issue of ordered) {
+    const found = issue.candidates.find((candidate) => candidate.candidateId === candidateId);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The score colour carries the grade: A good, B neutral, C caution, D poor. */
+function scoreTone(grade: string): 'ok' | 'danger' | 'warn' | 'neutral' {
+  switch (grade) {
+    case 'A':
+      return 'ok';
+    case 'C':
+      return 'warn';
+    case 'D':
+      return 'danger';
     default:
       return 'neutral';
   }
@@ -174,11 +202,12 @@ function renderCandidateCard(doc: Document, view: CandidateView, selected: boole
     [
       el(doc, 'span', { class: 'pl-title-text' }, [view.title]),
       el(doc, 'span', { class: 'pl-meta pl-wrap' }, [view.creatorsText]),
+      // Two pills only: the score and the evidence level. TeX availability and the
+      // default "new" state live in the detail panel; a real disposition is plain text.
       el(doc, 'span', { class: 'pl-row' }, [
-        pill(doc, view.scoreTotalText, 'ok'),
+        pill(doc, view.scoreTotalText, scoreTone(view.grade)),
         pill(doc, view.evidenceLabel, 'neutral'),
-        pill(doc, view.texLabel, view.texLabel === t('tex.unknown') ? 'warn' : 'neutral'),
-        pill(doc, view.userStateLabel, 'neutral'),
+        view.userState === 'new' ? null : el(doc, 'span', { class: 'pl-meta' }, [view.userStateLabel]),
       ]),
     ],
   );
@@ -186,9 +215,17 @@ function renderCandidateCard(doc: Document, view: CandidateView, selected: boole
   return button;
 }
 
+/** One issue at a time; history is reachable through the date switcher. */
 function renderCandidates(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
+  const issues = sortIssuesByDateDesc(state.issues);
+  const current = issues.find((issue) => issue.issueId === state.selectedIssueId) ?? issues[0] ?? null;
+  const isNewest = current !== null && current.issueId === issues[0]?.issueId;
+  const heading =
+    current && !isNewest
+      ? t('section.candidates.history', { date: current.localDate })
+      : t('section.candidates');
   const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.candidates') }, [
-    el(doc, 'h2', {}, [t('section.candidates')]),
+    el(doc, 'h2', {}, [heading]),
   ]);
 
   if (state.status === 'contract_mismatch' || state.status === 'unavailable') {
@@ -200,53 +237,71 @@ function renderCandidates(doc: Document, options: MountOptions, state: Workbench
     return panel;
   }
 
-  if (state.issues.length === 0) {
-    panel.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('job.empty')]));
+  if (!current) {
+    panel.appendChild(
+      el(doc, 'div', { class: 'pl-empty' }, [
+        el(doc, 'strong', {}, [t('issue.empty.title')]),
+        el(doc, 'p', {}, [t('issue.empty.body')]),
+      ]),
+    );
     return panel;
   }
 
-  for (const issue of state.issues) {
-    const view = describeIssue(issue);
-    panel.appendChild(el(doc, 'p', { class: 'pl-meta pl-wrap' }, [view.metaText]));
-    if (view.isStale) {
-      panel.appendChild(el(doc, 'div', { class: 'pl-warn-box' }, [t('issue.stale')]));
-    }
-    for (const source of view.degradedSources) {
-      panel.appendChild(
-        el(doc, 'div', { class: 'pl-warn-box' }, [
-          t(source.status === 'failed' ? 'issue.sourceFailed' : 'issue.sourceDegraded', {
-            name: source.name,
-            warnings: source.warnings.join('；') || t('common.none'),
-          }),
-        ]),
-      );
-    }
-    for (const warning of view.warnings) {
-      panel.appendChild(el(doc, 'p', { class: 'pl-meta pl-wrap' }, [t('issue.warning', { text: warning })]));
-    }
-
-    if (issue.candidates.length === 0) {
-      panel.appendChild(
-        el(doc, 'div', { class: 'pl-empty' }, [
-          el(doc, 'strong', {}, [t('issue.empty.title')]),
-          el(doc, 'p', {}, [t('issue.empty.body')]),
-        ]),
-      );
-      continue;
-    }
-
-    const list = el(doc, 'ul', { class: 'pl-list' });
-    for (const candidate of issue.candidates) {
-      const view2 = describeCandidate(candidate);
-      const item = el(doc, 'li', {}, [
-        renderCandidateCard(doc, view2, view2.candidateId === state.selectedCandidateId, () => {
-          options.controller.selectCandidate(view2.candidateId);
-        }),
+  if (issues.length > 1) {
+    const select = el(doc, 'select', { id: 'pl-issue-select', 'aria-label': t('section.issueSwitch') });
+    for (const issue of issues) {
+      const option = el(doc, 'option', { value: issue.issueId }, [
+        t('activity.issue', { date: issue.localDate, count: issue.candidates.length }),
       ]);
-      list.appendChild(item);
+      if (issue.issueId === current.issueId) option.setAttribute('selected', 'selected');
+      select.appendChild(option);
     }
-    panel.appendChild(list);
+    select.addEventListener('change', () => {
+      options.controller.selectIssue((select as HTMLSelectElement).value);
+    });
+    panel.appendChild(el(doc, 'label', { class: 'pl-scenario' }, [t('section.issueSwitch'), select]));
   }
+
+  const view = describeIssue(current);
+  panel.appendChild(el(doc, 'p', { class: 'pl-meta pl-wrap', title: view.metaFullText }, [view.metaText]));
+  if (view.isStale) {
+    panel.appendChild(el(doc, 'div', { class: 'pl-warn-box' }, [t('issue.stale')]));
+  }
+  for (const source of view.degradedSources) {
+    panel.appendChild(
+      el(doc, 'div', { class: 'pl-warn-box' }, [
+        t(source.status === 'failed' ? 'issue.sourceFailed' : 'issue.sourceDegraded', {
+          name: source.name,
+          warnings: source.warnings.join('；') || t('common.none'),
+        }),
+      ]),
+    );
+  }
+  for (const warning of view.warnings) {
+    panel.appendChild(el(doc, 'p', { class: 'pl-meta pl-wrap' }, [t('issue.warning', { text: warning })]));
+  }
+
+  if (current.candidates.length === 0) {
+    panel.appendChild(
+      el(doc, 'div', { class: 'pl-empty' }, [
+        el(doc, 'strong', {}, [t('issue.empty.title')]),
+        el(doc, 'p', {}, [t('issue.empty.body')]),
+      ]),
+    );
+    return panel;
+  }
+
+  const list = el(doc, 'ul', { class: 'pl-list' });
+  for (const candidate of current.candidates) {
+    const candidateView = describeCandidate(candidate);
+    const item = el(doc, 'li', {}, [
+      renderCandidateCard(doc, candidateView, candidateView.candidateId === state.selectedCandidateId, () => {
+        options.controller.selectCandidate(candidateView.candidateId);
+      }),
+    ]);
+    list.appendChild(item);
+  }
+  panel.appendChild(list);
 
   return panel;
 }
@@ -256,12 +311,10 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
     el(doc, 'h2', {}, [t('section.detail')]),
   ]);
 
-  const candidate = state.issues
-    .flatMap((issue) => issue.candidates)
-    .find((entry) => entry.candidateId === state.selectedCandidateId);
+  const candidate = state.selectedCandidateId ? findCandidate(state, state.selectedCandidateId) : null;
 
   if (!candidate) {
-    panel.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('issue.empty.title')]));
+    panel.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('detail.empty')]));
     return panel;
   }
 
@@ -286,10 +339,14 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
 
   const scoreCard = el(doc, 'div', { class: 'pl-card' }, [el(doc, 'strong', {}, [t('candidate.score')])]);
   for (const dimension of view.scoreDimensions) {
+    const ratio = dimension.weight > 0 ? Math.max(0, Math.min(1, dimension.score / dimension.weight)) : 0;
     scoreCard.appendChild(
-      el(doc, 'div', { class: 'pl-row' }, [
-        el(doc, 'span', { class: 'pl-label' }, [dimension.key]),
+      el(doc, 'div', { class: 'pl-row pl-score-row' }, [
+        el(doc, 'span', { class: 'pl-label' }, [t(dimension.labelKey)]),
         el(doc, 'span', { class: 'pl-value' }, [`${dimension.score} / ${dimension.weight}`]),
+        el(doc, 'span', { class: 'pl-meter', 'aria-hidden': 'true' }, [
+          el(doc, 'span', { style: `width:${Math.round(ratio * 100)}%` }),
+        ]),
       ]),
     );
   }
@@ -357,7 +414,9 @@ function disabledReasonText(target: OpenTargetView): string {
     case 'missingInLibrary':
       return t('job.openDisabled.missingInLibrary');
     case 'notReady':
-      return t('job.openDisabled.notReady', { status: target.disabledStatus ?? t('common.unknown') });
+      return t('job.openDisabled.notReady', {
+        status: target.disabledStatus ? tOrRaw('artifactStatus.', target.disabledStatus) : t('common.unknown'),
+      });
     default:
       return t('job.openDisabled.missing');
   }
@@ -384,24 +443,110 @@ function renderOpenButton(
   button.addEventListener('click', () => {
     void options.controller.openPdf(jobId, target.role as PdfRole);
   });
-  const wrapper = el(doc, 'div', { class: 'pl-row' }, [button]);
-  if (!target.enabled) {
-    wrapper.appendChild(el(doc, 'span', { class: 'pl-meta pl-wrap' }, [disabledReasonText(target)]));
-  }
-  return wrapper;
+  // The reason sits under the button so a disabled pair keeps the same geometry.
+  return el(doc, 'div', { class: 'pl-open' }, [
+    button,
+    target.enabled ? null : el(doc, 'span', { class: 'pl-meta pl-wrap' }, [disabledReasonText(target)]),
+  ]);
 }
 
+/** Explicit 1/5 rating; the pressed state is the local echo of what was submitted. */
+function renderRating(doc: Document, options: MountOptions, state: WorkbenchState, jobId: string): HTMLElement {
+  const current = state.ratings[jobId] ?? null;
+  const button = (labelKey: StringKey, value: 1 | 5): HTMLElement => {
+    const node = el(
+      doc,
+      'button',
+      {
+        class: 'pl-button pl-button--compact',
+        type: 'button',
+        'aria-pressed': current === value ? 'true' : 'false',
+        title: t(labelKey),
+      },
+      [t(labelKey)],
+    );
+    node.addEventListener('click', () => {
+      void options.controller.rateJob(jobId, value);
+    });
+    return node;
+  };
+  return el(doc, 'div', { class: 'pl-rating', role: 'group', 'aria-label': t('job.ratingGroup') }, [
+    button('job.ratingHelpful', 5),
+    button('job.ratingNotHelpful', 1),
+  ]);
+}
+
+/** Everything a reader never needs by default: ids, attachment numbers, raw evidence. */
+function renderJobDiagnostics(doc: Document, view: JobView): HTMLElement {
+  const body: Child[] = [
+    row(doc, 'job.diagnostics.jobId', view.jobId),
+    row(doc, 'job.diagnostics.candidateId', view.candidateId),
+    row(doc, 'job.diagnostics.correlationId', view.errorCorrelationId ?? t('common.none')),
+  ];
+  if (view.artifacts.length > 0) {
+    const list = el(doc, 'ul', { class: 'pl-list' });
+    for (const artifact of view.artifacts) {
+      list.appendChild(
+        el(doc, 'li', { class: 'pl-wrap' }, [
+          artifact.text,
+          artifact.qualitySummary
+            ? el(doc, 'div', { class: 'pl-meta pl-wrap' }, [
+                `${t('job.diagnostics.qualitySummary')}：${artifact.qualitySummary}`,
+              ])
+            : null,
+          artifact.qualityText
+            ? el(doc, 'div', { class: 'pl-raw' }, [`${t('job.diagnostics.qualityRaw')}：${artifact.qualityText}`])
+            : null,
+        ]),
+      );
+    }
+    body.push(el(doc, 'div', { class: 'pl-meta' }, [t('job.diagnostics.artifacts')]), list);
+  }
+  return el(doc, 'details', { class: 'pl-details' }, [
+    el(doc, 'summary', {}, [t('job.diagnostics')]),
+    el(doc, 'div', { class: 'pl-details-body' }, body),
+  ]);
+}
+
+/**
+ * Default view: paper title, state, progress, the two open buttons.
+ * Everything else (attempt, artifacts, ids, raw evidence) is one disclosure away.
+ */
 function renderJobCard(doc: Document, options: MountOptions, state: WorkbenchState, view: JobView): HTMLElement {
-  const card = el(doc, 'div', { class: 'pl-card', 'data-job-id': view.jobId });
+  const card = el(doc, 'div', { class: 'pl-card pl-job', 'data-job-id': view.jobId });
+  const title = findCandidate(state, view.candidateId)?.title ?? view.candidateId;
   card.appendChild(
-    el(doc, 'div', { class: 'pl-row' }, [
-      el(doc, 'strong', { class: 'pl-wrap' }, [t('job.id', { jobId: view.jobId })]),
-      pill(doc, view.stateLabel, stateTone(view.state)),
-      pill(doc, view.stageLabel, 'neutral'),
-      pill(doc, view.kindLabel, 'neutral'),
+    el(doc, 'div', { class: 'pl-job-head' }, [
+      el(doc, 'div', { class: 'pl-title-text pl-wrap', title }, [title]),
+      renderRating(doc, options, state, view.jobId),
     ]),
   );
-  card.appendChild(el(doc, 'div', { class: 'pl-meta' }, [view.attemptText]));
+
+  const opened = state.openedKeys.some((key) => key.startsWith(`${view.jobId}:`));
+  card.appendChild(
+    el(doc, 'div', { class: 'pl-row pl-job-status' }, [
+      pill(doc, view.stateLabel, stateTone(view.state)),
+      view.isActive && view.stageLabel !== view.stateLabel
+        ? el(doc, 'span', { class: 'pl-meta' }, [view.stageLabel])
+        : null,
+      el(doc, 'span', { class: 'pl-meta' }, [view.kindLabel]),
+      view.attempt > 1 ? el(doc, 'span', { class: 'pl-meta' }, [view.attemptText]) : null,
+      el(doc, 'span', { class: 'pl-meta' }, [t(opened ? 'readState.opened' : 'readState.unread')]),
+    ]),
+  );
+
+  card.appendChild(el(doc, 'div', { class: 'pl-meta pl-wrap' }, [view.progressText]));
+  if (view.percent !== null) {
+    const bar = el(doc, 'div', {
+      class: 'pl-progress',
+      role: 'progressbar',
+      'aria-valuenow': String(view.percent),
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+    });
+    bar.appendChild(el(doc, 'span', { style: `width:${view.percent}%` }));
+    card.appendChild(bar);
+  }
 
   if (view.contractViolation) {
     card.appendChild(
@@ -411,25 +556,15 @@ function renderJobCard(doc: Document, options: MountOptions, state: WorkbenchSta
     );
   }
 
-  card.appendChild(el(doc, 'div', { class: 'pl-meta pl-wrap' }, [view.progressText]));
-  if (view.percent !== null) {
-    const bar = el(doc, 'div', { class: 'pl-progress', role: 'progressbar', 'aria-valuenow': String(view.percent) });
-    const fill = el(doc, 'span', { style: `width:${view.percent}%` });
-    bar.appendChild(fill);
-    card.appendChild(bar);
-  }
-
   if (view.errorCode) {
     card.appendChild(
       el(doc, 'div', { class: 'pl-error-box' }, [
         el(doc, 'strong', {}, [`${t('job.errorTitle')}：${view.errorCode}`]),
         el(doc, 'div', {}, [view.errorMessage ?? '']),
         el(doc, 'div', { class: 'pl-meta' }, [
-          t('job.errorStage', { stage: view.errorStage ?? t('common.unknown') }),
+          t('job.errorStage', { stage: view.errorStageLabel ?? t('common.unknown') }),
           ' · ',
           t(view.errorRetryable ? 'job.errorRetryable' : 'job.errorNotRetryable'),
-          ' · ',
-          t('job.errorCorrelation', { correlationId: view.errorCorrelationId ?? t('common.unknown') }),
         ]),
       ]),
     );
@@ -441,49 +576,32 @@ function renderJobCard(doc: Document, options: MountOptions, state: WorkbenchSta
     );
   }
 
-  if (view.artifacts.length > 0) {
-    const list = el(doc, 'ul', { class: 'pl-list' });
-    for (const artifact of view.artifacts) {
-      list.appendChild(
-        el(doc, 'li', { class: 'pl-wrap' }, [
-          artifact.text,
-          artifact.qualityText ? el(doc, 'div', { class: 'pl-meta pl-wrap' }, [t('job.quality', { text: artifact.qualityText })]) : null,
-        ]),
-      );
-    }
-    card.appendChild(list);
+  const actions = el(doc, 'div', { class: 'pl-actions pl-actions--pair' });
+  for (const target of [view.openOriginal, view.openBilingual]) {
+    // A role this job never produces gets no button at all.
+    if (target.disabledReason === 'noArtifact') continue;
+    actions.appendChild(renderOpenButton(doc, options, view.jobId, target));
   }
+  if (actions.childNodes.length > 0) card.appendChild(actions);
 
-  const openedOriginal = state.openedKeys.some((key) => key.startsWith(`${view.jobId}:original_pdf:`));
-  const openedBilingual = state.openedKeys.some((key) => key.startsWith(`${view.jobId}:bilingual_pdf:`));
-  card.appendChild(
-    el(doc, 'div', { class: 'pl-actions' }, [
-      renderOpenButton(doc, options, view.jobId, view.openOriginal),
-      renderOpenButton(doc, options, view.jobId, view.openBilingual),
-    ]),
-  );
-  const rating = (labelKey: StringKey, value: 1 | 5): HTMLElement => {
-    const button = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t(labelKey)]);
-    button.addEventListener('click', () => {
-      void options.controller.rateJob(view.jobId, value);
-    });
-    return button;
-  };
-  card.appendChild(
-    el(doc, 'div', { class: 'pl-actions' }, [
-      rating('job.ratingHelpful', 5),
-      rating('job.ratingNotHelpful', 1),
-    ]),
-  );
-  card.appendChild(
-    el(doc, 'div', { class: 'pl-meta' }, [
-      t('job.readState', {
-        state: t(openedOriginal || openedBilingual ? 'readState.opened' : 'readState.unread'),
-      }),
-    ]),
-  );
-
+  card.appendChild(renderJobDiagnostics(doc, view));
   return card;
+}
+
+/** Reading-queue rows show the paper title; the raw kind/id stays in the tooltip. */
+function readingItemLabel(state: WorkbenchState, item: { targetKind: string; targetId: string }): string {
+  if (item.targetKind === 'candidate') {
+    const candidate = findCandidate(state, item.targetId);
+    if (candidate) return candidate.title;
+  } else if (item.targetKind === 'job') {
+    const job = state.jobs.find((entry) => entry.jobId === item.targetId);
+    const candidate = job ? findCandidate(state, job.candidateId) : null;
+    if (candidate) return candidate.title;
+  } else if (item.targetKind === 'issue') {
+    const issue = state.issues.find((entry) => entry.issueId === item.targetId);
+    if (issue) return t('activity.issue', { date: issue.localDate, count: issue.candidates.length });
+  }
+  return t('activity.readingItem', { kind: tOrRaw('targetKind.', item.targetKind), id: item.targetId });
 }
 
 function renderActivity(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
@@ -515,15 +633,15 @@ function renderActivity(doc: Document, options: MountOptions, state: WorkbenchSt
     reading.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
   } else {
     for (const item of items) {
-      const remove = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t('activity.remove')]);
+      const remove = el(doc, 'button', { class: 'pl-button pl-button--compact', type: 'button' }, [t('activity.remove')]);
       remove.addEventListener('click', () => {
         void options.controller.dequeueReading(
           item.targetKind as 'candidate' | 'item' | 'job' | 'issue', item.targetId);
       });
       reading.appendChild(
         el(doc, 'div', { class: 'pl-row' }, [
-          el(doc, 'span', { class: 'pl-value' }, [
-            t('activity.readingItem', { kind: item.targetKind, id: item.targetId }),
+          el(doc, 'span', { class: 'pl-value pl-wrap', title: `${item.targetKind} ${item.targetId}` }, [
+            readingItemLabel(state, item),
           ]),
           item.note ? el(doc, 'span', { class: 'pl-meta' }, [t('activity.note', { note: item.note })]) : null,
           remove,

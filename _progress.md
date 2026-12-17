@@ -252,7 +252,24 @@
 - [x] 添加 GitHub 远程 `Silent297/zotero-paperloop`（fetch 用用户给出的 HTTPS URL；本机 HTTPS 被重置，push URL 用 SSH 443，经 `ssh.github.com:443` 已验证身份 Silent297）；推送 `main` 至 `c7e4fb9`，远端 `refs/heads/main` 与 API 核对一致 — 2026-12-15 by dsh:lead
 - [x] 推送前核对：工作区干净（271 个跟踪文件）、`网关.txt`/隔离 profile/data/validation/dist 均被忽略、凭据模式扫描 0 命中；仓库为 public，证据 JSON 含本地绝对路径但无密钥 — 2026-12-15 by dsh:lead
 
+## 工作台界面整洁化计划（T0313）
+
+- [x] 前端走查（源码 + 真实 Zotero 截图 + 无头渲染度量）并成文改进计划：批次 A 布局与正确性、批次 B 信息层级与降噪、批次 C 交互与反馈、批次 D 收尾；含验收口径、风险与 5 项待确认 — 2026-12-17 by dsh:lead → `docs/UI_IMPROVEMENT_PLAN.md`
+- [x] 用户确认：批次顺序先 B 再 A→C→D、不并入 M3 计划 / 分工计划；走查证据归档（脚本 + 18 张截图 + 3 份度量 + README）并登记到 `integration/evidence/README.md` — 2026-12-17 by dsh:lead → `integration/evidence/ui-review-20261217/`
+- [x] 用户确认阅读队列用右侧抽屉、轮询用自适应；实施已立项为 T0314 — 2026-12-17 by dsh:lead
+
+## 工作台界面整洁化实施（T0314）
+
+- [x] 批次 B：任务卡重构、`quality` 摘要、文案与本地化补齐、候选卡 pill 收敛、候选面板一次一期（含顺带的选中态修复）；插件 130/130，demo 截图自检 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/state/views.ts`、`plugin/src/i18n/zh-CN.ts`、`plugin/src/store/workbenchStore.ts`
+- [ ] 批次 A：布局与正确性（UI-A2～A6；A1 已在批次 B 完成）
+- [ ] 批次 C：交互与反馈（UI-C1～C4）
+- [ ] 批次 D：收尾与回归证据（UI-D1～D3）
+
 ## 下一步
+
+2026-12-17 by dsh:lead — T0314：UI-0 实施中。批次 B 已完成并自检（任务卡默认可见文本 275→56 字符、候选卡 pill 4→2、选中态可见、候选面板一次一期、阅读队列显示论文标题）；当前断点：批次 A（UI-A2～A6：演示文案只在 fake、三栏独立滚动、阅读队列右侧抽屉、提示条可关闭）→ 批次 C（自适应轮询、即时反馈、焦点保持、主题跟随）→ 批次 D（文案、窄窗、真实截图）。每批完成后本地提交，不推送。
+
+2026-12-17 by dsh:lead — T0313：工作台界面整洁化改进计划已成文（`docs/UI_IMPROVEMENT_PLAN.md`），只改插件前端，不动契约与 Worker。已确认 3 项：先做 B 再 A→C→D；不并入 M3 计划 / 分工计划；走查证据已归档到 `integration/evidence/ui-review-20261217/`。当前断点：① 阅读队列位置（右侧抽屉 / 底部折叠条）与轮询间隔（5 秒 / 10 秒 / 仅活跃任务）待用户确认，只影响批次 A 与 C；② 批次 B（UI-B1～B5）不依赖这两项，待用户授权后立项；③ 每批验收为 `npm test` + demo 5 场景截图 + 隔离 Zotero 真实截图。
 
 2026-12-15 by dsh:lead — T0295：仓库已推送到 https://github.com/Silent297/zotero-paperloop （`main`，基线 `c7e4fb9`），git 提交因本机 HTTPS 重置改用 SSH 443 推送；本机 HTTPS fetch 仍可能被重置，可用 `git@github.com:Silent297/zotero-paperloop.git` 或 `ssh.github.com:443`。其余项目状态见上一节。
 

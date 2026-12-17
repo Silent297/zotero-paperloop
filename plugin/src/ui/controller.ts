@@ -146,12 +146,15 @@ export class WorkbenchController {
     }
 
     if (newlyFailed) {
+      const title = first.value.issues
+        .flatMap((issue) => issue.candidates)
+        .find((candidate) => candidate.candidateId === newlyFailed.candidateId)?.title;
       this.store.dispatch({
         type: 'notice/set',
         notice: {
           kind: 'error',
           text: t('job.failedNotice', {
-            candidateId: newlyFailed.candidateId,
+            title: title ?? newlyFailed.candidateId,
             code: newlyFailed.error?.code ?? t('common.unknown'),
           }),
         },
@@ -211,6 +214,11 @@ export class WorkbenchController {
 
   selectCandidate(candidateId: string | null): void {
     this.store.dispatch({ type: 'candidate/selected', candidateId });
+  }
+
+  /** Show one issue in the candidate panel (the panel renders exactly one). */
+  selectIssue(issueId: string): void {
+    this.store.dispatch({ type: 'issue/selected', issueId });
   }
 
   /** Submit a select command. Double submits are collapsed by requestId/idempotencyKey. */
@@ -333,7 +341,11 @@ export class WorkbenchController {
       idempotencyKey: feedback.idempotencyKey,
       payload: feedback as unknown as Record<string, unknown>,
     };
-    await this.bridge.submit(command);
+    const result = await this.bridge.submit(command);
+    if (result.ok) {
+      // Local echo only; the Worker owns the feedback and never the profile.
+      this.store.dispatch({ type: 'job/rated', jobId, rating });
+    }
   }
 
   /** Add one target to the Worker reading queue (never the machine Job queue). */

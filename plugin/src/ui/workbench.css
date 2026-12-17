@@ -188,11 +188,6 @@
   background: var(--pl-bg);
 }
 
-.pl-card[data-selected="true"] {
-  border-color: var(--pl-accent);
-  box-shadow: inset 3px 0 0 var(--pl-accent);
-}
-
 .pl-card-button {
   display: block;
   width: 100%;
@@ -207,6 +202,13 @@
 }
 
 .pl-card-button:hover {
+  background: var(--pl-surface-2);
+}
+
+/* The selected candidate: accent edge plus a tinted background. */
+.pl-card-button[aria-pressed="true"] {
+  border-color: var(--pl-accent);
+  box-shadow: inset 3px 0 0 var(--pl-accent);
   background: var(--pl-surface-2);
 }
 
@@ -300,6 +302,24 @@
   gap: 8px;
 }
 
+/* Two open buttons side by side; a disabled reason sits under its own button. */
+.pl-actions--pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.pl-open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pl-open > .pl-button {
+  width: 100%;
+}
+
 .pl-button {
   padding: 5px 12px;
   border: 1px solid var(--pl-border);
@@ -319,6 +339,16 @@
 .pl-button[disabled] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.pl-button--compact {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.pl-button[aria-pressed="true"] {
+  border-color: var(--pl-accent);
+  background: var(--pl-surface-2);
 }
 
 .pl-error-box {
@@ -348,6 +378,78 @@
 }
 
 .pl-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--pl-accent);
+}
+
+/* Job card: title + rating on one row, state line below, diagnostics folded. */
+.pl-job-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pl-job-head > .pl-title-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pl-rating {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.pl-job-status {
+  align-items: center;
+}
+
+.pl-details {
+  border-top: 1px solid var(--pl-border);
+  padding-top: 6px;
+}
+
+.pl-details > summary {
+  cursor: pointer;
+  color: var(--pl-text-muted);
+  font-size: 12px;
+}
+
+.pl-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.pl-raw {
+  max-height: 240px;
+  overflow: auto;
+  color: var(--pl-text-muted);
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pl-score-row {
+  align-items: center;
+}
+
+.pl-score-row .pl-value {
+  flex: 0 0 auto;
+}
+
+.pl-meter {
+  flex: 1 1 80px;
+  min-width: 60px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--pl-surface-2);
+  overflow: hidden;
+}
+
+.pl-meter > span {
   display: block;
   height: 100%;
   background: var(--pl-accent);

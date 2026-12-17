@@ -166,10 +166,13 @@ describe('WorkbenchController', () => {
     const job = controller.state.jobs[0]!;
     assert.equal(job.state, 'failed');
     assert.equal(controller.state.notice?.kind, 'error');
+    const candidate = controller.state.issues
+      .flatMap((issue) => issue.candidates)
+      .find((entry) => entry.candidateId === job.candidateId);
     assert.equal(
       controller.state.notice?.text,
       t('job.failedNotice', {
-        candidateId: job.candidateId,
+        title: candidate?.title ?? job.candidateId,
         code: job.error?.code ?? t('common.unknown'),
       }),
     );

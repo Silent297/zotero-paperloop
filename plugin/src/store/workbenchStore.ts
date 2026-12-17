@@ -29,6 +29,8 @@ export interface WorkbenchState {
   jobs: Job[];
   queues: Queues | null;
   health: Health | null;
+  /** The one issue the candidate panel shows; null until the first snapshot. */
+  selectedIssueId: string | null;
   selectedCandidateId: string | null;
   lastSeq: number;
   seenEventIds: string[];
@@ -36,6 +38,8 @@ export interface WorkbenchState {
   pendingCommands: string[];
   /** Local observation only: opening a PDF reports `opened`, never `finished`. */
   openedKeys: string[];
+  /** Local echo of the explicit 1/5 rating per job (the Worker owns the feedback). */
+  ratings: Record<string, 1 | 5>;
   contractDetail: string | null;
 }
 
@@ -45,11 +49,18 @@ export type WorkbenchAction =
   | { type: 'snapshot/loaded'; snapshot: Snapshot; notice?: Notice | null }
   | { type: 'snapshot/failed'; status: 'contract_mismatch' | 'unavailable'; detail: string }
   | { type: 'candidate/selected'; candidateId: string | null }
+  | { type: 'issue/selected'; issueId: string }
+  | { type: 'job/rated'; jobId: string; rating: 1 | 5 }
   | { type: 'command/pending'; key: string }
   | { type: 'command/settled'; key: string; notice: Notice | null }
   | { type: 'notice/set'; notice: Notice | null }
   | { type: 'pdf/opened'; key: string }
   | { type: 'events/merged'; nextSeq: number; eventIds: string[] };
+
+/** Newest issue first; equal dates keep snapshot order. */
+export function sortIssuesByDateDesc(issues: DailyIssue[]): DailyIssue[] {
+  return [...issues].sort((left, right) => right.localDate.localeCompare(left.localDate));
+}
 
 export const initialState = (scenario: ScenarioId, bridgeKind: 'fake' | 'file'): WorkbenchState => ({
   scenario,
@@ -59,12 +70,14 @@ export const initialState = (scenario: ScenarioId, bridgeKind: 'fake' | 'file'):
   jobs: [],
   queues: null,
   health: null,
+  selectedIssueId: null,
   selectedCandidateId: null,
   lastSeq: 0,
   seenEventIds: [],
   notice: null,
   pendingCommands: [],
   openedKeys: [],
+  ratings: {},
   contractDetail: null,
 });
 
@@ -76,7 +89,16 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       return { ...state, status: 'loading' };
     case 'snapshot/loaded': {
       const issues = action.snapshot.issues;
-      const selectedCandidateId = state.selectedCandidateId ?? issues[0]?.candidates[0]?.candidateId ?? null;
+      const newest = sortIssuesByDateDesc(issues)[0]?.issueId ?? null;
+      const selectedIssueId = issues.some((issue) => issue.issueId === state.selectedIssueId)
+        ? state.selectedIssueId
+        : newest;
+      const issue = issues.find((entry) => entry.issueId === selectedIssueId) ?? null;
+      const selectedCandidateId = issue?.candidates.some(
+        (candidate) => candidate.candidateId === state.selectedCandidateId,
+      )
+        ? state.selectedCandidateId
+        : issue?.candidates[0]?.candidateId ?? null;
       return {
         ...state,
         status: 'ready',
@@ -84,6 +106,7 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
         jobs: action.snapshot.jobs,
         queues: action.snapshot.queues ?? null,
         health: action.snapshot.health,
+        selectedIssueId,
         selectedCandidateId,
         lastSeq: Math.max(state.lastSeq, action.snapshot.seq),
         contractDetail: null,
@@ -99,6 +122,19 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       };
     case 'candidate/selected':
       return { ...state, selectedCandidateId: action.candidateId };
+    case 'issue/selected': {
+      const issue = state.issues.find((entry) => entry.issueId === action.issueId);
+      if (!issue) return state;
+      return {
+        ...state,
+        selectedIssueId: action.issueId,
+        selectedCandidateId: issue.candidates[0]?.candidateId ?? null,
+      };
+    }
+    case 'job/rated':
+      return state.ratings[action.jobId] === action.rating
+        ? state
+        : { ...state, ratings: { ...state.ratings, [action.jobId]: action.rating } };
     case 'command/pending':
       return state.pendingCommands.includes(action.key)
         ? state

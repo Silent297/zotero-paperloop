@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { describeCandidate, describeIssue, describeJob, readyContractViolation } from '../src/state/views';
-import { FIXTURES } from '../src/fixtures';
+import { describeCandidate, describeIssue, describeJob, readyContractViolation, summarizeQuality } from '../src/state/views';
+import { FIXTURES, buildScenarioSnapshot } from '../src/fixtures';
 import { initialState, reduce } from '../src/store/workbenchStore';
 import { missingKeys, t } from '../src/i18n/zh-CN';
 import type { Job } from '../src/contracts/types';
@@ -129,6 +129,75 @@ describe('activity queues', () => {
     const state = reduce(initialState('candidate', 'fake'), { type: 'snapshot/loaded', snapshot });
     assert.equal(state.queues?.reading[0]?.targetId, 'job-ready-synthetic');
     assert.equal(state.queues?.reading[0]?.note, 'review');
+  });
+});
+
+describe('quality summary', () => {
+  test('known keys become one readable line', () => {
+    const view = describeJob(FIXTURES.jobs.ready);
+    const bilingual = view.artifacts.find((artifact) => artifact.role === 'bilingual_pdf');
+    assert.equal(
+      bilingual?.qualitySummary,
+      '英文完好 8/8 · 图 2 · 表 1 · 公式 4 · 图表说明 3/3 · 校验通过',
+    );
+  });
+
+  test('a real-shaped quality object is summarised without throwing', () => {
+    const summary = summarizeQuality({
+      captions: { insertable: 13, inserted: 13, provided: 13, required: 13, translated: true, unsupported: [] },
+      counts: true,
+      elapsedSeconds: 193.8,
+      englishIntact: true,
+      pagesBilingual: 30,
+      pagesSource: 21,
+      sections: [{ path: 'a.tex', translated: 7 }, { path: 'b.tex', translated: 27 }],
+      status: 'built',
+      translatorUsage: { calls: 0, completionTokens: 0, promptTokens: 0, seconds: 0, totalTokens: 0 },
+    });
+    assert.equal(summary, '英文完好 · 图表说明 13/13 · 页数 21→30 · 正文 2 节 · 已译 34 段 · 构建完成');
+  });
+
+  test('unknown shapes never throw and are counted, not dumped', () => {
+    assert.equal(summarizeQuality(null), null);
+    assert.equal(summarizeQuality({}), null);
+    assert.equal(summarizeQuality({ pagesSource: 21 }), '页数 21');
+    assert.equal(summarizeQuality({ sections: 'not-an-array', counts: 3 }), null);
+    assert.equal(summarizeQuality({ weird: { nested: [1, 2] }, other: 'x' }), '另有 2 项');
+  });
+});
+
+describe('issue selection and ratings', () => {
+  function twoIssues() {
+    const base = buildScenarioSnapshot('candidate');
+    const older = structuredClone(base.issues[0]!);
+    older.issueId = 'issue-2026-12-09-synthetic';
+    older.localDate = '2026-12-09';
+    return { ...base, issues: [older, ...base.issues] };
+  }
+
+  test('the newest issue is shown by default and a switch survives a reload', () => {
+    let state = reduce(initialState('candidate', 'fake'), { type: 'snapshot/loaded', snapshot: twoIssues() });
+    assert.equal(state.selectedIssueId, 'issue-2026-12-10-synthetic');
+    assert.equal(state.selectedCandidateId, 'arxiv:0000.00001');
+
+    state = reduce(state, { type: 'issue/selected', issueId: 'issue-2026-12-09-synthetic' });
+    assert.equal(state.selectedIssueId, 'issue-2026-12-09-synthetic');
+    assert.equal(state.selectedCandidateId, 'arxiv:0000.00001');
+
+    state = reduce(state, { type: 'snapshot/loaded', snapshot: twoIssues() });
+    assert.equal(state.selectedIssueId, 'issue-2026-12-09-synthetic');
+
+    state = reduce(state, { type: 'issue/selected', issueId: 'does-not-exist' });
+    assert.equal(state.selectedIssueId, 'issue-2026-12-09-synthetic');
+  });
+
+  test('a rating is echoed locally and a scenario change clears it', () => {
+    let state = reduce(initialState('ready', 'fake'), { type: 'job/rated', jobId: 'job-ready-synthetic', rating: 5 });
+    assert.equal(state.ratings['job-ready-synthetic'], 5);
+    state = reduce(state, { type: 'job/rated', jobId: 'job-ready-synthetic', rating: 1 });
+    assert.equal(state.ratings['job-ready-synthetic'], 1);
+    const reset = reduce(state, { type: 'scenario/changed', scenario: 'candidate' });
+    assert.deepEqual(reset.ratings, {});
   });
 });
 
