@@ -1,0 +1,388 @@
+{
+  "out": "C:\\Users\\35150\\AppData\\Local\\Temp\\pl-review",
+  "width": 1150,
+  "scenarios": {
+    "ready": {
+      "shotHeight": 900,
+      "metrics": {
+        "viewport": {
+          "w": 1150,
+          "h": 900
+        },
+        "rootScroll": {
+          "h": 1125,
+          "w": 1150,
+          "clientW": 1150
+        },
+        "header": {
+          "x": 16,
+          "y": 16,
+          "w": 1118,
+          "h": 75,
+          "text": "PaperLoop · 每日论文演示数据M0 演示工作台（假数据，不写任何真实文库）演示场景空日报1 个候选（源降级）编译失败pending_write双 PDF ready重新对账快照通道：FakeBridge（内存假 Worker）Worker 0.0.0-synthetic · Zotero 可达：是 · 授权：authorized"
+        },
+        "main": {
+          "x": 16,
+          "y": 103,
+          "w": 1118,
+          "h": 781
+        },
+        "panels": [
+          {
+            "title": "今日候选",
+            "x": 16,
+            "y": 103,
+            "w": 304,
+            "h": 396,
+            "textLen": 305,
+            "buttons": 1
+          },
+          {
+            "title": "候选详情",
+            "x": 332,
+            "y": 103,
+            "w": 425,
+            "h": 839,
+            "textLen": 586,
+            "buttons": 3
+          },
+          {
+            "title": "任务状态",
+            "x": 769,
+            "y": 103,
+            "w": 365,
+            "h": 440,
+            "textLen": 320,
+            "buttons": 6
+          },
+          {
+            "title": "历史与阅读队列",
+            "x": 16,
+            "y": 954,
+            "w": 304,
+            "h": 172,
+            "textLen": 38,
+            "buttons": 0
+          }
+        ],
+        "selectedStyle": {
+          "border": "rgb(213, 217, 224)",
+          "shadow": "none",
+          "bg": "rgb(255, 255, 255)"
+        },
+        "otherStyle": null,
+        "jobCards": [
+          {
+            "jobId": "job-ready-synthetic",
+            "h": 347,
+            "textLen": 299,
+            "longestBlock": 184
+          }
+        ],
+        "notice": ""
+      }
+    },
+    "candidate": {
+      "shotHeight": 900,
+      "metrics": {
+        "viewport": {
+          "w": 1150,
+          "h": 900
+        },
+        "rootScroll": {
+          "h": 1125,
+          "w": 1150,
+          "clientW": 1150
+        },
+        "header": {
+          "x": 16,
+          "y": 16,
+          "w": 1118,
+          "h": 75,
+          "text": "PaperLoop · 每日论文演示数据M0 演示工作台（假数据，不写任何真实文库）演示场景空日报1 个候选（源降级）编译失败pending_write双 PDF ready重新对账快照通道：FakeBridge（内存假 Worker）Worker 0.0.0-fake · Zotero 可达：是 · 授权：authorized"
+        },
+        "main": {
+          "x": 16,
+          "y": 103,
+          "w": 1118,
+          "h": 781
+        },
+        "panels": [
+          {
+            "title": "今日候选",
+            "x": 16,
+            "y": 103,
+            "w": 304,
+            "h": 396,
+            "textLen": 305,
+            "buttons": 1
+          },
+          {
+            "title": "候选详情",
+            "x": 332,
+            "y": 103,
+            "w": 425,
+            "h": 839,
+            "textLen": 586,
+            "buttons": 3
+          },
+          {
+            "title": "任务状态",
+            "x": 769,
+            "y": 103,
+            "w": 365,
+            "h": 145,
+            "textLen": 26,
+            "buttons": 2
+          },
+          {
+            "title": "历史与阅读队列",
+            "x": 16,
+            "y": 954,
+            "w": 304,
+            "h": 172,
+            "textLen": 38,
+            "buttons": 0
+          }
+        ],
+        "selectedStyle": {
+          "border": "rgb(213, 217, 224)",
+          "shadow": "none",
+          "bg": "rgb(255, 255, 255)"
+        },
+        "otherStyle": null,
+        "jobCards": [],
+        "notice": ""
+      }
+    },
+    "compile_failed": {
+      "shotHeight": 900,
+      "metrics": {
+        "viewport": {
+          "w": 1150,
+          "h": 900
+        },
+        "rootScroll": {
+          "h": 1173,
+          "w": 1150,
+          "clientW": 1150
+        },
+        "header": {
+          "x": 16,
+          "y": 16,
+          "w": 1118,
+          "h": 75,
+          "text": "PaperLoop · 每日论文演示数据M0 演示工作台（假数据，不写任何真实文库）演示场景空日报1 个候选（源降级）编译失败pending_write双 PDF ready重新对账快照通道：FakeBridge（内存假 Worker）Worker 0.0.0-fake · Zotero 可达：是 · 授权：authorized"
+        },
+        "main": {
+          "x": 16,
+          "y": 151,
+          "w": 1118,
+          "h": 733
+        },
+        "panels": [
+          {
+            "title": "今日候选",
+            "x": 16,
+            "y": 151,
+            "w": 304,
+            "h": 396,
+            "textLen": 305,
+            "buttons": 1
+          },
+          {
+            "title": "候选详情",
+            "x": 332,
+            "y": 151,
+            "w": 425,
+            "h": 839,
+            "textLen": 586,
+            "buttons": 3
+          },
+          {
+            "title": "任务状态",
+            "x": 769,
+            "y": 151,
+            "w": 365,
+            "h": 456,
+            "textLen": 253,
+            "buttons": 6
+          },
+          {
+            "title": "历史与阅读队列",
+            "x": 16,
+            "y": 1002,
+            "w": 304,
+            "h": 172,
+            "textLen": 38,
+            "buttons": 0
+          }
+        ],
+        "selectedStyle": {
+          "border": "rgb(213, 217, 224)",
+          "shadow": "none",
+          "bg": "rgb(255, 255, 255)"
+        },
+        "otherStyle": null,
+        "jobCards": [
+          {
+            "jobId": "job-compile-failed",
+            "h": 363,
+            "textLen": 232,
+            "longestBlock": 116
+          }
+        ],
+        "notice": "任务失败：arxiv:0000.00001（BASELINE_COMPILE_FAILED），请查看任务卡并决定是否重试"
+      }
+    },
+    "pending_write": {
+      "shotHeight": 900,
+      "metrics": {
+        "viewport": {
+          "w": 1150,
+          "h": 900
+        },
+        "rootScroll": {
+          "h": 1125,
+          "w": 1150,
+          "clientW": 1150
+        },
+        "header": {
+          "x": 16,
+          "y": 16,
+          "w": 1118,
+          "h": 75,
+          "text": "PaperLoop · 每日论文演示数据M0 演示工作台（假数据，不写任何真实文库）演示场景空日报1 个候选（源降级）编译失败pending_write双 PDF ready重新对账快照通道：FakeBridge（内存假 Worker）Worker 0.0.0-fake · Zotero 可达：是 · 授权：authorized"
+        },
+        "main": {
+          "x": 16,
+          "y": 103,
+          "w": 1118,
+          "h": 781
+        },
+        "panels": [
+          {
+            "title": "今日候选",
+            "x": 16,
+            "y": 103,
+            "w": 304,
+            "h": 396,
+            "textLen": 305,
+            "buttons": 1
+          },
+          {
+            "title": "候选详情",
+            "x": 332,
+            "y": 103,
+            "w": 425,
+            "h": 839,
+            "textLen": 586,
+            "buttons": 3
+          },
+          {
+            "title": "任务状态",
+            "x": 769,
+            "y": 103,
+            "w": 365,
+            "h": 462,
+            "textLen": 276,
+            "buttons": 6
+          },
+          {
+            "title": "历史与阅读队列",
+            "x": 16,
+            "y": 954,
+            "w": 304,
+            "h": 172,
+            "textLen": 38,
+            "buttons": 0
+          }
+        ],
+        "selectedStyle": {
+          "border": "rgb(213, 217, 224)",
+          "shadow": "none",
+          "bg": "rgb(255, 255, 255)"
+        },
+        "otherStyle": null,
+        "jobCards": [
+          {
+            "jobId": "job-pending-write",
+            "h": 369,
+            "textLen": 255,
+            "longestBlock": 102
+          }
+        ],
+        "notice": ""
+      }
+    },
+    "empty_issue": {
+      "shotHeight": 900,
+      "metrics": {
+        "viewport": {
+          "w": 1150,
+          "h": 900
+        },
+        "rootScroll": {
+          "h": 900,
+          "w": 1150,
+          "clientW": 1150
+        },
+        "header": {
+          "x": 16,
+          "y": 16,
+          "w": 1118,
+          "h": 75,
+          "text": "PaperLoop · 每日论文演示数据M0 演示工作台（假数据，不写任何真实文库）演示场景空日报1 个候选（源降级）编译失败pending_write双 PDF ready重新对账快照通道：FakeBridge（内存假 Worker）Worker 0.0.0-fake · Zotero 可达：是 · 授权：authorized"
+        },
+        "main": {
+          "x": 16,
+          "y": 103,
+          "w": 1118,
+          "h": 422
+        },
+        "panels": [
+          {
+            "title": "今日候选",
+            "x": 16,
+            "y": 103,
+            "w": 304,
+            "h": 238,
+            "textLen": 100,
+            "buttons": 0
+          },
+          {
+            "title": "候选详情",
+            "x": 332,
+            "y": 103,
+            "w": 425,
+            "h": 105,
+            "textLen": 10,
+            "buttons": 0
+          },
+          {
+            "title": "任务状态",
+            "x": 769,
+            "y": 103,
+            "w": 365,
+            "h": 145,
+            "textLen": 26,
+            "buttons": 2
+          },
+          {
+            "title": "历史与阅读队列",
+            "x": 16,
+            "y": 353,
+            "w": 304,
+            "h": 172,
+            "textLen": 38,
+            "buttons": 0
+          }
+        ],
+        "selectedStyle": null,
+        "otherStyle": null,
+        "jobCards": [],
+        "notice": ""
+      }
+    }
+  }
+}

@@ -87,6 +87,7 @@
 | `m2-daily-task-fix.json` | `integration/paperloop_daily.ps1`（用户授权提升） | T0285：2026-12-15 09:00 计划任务 exit 1 的根因是 `Start-Process` 传含空格路径未加引号；修复并保留 UTF-8 BOM；实际触发注册任务于 09:06:45 成功（LastTaskResult 0、Zotero 启动、建出 2026-12-15 空 issue），任务定义未修改/删除 |
 | `m2-build-fallback.json` | `worker/paperloop_worker/auto_select.py`、`runtime.py`、插件 controller（用户授权提升） | T0286：论文级构建失败后在同一 issue 按画像换下一篇（`--fallback-max` 默认 1；`ENV_DEPENDENCY_MISSING`/`CONTRACT_MISMATCH`/`BUDGET_EXCEEDED`/`CANCELLED` 不换篇），发出 `job.failed` 事件并写入 tick `buildFailures`/`fallbacks`，插件对失败 Job 弹提示；degraded 仍不冒充 ready；Worker 270/270、插件 125/125 |
 | `m2-budget-guard.json` | `worker/paperloop_worker/http_translator.py` + 契约/测试（用户授权提升） | T0287：`--max-build-tokens`（默认 200000）/`PAPERLOOP_TRANSLATOR_MAX_TOKENS` 预算上限；请求前/响应后检查；HTTP 422 `budget_exceeded` 映射 `BUDGET_EXCEEDED` 不重试；JobRunner 预算错误码、正文+标题 usage 合并；真实网关 1 次请求 247 tokens 触发 `BUDGET_EXCEEDED`，第二段未请求；新增 fixture `jobs/budget_exceeded.json` |
+| `ui-review-20261217/` | `plugin/demo/index.html` 无头 Edge 渲染（脚本 [probe.mjs](ui-review-20261217/probe.mjs)，说明见 [README.md](ui-review-20261217/README.md)） | T0313：2026-12-17 工作台界面走查证据 —— 5 个 fake 场景 × 1150/760px + 暗色共 18 张截图、3 份 DOM 度量 JSON；**fake 数据、非真实 Zotero**，用于 `docs/UI_IMPROVEMENT_PLAN.md` 的现状对照 |
 
 > 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 
