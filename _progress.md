@@ -264,11 +264,12 @@
 - [x] 批次 A：演示文案只在 fake、三栏独立滚动、阅读队列右侧抽屉、提示条可关闭；插件 130/130，1150/760 截图自检 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/workbench.css`、`plugin/src/ui/controller.ts`
 - [x] 隔离 Zotero 真实截图核对批次 B/A（真实模式 0 处演示文案、三栏、右侧抽屉、真实质量摘要）；默认库 42,762,240 bytes / mtime 未变 — 2026-12-17 by dsh:lead → `integration/evidence/ui-0-20261217/`
 - [x] 批次 C：自适应轮询（活跃 5 秒 / 空闲 60 秒 / 隐藏暂停）、操作即时反馈、面板级重渲染（焦点与滚动保持）、主题跟随；插件 135/135 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`、`plugin/src/store/workbenchStore.ts`、`plugin/src/bridge/fakeBridge.ts`
-- [ ] 批次 D：收尾与回归证据（UI-D1～D3）
+- [x] 批次 D（部分）：菜单文案去掉"M0 演示"、标签页图标、窄窗面板切换、README 界面说明；插件 135/135，demo 1150/760 探针自检 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/content/host.ts`、`plugin/content/locale/zh-CN/paperloop.ftl`、`plugin/README.md`
+- [ ] 批次 D 剩余：最终真实截图（隔离 Zotero）—— 2026-12-17 桌面会话被锁定，隔离实例启动即退出，解锁后补拍
 
 ## 下一步
 
-2026-12-17 by dsh:lead — T0314：UI-0 实施中。批次 B、A、C 已完成并自检（降噪与层级、三栏与抽屉、真实模式文案；自适应轮询、即时反馈、面板级重渲染、主题跟随），插件 135/135。当前断点：批次 D（菜单/标签页文案与图标、窄窗布局、最终真实截图与 README）。每批完成后本地提交，不推送。
+2026-12-17 by dsh:lead — T0314：UI-0 实施中。批次 B、A、C 与批次 D 的 D1/D2/README 已完成并自检，插件 135/135。当前断点：批次 D 剩余的最终真实截图 —— 2026-12-17 11:4x 桌面会话被锁定（CUA `sessionLocked=true`），隔离 Zotero 启动后立即退出，无法截图；需用户解锁桌面后重拍，再更新证据并销账。每批完成后本地提交，不推送。
 
 2026-12-17 by dsh:lead — T0313：工作台界面整洁化改进计划已成文（`docs/UI_IMPROVEMENT_PLAN.md`），只改插件前端，不动契约与 Worker。已确认 3 项：先做 B 再 A→C→D；不并入 M3 计划 / 分工计划；走查证据已归档到 `integration/evidence/ui-review-20261217/`。当前断点：① 阅读队列位置（右侧抽屉 / 底部折叠条）与轮询间隔（5 秒 / 10 秒 / 仅活跃任务）待用户确认，只影响批次 A 与 C；② 批次 B（UI-B1～B5）不依赖这两项，待用户授权后立项；③ 每批验收为 `npm test` + demo 5 场景截图 + 隔离 Zotero 真实截图。
 

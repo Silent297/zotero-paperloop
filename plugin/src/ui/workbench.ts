@@ -40,8 +40,12 @@ export interface MountedWorkbench {
 }
 
 /** Per-mount UI state that never belongs to the Worker-owned store. */
+type NarrowTab = 'candidates' | 'detail' | 'jobs';
+
 interface UiState {
   doc: Document;
+  /** Which panel a narrow window shows; the wide layout always shows all three. */
+  narrowTab: NarrowTab;
   drawerOpen: boolean;
   drawerToggle: HTMLElement | null;
   drawerPanel: HTMLElement | null;
@@ -312,8 +316,42 @@ function renderCandidateCard(doc: Document, view: CandidateView, selected: boole
   return button;
 }
 
+/**
+ * Switch the panel shown in a narrow window. The wide layout ignores the attribute,
+ * so this never changes what a wide window displays.
+ */
+function setNarrowTab(ui: UiState, tab: NarrowTab): void {
+  ui.narrowTab = tab;
+  if (!ui.main) return;
+  ui.main.setAttribute('data-narrow-tab', tab);
+  for (const button of ui.main.querySelectorAll<HTMLElement>('.pl-narrow-tabs [data-narrow-tab]')) {
+    button.setAttribute('aria-selected', button.getAttribute('data-narrow-tab') === tab ? 'true' : 'false');
+  }
+}
+
+/** Panel switcher; hidden by CSS unless the window is narrower than 900px. */
+function renderNarrowTabs(doc: Document, ui: UiState): HTMLElement {
+  const tabs: Array<[NarrowTab, StringKey]> = [
+    ['candidates', 'section.candidates.short'],
+    ['detail', 'section.detail'],
+    ['jobs', 'section.jobs'],
+  ];
+  return el(doc, 'div', { class: 'pl-narrow-tabs', role: 'tablist' }, tabs.map(([tab, labelKey]) => {
+    const button = el(doc, 'button', {
+      class: 'pl-button',
+      type: 'button',
+      role: 'tab',
+      'data-narrow-tab': tab,
+      'data-fk': `narrow:${tab}`,
+      'aria-selected': ui.narrowTab === tab ? 'true' : 'false',
+    }, [t(labelKey)]);
+    button.addEventListener('click', () => setNarrowTab(ui, tab));
+    return button;
+  }));
+}
+
 /** One issue at a time; history is reachable through the date switcher. */
-function renderCandidates(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
+function renderCandidates(doc: Document, options: MountOptions, state: WorkbenchState, ui: UiState): HTMLElement {
   const issues = sortIssuesByDateDesc(state.issues);
   const current = issues.find((issue) => issue.issueId === state.selectedIssueId) ?? issues[0] ?? null;
   const isNewest = current !== null && current.issueId === issues[0]?.issueId;
@@ -321,7 +359,11 @@ function renderCandidates(doc: Document, options: MountOptions, state: Workbench
     current && !isNewest
       ? t('section.candidates.history', { date: current.localDate })
       : t('section.candidates');
-  const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.candidates') }, [
+  const panel = el(doc, 'section', {
+    class: 'pl-panel',
+    'aria-label': t('section.candidates'),
+    'data-narrow': 'candidates',
+  }, [
     el(doc, 'h2', {}, [heading]),
   ]);
 
@@ -398,6 +440,7 @@ function renderCandidates(doc: Document, options: MountOptions, state: Workbench
     const item = el(doc, 'li', {}, [
       renderCandidateCard(doc, candidateView, candidateView.candidateId === state.selectedCandidateId, () => {
         options.controller.selectCandidate(candidateView.candidateId);
+        setNarrowTab(ui, 'detail');
       }),
     ]);
     list.appendChild(item);
@@ -407,8 +450,12 @@ function renderCandidates(doc: Document, options: MountOptions, state: Workbench
   return panel;
 }
 
-function renderDetail(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
-  const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.detail') }, [
+function renderDetail(doc: Document, options: MountOptions, state: WorkbenchState, ui: UiState): HTMLElement {
+  const panel = el(doc, 'section', {
+    class: 'pl-panel',
+    'aria-label': t('section.detail'),
+    'data-narrow': 'detail',
+  }, [
     el(doc, 'h2', {}, [t('section.detail')]),
   ]);
 
@@ -482,6 +529,7 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
     );
     button.addEventListener('click', () => {
       void options.controller.select(view.candidateId, 'build_bilingual');
+      setNarrowTab(ui, 'jobs');
     });
     actions.appendChild(button);
   }
@@ -499,6 +547,7 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
     );
     button.addEventListener('click', () => {
       void options.controller.select(view.candidateId, 'import_original');
+      setNarrowTab(ui, 'jobs');
     });
     actions.appendChild(button);
   }
@@ -799,7 +848,11 @@ function renderDrawer(doc: Document, options: MountOptions, state: WorkbenchStat
 }
 
 function renderJobs(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
-  const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.jobs') }, [
+  const panel = el(doc, 'section', {
+    class: 'pl-panel',
+    'aria-label': t('section.jobs'),
+    'data-narrow': 'jobs',
+  }, [
     el(doc, 'h2', {}, [t('section.jobs')]),
   ]);
 
@@ -904,14 +957,15 @@ function place(parent: HTMLElement, nodes: HTMLElement[]): void {
 }
 
 function render(doc: Document, options: MountOptions, state: WorkbenchState, root: HTMLElement, ui: UiState): void {
-  if (!ui.main) ui.main = el(doc, 'main', { class: 'pl-main' });
+  if (!ui.main) ui.main = el(doc, 'main', { class: 'pl-main', 'data-narrow-tab': ui.narrowTab });
   const header = updateSlot(ui, 'header', headerSignature(state, options), () => renderHeader(doc, options, state, ui));
   const notice = updateSlot(ui, 'notice', slotSignature([state.notice]), () => renderNotice(doc, options, state));
-  const candidates = updateSlot(ui, 'candidates', candidatesSignature(state), () => renderCandidates(doc, options, state));
-  const detail = updateSlot(ui, 'detail', detailSignature(state), () => renderDetail(doc, options, state));
+  const tabs = updateSlot(ui, 'narrow-tabs', 'static', () => renderNarrowTabs(doc, ui));
+  const candidates = updateSlot(ui, 'candidates', candidatesSignature(state), () => renderCandidates(doc, options, state, ui));
+  const detail = updateSlot(ui, 'detail', detailSignature(state), () => renderDetail(doc, options, state, ui));
   const jobs = updateSlot(ui, 'jobs', jobsSignature(state), () => renderJobs(doc, options, state));
   const drawer = updateSlot(ui, 'drawer', drawerSignature(state), () => renderDrawer(doc, options, state, ui));
-  place(ui.main, [candidates, detail, jobs]);
+  place(ui.main, [tabs, candidates, detail, jobs]);
   place(root, [header, notice, ui.main, drawer]);
 }
 
@@ -929,6 +983,7 @@ export function mountWorkbench(options: MountOptions): MountedWorkbench {
 
   const ui: UiState = {
     doc,
+    narrowTab: 'candidates',
     drawerOpen: false,
     drawerToggle: null,
     drawerPanel: null,

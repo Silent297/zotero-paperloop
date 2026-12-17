@@ -535,22 +535,33 @@
   color: var(--pl-text-muted);
 }
 
-/* Narrow windows stack the three panels and scroll the page as a whole again.
+/* Panel switcher for narrow windows; the wide layout always shows all three panels. */
+.pl-narrow-tabs {
+  display: none;
+  gap: 4px;
+}
+
+/* Narrow windows show one panel at a time (switcher on top), each scrolling on its own.
    This block must stay after the base .pl-panel rule so it wins the cascade. */
 @media (max-width: 900px) {
-  .pl-root {
-    overflow: auto;
-  }
-
   .pl-main {
     grid-template-columns: 1fr;
-    align-items: start;
-    overflow: visible;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .pl-panel {
-    height: auto;
-    overflow: visible;
+  .pl-narrow-tabs {
+    display: flex;
+  }
+
+  .pl-narrow-tabs .pl-button[aria-selected="true"] {
+    border-color: var(--pl-accent);
+    background: var(--pl-surface-2);
+  }
+
+  .pl-main[data-narrow-tab="candidates"] > .pl-panel:not([data-narrow="candidates"]),
+  .pl-main[data-narrow-tab="detail"] > .pl-panel:not([data-narrow="detail"]),
+  .pl-main[data-narrow-tab="jobs"] > .pl-panel:not([data-narrow="jobs"]) {
+    display: none;
   }
 }
 

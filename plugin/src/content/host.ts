@@ -127,7 +127,7 @@ export function openWorkbenchTab(win: ZoteroWindow, options: HostOptions): HostH
     id: `paperloop-${options.zotero.Utilities?.randomString?.(8) ?? String(Date.now())}`,
     type: TAB_TYPE,
     // `data` must be an object: Zotero_Tabs._update() reads `tab.data.icon`.
-    data: {},
+    data: options.rootURI ? { icon: `${options.rootURI}content/icon.svg` } : {},
     title: 'PaperLoop',
     select: true,
     onClose: () => {

@@ -14,6 +14,7 @@ export const ZH_CN = {
 
   'section.candidates': '今日候选',
   'section.candidates.history': '{date} 的候选',
+  'section.candidates.short': '候选',
   'section.detail': '候选详情',
   'section.jobs': '任务状态',
   'section.scenario': '演示场景',
