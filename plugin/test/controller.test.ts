@@ -10,6 +10,7 @@ import { t } from '../src/i18n/zh-CN';
 import { buildScenarioSnapshot } from '../src/fixtures';
 import type { WorkerBridge } from '../src/bridge/types';
 import type { Validated } from '../src/contracts/validate';
+import type { Snapshot } from '../src/contracts/types';
 
 function makeIdFactory(): (prefix: string) => string {
   let counter = 0;
@@ -278,5 +279,103 @@ describe('in-plugin write path', () => {
 
     await controller.refresh();
     assert.equal(submitted.length, 1, 'the same Job must not be written twice');
+  });
+});
+
+describe('background refresh and reading queue', () => {
+  function stubBridge(snapshot: Snapshot, overrides: Partial<WorkerBridge> = {}): WorkerBridge {
+    return {
+      kind: 'file',
+      async start() {},
+      async stop() {},
+      async readSnapshot() {
+        return { ok: true as const, value: structuredClone(snapshot) };
+      },
+      async pollEvents() {
+        return { ok: true as const, value: { events: [], skipped: [] } };
+      },
+      async submit() {
+        return { ok: false as const, issues: [] };
+      },
+      async listWriteRequests() {
+        return { ok: true as const, value: [] };
+      },
+      ...overrides,
+    };
+  }
+
+  function controllerFor(bridge: WorkerBridge): WorkbenchController {
+    return new WorkbenchController({
+      bridge,
+      reader: new ExplicitAttachmentReader(new FakeReaderApi()),
+      newId: makeIdFactory(),
+      now: () => '2026-12-11T09:00:00+00:00',
+    });
+  }
+
+  test('a background pass that finds nothing new leaves the store untouched', async () => {
+    const controller = controllerFor(stubBridge(buildScenarioSnapshot('ready')));
+    let notifications = 0;
+    controller.store.subscribe(() => {
+      notifications += 1;
+    });
+
+    await controller.start();
+    const afterLoad = notifications;
+    assert.ok(afterLoad > 0);
+
+    assert.equal(await controller.refresh({ silent: true }), true);
+    assert.equal(notifications, afterLoad);
+    assert.equal(controller.state.status, 'ready');
+  });
+
+  test('an overlapping refresh queues exactly one more pass', async () => {
+    const snapshot = buildScenarioSnapshot('candidate');
+    let reads = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const controller = controllerFor(stubBridge(snapshot, {
+      async readSnapshot() {
+        reads += 1;
+        if (reads === 1) await gate;
+        return { ok: true as const, value: structuredClone(snapshot) };
+      },
+    }));
+
+    const first = controller.refresh();
+    const second = controller.refresh();
+    release();
+    await Promise.all([first, second]);
+    assert.equal(reads, 2);
+  });
+
+  test('the reading queue changes at once and the fake Worker keeps it', async () => {
+    const { controller } = makeController('ready');
+    await controller.start();
+
+    await controller.enqueueReading('candidate', 'arxiv:0000.00001', 'later');
+    assert.equal(controller.state.queues?.reading.length, 1);
+    assert.equal(controller.state.queues?.reading[0]?.note, 'later');
+
+    await controller.dequeueReading('candidate', 'arxiv:0000.00001');
+    assert.equal(controller.state.queues?.reading.length, 0);
+  });
+
+  test('a refused reading command rolls the optimistic row back', async () => {
+    const controller = controllerFor(stubBridge(buildScenarioSnapshot('ready'), {
+      async submit() {
+        return {
+          ok: false as const,
+          issues: [{ path: '$.name', code: 'missing_required' as const, message: 'bad' }],
+        };
+      },
+    }));
+    await controller.start();
+
+    await controller.enqueueReading('candidate', 'arxiv:0000.00001');
+    assert.equal(controller.state.queues?.reading.length, 0);
+    assert.equal(controller.state.notice?.kind, 'error');
   });
 });

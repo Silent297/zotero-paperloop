@@ -183,6 +183,9 @@ export const ZH_CN = {
   'bridge.contractMismatch': '契约不符，未渲染：{detail}',
   'bridge.unavailable': 'Worker 不可达：{detail}',
   'bridge.refresh': '重新对账快照',
+  'bridge.refreshing': '对账中…',
+  'bridge.lastUpdated': '最后更新 {time}',
+  'bridge.neverUpdated': '尚未对账',
   'bridge.eventGap': '事件出现缺口，已回退为整份快照对账。',
   'bridge.skippedFiles': '跳过 {count} 个不合规文件',
 

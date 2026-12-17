@@ -41,6 +41,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** True while a Job can still change on its own; the UI polls faster for these. */
+export function isActiveJobState(state: Job['state']): boolean {
+  return ACTIVE_JOB_STATES.has(state);
+}
+
 /**
  * Cost is a free-form object in v0.1 and `null` means unknown (never zero).
  * Only known numeric keys are rendered; anything else stays "unknown".
@@ -446,7 +451,7 @@ export function describeJob(job: Job): JobView {
     stageLabel: t(`stage.${job.stage}` as StringKey),
     attempt: job.attempt,
     attemptText: t('job.attempt', { attempt: job.attempt }),
-    isActive: ACTIVE_JOB_STATES.has(job.state),
+    isActive: isActiveJobState(job.state),
     progressText,
     percent,
     errorCode: error?.code ?? null,

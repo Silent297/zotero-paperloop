@@ -6,7 +6,7 @@
  * Nothing here ever mutates a Job's state.
  */
 
-import type { DailyIssue, Health, Job, Queues, Snapshot } from '../contracts/types';
+import type { DailyIssue, Health, Job, Queues, ReadingQueueItem, Snapshot } from '../contracts/types';
 import type { ScenarioId } from '../fixtures';
 
 export type WorkbenchStatus =
@@ -51,6 +51,7 @@ export type WorkbenchAction =
   | { type: 'candidate/selected'; candidateId: string | null }
   | { type: 'issue/selected'; issueId: string }
   | { type: 'job/rated'; jobId: string; rating: 1 | 5 }
+  | { type: 'reading/optimistic'; op: 'enqueue' | 'dequeue'; item: ReadingQueueItem }
   | { type: 'command/pending'; key: string }
   | { type: 'command/settled'; key: string; notice: Notice | null }
   | { type: 'notice/set'; notice: Notice | null }
@@ -135,6 +136,22 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       return state.ratings[action.jobId] === action.rating
         ? state
         : { ...state, ratings: { ...state.ratings, [action.jobId]: action.rating } };
+    case 'reading/optimistic': {
+      // The reading queue is Worker-owned; this only bridges the gap until the
+      // next snapshot arrives (and is rolled back when the command is refused).
+      const reading = [...(state.queues?.reading ?? [])];
+      const index = reading.findIndex(
+        (item) => item.targetKind === action.item.targetKind && item.targetId === action.item.targetId,
+      );
+      if (action.op === 'enqueue') {
+        if (index !== -1) return state;
+        reading.push({ ...action.item, position: reading.length + 1 });
+      } else {
+        if (index === -1) return state;
+        reading.splice(index, 1);
+      }
+      return { ...state, queues: { machine: state.queues?.machine ?? [], reading } };
+    }
     case 'command/pending':
       return state.pendingCommands.includes(action.key)
         ? state

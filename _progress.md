@@ -263,12 +263,12 @@
 - [x] 批次 B：任务卡重构、`quality` 摘要、文案与本地化补齐、候选卡 pill 收敛、候选面板一次一期（含顺带的选中态修复）；插件 130/130，demo 截图自检 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/state/views.ts`、`plugin/src/i18n/zh-CN.ts`、`plugin/src/store/workbenchStore.ts`
 - [x] 批次 A：演示文案只在 fake、三栏独立滚动、阅读队列右侧抽屉、提示条可关闭；插件 130/130，1150/760 截图自检 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/workbench.css`、`plugin/src/ui/controller.ts`
 - [x] 隔离 Zotero 真实截图核对批次 B/A（真实模式 0 处演示文案、三栏、右侧抽屉、真实质量摘要）；默认库 42,762,240 bytes / mtime 未变 — 2026-12-17 by dsh:lead → `integration/evidence/ui-0-20261217/`
-- [ ] 批次 C：交互与反馈（UI-C1～C4）
+- [x] 批次 C：自适应轮询（活跃 5 秒 / 空闲 60 秒 / 隐藏暂停）、操作即时反馈、面板级重渲染（焦点与滚动保持）、主题跟随；插件 135/135 — 2026-12-17 by dsh:lead → `plugin/src/ui/workbench.ts`、`plugin/src/ui/controller.ts`、`plugin/src/store/workbenchStore.ts`、`plugin/src/bridge/fakeBridge.ts`
 - [ ] 批次 D：收尾与回归证据（UI-D1～D3）
 
 ## 下一步
 
-2026-12-17 by dsh:lead — T0314：UI-0 实施中。批次 B、批次 A 已完成，demo 自检与隔离 Zotero 真实截图均通过（任务卡默认可见文本 275→56 字符、候选卡 pill 4→2、选中态可见、候选面板一次一期、阅读队列显示论文标题；三栏独立滚动、阅读队列右侧抽屉、提示条可关闭；真实模式 0 处演示文案）。当前断点：批次 C（自适应轮询、即时反馈、焦点保持、主题跟随）→ 批次 D（文案、窄窗、文档）。每批完成后本地提交，不推送。
+2026-12-17 by dsh:lead — T0314：UI-0 实施中。批次 B、A、C 已完成并自检（降噪与层级、三栏与抽屉、真实模式文案；自适应轮询、即时反馈、面板级重渲染、主题跟随），插件 135/135。当前断点：批次 D（菜单/标签页文案与图标、窄窗布局、最终真实截图与 README）。每批完成后本地提交，不推送。
 
 2026-12-17 by dsh:lead — T0313：工作台界面整洁化改进计划已成文（`docs/UI_IMPROVEMENT_PLAN.md`），只改插件前端，不动契约与 Worker。已确认 3 项：先做 B 再 A→C→D；不并入 M3 计划 / 分工计划；走查证据已归档到 `integration/evidence/ui-review-20261217/`。当前断点：① 阅读队列位置（右侧抽屉 / 底部折叠条）与轮询间隔（5 秒 / 10 秒 / 仅活跃任务）待用户确认，只影响批次 A 与 C；② 批次 B（UI-B1～B5）不依赖这两项，待用户授权后立项；③ 每批验收为 `npm test` + demo 5 场景截图 + 隔离 Zotero 真实截图。
 

@@ -151,8 +151,13 @@ export function openWorkbenchTab(win: ZoteroWindow, options: HostOptions): HostH
     controller,
     allowScenarioSwitch: options.allowDemoControls !== false,
     allowFakeAdvance: options.allowDemoControls !== false,
+    isActive: () => {
+      const tabs = win.Zotero_Tabs as { selectedID?: unknown } | undefined;
+      const selected = tabs?.selectedID;
+      // Unknown API shape: treat the tab as visible rather than freezing the workbench.
+      return typeof selected !== 'string' || selected === handle.tabId;
+    },
   });
-  void controller.start();
   win.PaperLoopHost = handle;
   return handle;
 }

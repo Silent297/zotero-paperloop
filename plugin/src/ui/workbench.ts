@@ -9,7 +9,7 @@
 import cssText from './workbench.css';
 import { t, tOrRaw } from '../i18n/zh-CN';
 import type { StringKey } from '../i18n/zh-CN';
-import { describeCandidate, describeIssue, describeJob } from '../state/views';
+import { describeCandidate, describeIssue, describeJob, isActiveJobState } from '../state/views';
 import type { CandidateView, JobView, OpenTargetView } from '../state/views';
 import { FAKE_SCENARIOS, SCENARIO_IDS } from '../fixtures';
 import type { ScenarioId } from '../fixtures';
@@ -30,6 +30,8 @@ export interface MountOptions {
   allowScenarioSwitch?: boolean;
   allowFakeAdvance?: boolean;
   theme?: 'auto' | 'light' | 'dark';
+  /** Whether this workbench is the visible surface (the Zotero tab is selected). Polling pauses when false. */
+  isActive?: () => boolean;
 }
 
 export interface MountedWorkbench {
@@ -39,13 +41,23 @@ export interface MountedWorkbench {
 
 /** Per-mount UI state that never belongs to the Worker-owned store. */
 interface UiState {
+  doc: Document;
   drawerOpen: boolean;
   drawerToggle: HTMLElement | null;
   drawerPanel: HTMLElement | null;
+  /** Rendered slots by key; a slot is rebuilt only when its signature changes. */
+  slots: Map<string, { signature: string; node: HTMLElement }>;
+  main: HTMLElement | null;
+  lastUpdatedAt: Date | null;
+  updatedEl: HTMLElement | null;
+  markUpdated: (ok: boolean) => void;
 }
 
 /** How long an info notice stays before it dismisses itself; errors wait for a click. */
 const NOTICE_TTL_MS = 5000;
+/** Poll cadence: fast while a Job can still change, slow once everything is at rest. */
+const ACTIVE_POLL_MS = 5000;
+const IDLE_POLL_MS = 60000;
 
 type Child = Node | string | null | undefined;
 
@@ -114,6 +126,24 @@ function scoreTone(grade: string): 'ok' | 'danger' | 'warn' | 'neutral' {
   }
 }
 
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function updatedText(ui: UiState): string {
+  return ui.lastUpdatedAt
+    ? t('bridge.lastUpdated', { time: formatTime(ui.lastUpdatedAt) })
+    : t('bridge.neverUpdated');
+}
+
+function hasActiveJobs(state: WorkbenchState): boolean {
+  return state.jobs.some((job) => isActiveJobState(job.state));
+}
+
+function slotSignature(value: unknown): string {
+  return JSON.stringify(value) ?? 'undefined';
+}
+
 export function injectStyles(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElementNS(XHTML_NS, 'style') as HTMLStyleElement;
@@ -147,7 +177,11 @@ function renderHeader(doc: Document, options: MountOptions, state: WorkbenchStat
 
   const toolbar: Child[] = [];
   if (isFake && options.allowScenarioSwitch) {
-    const select = el(doc, 'select', { id: 'pl-scenario-select', 'aria-label': t('section.scenario') });
+    const select = el(doc, 'select', {
+      id: 'pl-scenario-select',
+      'aria-label': t('section.scenario'),
+      'data-fk': 'scenario-select',
+    });
     for (const id of SCENARIO_IDS) {
       const option = el(doc, 'option', { value: id }, [FAKE_SCENARIOS[id].label]);
       if (id === state.scenario) option.setAttribute('selected', 'selected');
@@ -159,11 +193,27 @@ function renderHeader(doc: Document, options: MountOptions, state: WorkbenchStat
     toolbar.push(el(doc, 'label', { class: 'pl-scenario' }, [t('section.scenario'), select]));
   }
 
-  const refresh = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t('bridge.refresh')]);
+  const refreshing = state.status === 'loading';
+  const refresh = el(
+    doc,
+    'button',
+    {
+      class: 'pl-button',
+      type: 'button',
+      'data-fk': 'refresh',
+      ...(refreshing ? { disabled: 'disabled', 'aria-busy': 'true' } : {}),
+    },
+    [t(refreshing ? 'bridge.refreshing' : 'bridge.refresh')],
+  );
   refresh.addEventListener('click', () => {
     void controller.refresh();
   });
   toolbar.push(refresh);
+
+  // The timestamp is updated in place after every pass, so it never rebuilds the header.
+  const updated = el(doc, 'span', { class: 'pl-meta pl-updated' }, [updatedText(ui)]);
+  ui.updatedEl = updated;
+  toolbar.push(updated);
 
   const toggle = el(
     doc,
@@ -172,6 +222,7 @@ function renderHeader(doc: Document, options: MountOptions, state: WorkbenchStat
       class: 'pl-button',
       type: 'button',
       id: 'pl-drawer-toggle',
+      'data-fk': 'drawer-toggle',
       'aria-controls': 'pl-drawer',
       'aria-expanded': ui.drawerOpen ? 'true' : 'false',
     },
@@ -211,7 +262,12 @@ function renderNotice(doc: Document, options: MountOptions, state: WorkbenchStat
   const close = el(
     doc,
     'button',
-    { class: 'pl-button pl-button--compact pl-notice-close', type: 'button', 'aria-label': t('common.close') },
+    {
+      class: 'pl-button pl-button--compact pl-notice-close',
+      type: 'button',
+      'aria-label': t('common.close'),
+      'data-fk': 'notice-close',
+    },
     [t('common.close')],
   );
   close.addEventListener('click', () => options.controller.dismissNotice());
@@ -238,6 +294,7 @@ function renderCandidateCard(doc: Document, view: CandidateView, selected: boole
       type: 'button',
       'aria-pressed': selected ? 'true' : 'false',
       'data-candidate-id': view.candidateId,
+      'data-fk': `cand:${view.candidateId}`,
     },
     [
       el(doc, 'span', { class: 'pl-title-text' }, [view.title]),
@@ -288,7 +345,11 @@ function renderCandidates(doc: Document, options: MountOptions, state: Workbench
   }
 
   if (issues.length > 1) {
-    const select = el(doc, 'select', { id: 'pl-issue-select', 'aria-label': t('section.issueSwitch') });
+    const select = el(doc, 'select', {
+      id: 'pl-issue-select',
+      'aria-label': t('section.issueSwitch'),
+      'data-fk': 'issue-select',
+    });
     for (const issue of issues) {
       const option = el(doc, 'option', { value: issue.issueId }, [
         t('activity.issue', { date: issue.localDate, count: issue.candidates.length }),
@@ -403,12 +464,20 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
   panel.appendChild(whyCard);
 
   const actions = el(doc, 'div', { class: 'pl-actions' });
-  const pending = state.pendingCommands.length > 0;
+  // Only this candidate's own buttons wait; a pending command elsewhere must not disable them.
+  const pending = (action: 'build_bilingual' | 'import_original'): boolean =>
+    state.pendingCommands.includes(`select:${view.candidateId}:${action}`);
   if (view.actions.includes('build_bilingual')) {
     const button = el(
       doc,
       'button',
-      { class: 'pl-button', type: 'button', 'data-variant': 'primary', ...(pending ? { disabled: 'disabled' } : {}) },
+      {
+        class: 'pl-button',
+        type: 'button',
+        'data-variant': 'primary',
+        'data-fk': `action:${view.candidateId}:build`,
+        ...(pending('build_bilingual') ? { disabled: 'disabled' } : {}),
+      },
       [t('candidate.select.build')],
     );
     button.addEventListener('click', () => {
@@ -420,7 +489,12 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
     const button = el(
       doc,
       'button',
-      { class: 'pl-button', type: 'button', ...(pending ? { disabled: 'disabled' } : {}) },
+      {
+        class: 'pl-button',
+        type: 'button',
+        'data-fk': `action:${view.candidateId}:import`,
+        ...(pending('import_original') ? { disabled: 'disabled' } : {}),
+      },
       [t('candidate.select.import')],
     );
     button.addEventListener('click', () => {
@@ -431,7 +505,7 @@ function renderDetail(doc: Document, options: MountOptions, state: WorkbenchStat
   const readingButton = el(
     doc,
     'button',
-    { class: 'pl-button', type: 'button', ...(pending ? { disabled: 'disabled' } : {}) },
+    { class: 'pl-button', type: 'button', 'data-fk': `action:${view.candidateId}:reading` },
     [t('candidate.reading.add')],
   );
   readingButton.addEventListener('click', () => {
@@ -475,6 +549,7 @@ function renderOpenButton(
       class: 'pl-button',
       type: 'button',
       'data-role': target.role,
+      'data-fk': `open:${jobId}:${target.role}`,
       'data-attachment-id': target.attachmentId === null ? null : String(target.attachmentId),
       ...(target.enabled ? {} : { disabled: 'disabled', title: disabledReasonText(target) }),
     },
@@ -500,6 +575,7 @@ function renderRating(doc: Document, options: MountOptions, state: WorkbenchStat
       {
         class: 'pl-button pl-button--compact',
         type: 'button',
+        'data-fk': `rate:${jobId}:${value}`,
         'aria-pressed': current === value ? 'true' : 'false',
         title: t(labelKey),
       },
@@ -542,7 +618,7 @@ function renderJobDiagnostics(doc: Document, view: JobView): HTMLElement {
     }
     body.push(el(doc, 'div', { class: 'pl-meta' }, [t('job.diagnostics.artifacts')]), list);
   }
-  return el(doc, 'details', { class: 'pl-details' }, [
+  return el(doc, 'details', { class: 'pl-details', 'data-fk': `diag:${view.jobId}` }, [
     el(doc, 'summary', {}, [t('job.diagnostics')]),
     el(doc, 'div', { class: 'pl-details-body' }, body),
   ]);
@@ -660,7 +736,12 @@ function renderDrawer(doc: Document, options: MountOptions, state: WorkbenchStat
   const close = el(
     doc,
     'button',
-    { class: 'pl-button pl-button--compact pl-drawer-close', type: 'button', 'aria-label': t('common.close') },
+    {
+      class: 'pl-button pl-button--compact pl-drawer-close',
+      type: 'button',
+      'aria-label': t('common.close'),
+      'data-fk': 'drawer-close',
+    },
     [t('common.close')],
   );
   close.addEventListener('click', () => setDrawerOpen(ui, false, true));
@@ -670,7 +751,16 @@ function renderDrawer(doc: Document, options: MountOptions, state: WorkbenchStat
     body.push(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
   } else {
     for (const item of items) {
-      const remove = el(doc, 'button', { class: 'pl-button pl-button--compact', type: 'button' }, [t('activity.remove')]);
+      const remove = el(
+        doc,
+        'button',
+        {
+          class: 'pl-button pl-button--compact',
+          type: 'button',
+          'data-fk': `dequeue:${item.targetKind}:${item.targetId}`,
+        },
+        [t('activity.remove')],
+      );
       remove.addEventListener('click', () => {
         void options.controller.dequeueReading(
           item.targetKind as 'candidate' | 'item' | 'job' | 'issue', item.targetId);
@@ -724,9 +814,9 @@ function renderJobs(doc: Document, options: MountOptions, state: WorkbenchState)
   if (options.allowFakeAdvance && state.bridgeKind === 'fake') {
     panel.appendChild(el(doc, 'div', { class: 'pl-meta' }, [t('job.advance.caption')]));
     const actions = el(doc, 'div', { class: 'pl-actions' }, []);
-    const step = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t('job.advance')]);
+    const step = el(doc, 'button', { class: 'pl-button', type: 'button', 'data-fk': 'advance-step' }, [t('job.advance')]);
     step.addEventListener('click', () => options.controller.advanceFake(1));
-    const all = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t('job.advanceToEnd')]);
+    const all = el(doc, 'button', { class: 'pl-button', type: 'button', 'data-fk': 'advance-end' }, [t('job.advanceToEnd')]);
     all.addEventListener('click', () => options.controller.advanceFakeToTerminal());
     actions.appendChild(step);
     actions.appendChild(all);
@@ -736,33 +826,137 @@ function renderJobs(doc: Document, options: MountOptions, state: WorkbenchState)
   return panel;
 }
 
-function render(doc: Document, options: MountOptions, state: WorkbenchState, root: HTMLElement, ui: UiState): void {
-  const nodes: Child[] = [
-    renderHeader(doc, options, state, ui),
-    renderNotice(doc, options, state),
-    el(doc, 'main', { class: 'pl-main' }, [
-      renderCandidates(doc, options, state),
-      renderDetail(doc, options, state),
-      renderJobs(doc, options, state),
-    ]),
-    renderDrawer(doc, options, state, ui),
-  ];
-  root.replaceChildren(...nodes.filter((node): node is Node => node !== null && node !== undefined));
+function headerSignature(state: WorkbenchState, options: MountOptions): string {
+  return slotSignature([
+    state.bridgeKind,
+    state.scenario,
+    state.status,
+    state.health,
+    state.queues?.reading.length ?? 0,
+    options.allowScenarioSwitch === true,
+  ]);
 }
 
+function candidatesSignature(state: WorkbenchState): string {
+  const issues = sortIssuesByDateDesc(state.issues);
+  const current = issues.find((issue) => issue.issueId === state.selectedIssueId) ?? issues[0] ?? null;
+  return slotSignature([
+    state.status,
+    state.contractDetail,
+    state.selectedIssueId,
+    state.selectedCandidateId,
+    issues.map((issue) => [issue.issueId, issue.localDate, issue.candidates.length]),
+    current,
+  ]);
+}
+
+function detailSignature(state: WorkbenchState): string {
+  const candidate = state.selectedCandidateId ? findCandidate(state, state.selectedCandidateId) : null;
+  return slotSignature([state.status, state.contractDetail, candidate, state.pendingCommands]);
+}
+
+function jobsSignature(state: WorkbenchState): string {
+  return slotSignature([state.jobs, state.openedKeys, state.ratings, state.bridgeKind]);
+}
+
+function drawerSignature(state: WorkbenchState): string {
+  const items = state.queues?.reading ?? [];
+  return slotSignature(items.map((item) => [item, readingItemLabel(state, item)]));
+}
+
+/**
+ * Rebuild one slot only when its signature changed, and carry over what a rebuild
+ * would otherwise lose: the panel's scroll position, the keyboard focus and the
+ * open state of its disclosures.
+ */
+function updateSlot(ui: UiState, key: string, signature: string, build: () => HTMLElement): HTMLElement {
+  const previous = ui.slots.get(key);
+  if (previous && previous.signature === signature) return previous.node;
+
+  const node = build();
+  if (previous) {
+    const scrollTop = previous.node.scrollTop;
+    const active = ui.doc.activeElement as HTMLElement | null;
+    const focusKey = active && previous.node.contains(active) ? active.getAttribute('data-fk') : null;
+    const openDetails = [...previous.node.querySelectorAll('details[data-fk]')]
+      .filter((entry) => (entry as HTMLDetailsElement).open)
+      .map((entry) => entry.getAttribute('data-fk'));
+
+    previous.node.replaceWith(node);
+    node.scrollTop = scrollTop;
+    for (const detailKey of openDetails) {
+      const match = node.querySelector<HTMLDetailsElement>(`details[data-fk="${detailKey}"]`);
+      if (match) match.open = true;
+    }
+    if (focusKey) node.querySelector<HTMLElement>(`[data-fk="${focusKey}"]`)?.focus({ preventScroll: true });
+  }
+  ui.slots.set(key, { signature, node });
+  return node;
+}
+
+/** Put `nodes` under `parent` in order, moving only what is out of place. */
+function place(parent: HTMLElement, nodes: HTMLElement[]): void {
+  nodes.forEach((node, index) => {
+    const current = parent.children[index] ?? null;
+    if (current !== node) parent.insertBefore(node, current);
+  });
+  while (parent.children.length > nodes.length) parent.lastElementChild?.remove();
+}
+
+function render(doc: Document, options: MountOptions, state: WorkbenchState, root: HTMLElement, ui: UiState): void {
+  if (!ui.main) ui.main = el(doc, 'main', { class: 'pl-main' });
+  const header = updateSlot(ui, 'header', headerSignature(state, options), () => renderHeader(doc, options, state, ui));
+  const notice = updateSlot(ui, 'notice', slotSignature([state.notice]), () => renderNotice(doc, options, state));
+  const candidates = updateSlot(ui, 'candidates', candidatesSignature(state), () => renderCandidates(doc, options, state));
+  const detail = updateSlot(ui, 'detail', detailSignature(state), () => renderDetail(doc, options, state));
+  const jobs = updateSlot(ui, 'jobs', jobsSignature(state), () => renderJobs(doc, options, state));
+  const drawer = updateSlot(ui, 'drawer', drawerSignature(state), () => renderDrawer(doc, options, state, ui));
+  place(ui.main, [candidates, detail, jobs]);
+  place(root, [header, notice, ui.main, drawer]);
+}
+
+/**
+ * Mount the workbench and start its controller. While mounted it polls the bridge
+ * (fast while a Job can still change, slow at rest, paused while hidden) and
+ * follows theme changes; `unmount()` stops everything it started.
+ */
 export function mountWorkbench(options: MountOptions): MountedWorkbench {
   const { doc, container, controller } = options;
   injectStyles(doc);
 
   const root = el(doc, 'div', { class: 'pl-root' });
-  if (detectDark(doc, options.theme ?? 'auto')) {
-    root.setAttribute('data-pl-theme', 'dark');
-  }
   container.appendChild(root);
 
-  const ui: UiState = { drawerOpen: false, drawerToggle: null, drawerPanel: null };
+  const ui: UiState = {
+    doc,
+    drawerOpen: false,
+    drawerToggle: null,
+    drawerPanel: null,
+    slots: new Map(),
+    main: null,
+    lastUpdatedAt: null,
+    updatedEl: null,
+    markUpdated: () => undefined,
+  };
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let lastNotice: WorkbenchState['notice'] = null;
+  let pollTimer: ReturnType<typeof setTimeout> | null = null;
+  let scheduledDelay = 0;
+  let wasVisible = true;
+  let disposed = false;
+
+  const applyTheme = (): void => {
+    if (detectDark(doc, options.theme ?? 'auto')) root.setAttribute('data-pl-theme', 'dark');
+    else root.removeAttribute('data-pl-theme');
+  };
+  applyTheme();
+
+  ui.markUpdated = (ok: boolean): void => {
+    if (!ok || disposed) return;
+    ui.lastUpdatedAt = new Date();
+    const text = updatedText(ui);
+    if (ui.updatedEl && ui.updatedEl.textContent !== text) ui.updatedEl.textContent = text;
+  };
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && ui.drawerOpen) {
@@ -780,17 +974,72 @@ export function mountWorkbench(options: MountOptions): MountedWorkbench {
       noticeTimer =
         state.notice?.kind === 'info' ? setTimeout(() => controller.dismissNotice(), NOTICE_TTL_MS) : null;
     }
+    // A Job that just started (or just finished) must change the cadence right away.
+    schedule();
   };
 
+  const isVisible = (): boolean => {
+    if (doc.defaultView?.document.hidden) return false;
+    return options.isActive ? options.isActive() : true;
+  };
+
+  const tick = (): void => {
+    pollTimer = null;
+    scheduledDelay = 0;
+    if (disposed) return;
+    const visible = isVisible();
+    wasVisible = visible;
+    if (visible) void controller.refresh({ silent: true });
+    schedule();
+  };
+
+  const schedule = (): void => {
+    if (disposed) return;
+    // Hidden: only look for the surface coming back. Visible: fast while a Job can move.
+    const delay = !wasVisible || hasActiveJobs(controller.state) ? ACTIVE_POLL_MS : IDLE_POLL_MS;
+    if (pollTimer !== null && scheduledDelay === delay) return;
+    if (pollTimer !== null) clearTimeout(pollTimer);
+    scheduledDelay = delay;
+    pollTimer = setTimeout(tick, delay);
+  };
+
+  const onVisibility = (): void => {
+    if (disposed || wasVisible || !isVisible()) return;
+    if (pollTimer !== null) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+    tick();
+  };
+  doc.addEventListener('visibilitychange', onVisibility);
+
+  // Theme: follow the OS preference and the host document's own dark switch.
+  const view = doc.defaultView;
+  const media = typeof view?.matchMedia === 'function' ? view.matchMedia('(prefers-color-scheme: dark)') : null;
+  media?.addEventListener?.('change', applyTheme);
+  const Observer = view?.MutationObserver;
+  const observer = typeof Observer === 'function' ? new Observer(() => applyTheme()) : null;
+  observer?.observe(doc.documentElement, { attributes: true, attributeFilter: ['dark', 'class'] });
+
   const unsubscribe = controller.store.subscribe(sync);
+  controller.onReconciled = ui.markUpdated;
   sync(controller.state);
+  wasVisible = isVisible();
+  void controller.start();
+  schedule();
 
   return {
     root,
     unmount() {
+      disposed = true;
+      controller.onReconciled = null;
       unsubscribe();
       root.removeEventListener('keydown', onKeyDown);
+      doc.removeEventListener('visibilitychange', onVisibility);
+      media?.removeEventListener?.('change', applyTheme);
+      observer?.disconnect();
       if (noticeTimer !== null) clearTimeout(noticeTimer);
+      if (pollTimer !== null) clearTimeout(pollTimer);
       root.remove();
     },
   };

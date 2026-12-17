@@ -20,6 +20,7 @@ import type {
   JobStage,
   JobState,
   LibraryItemRef,
+  ReadingQueueItem,
   Snapshot,
 } from '../contracts/types';
 import { FAKE_SCENARIOS, buildScenarioSnapshot } from '../fixtures';
@@ -243,6 +244,41 @@ export class FakeBridge implements WorkerBridge {
       producer: FAKE_PRODUCER,
       occurredAt,
     };
+
+    if (command.name === 'reading.enqueue' || command.name === 'reading.dequeue') {
+      const payload = command.payload as { kind?: unknown; target?: unknown; note?: unknown };
+      const targetKind = typeof payload.kind === 'string' ? payload.kind : '';
+      const targetId = typeof payload.target === 'string' ? payload.target : '';
+      const note = typeof payload.note === 'string' ? payload.note : null;
+      const reading: ReadingQueueItem[] = (this.snapshot.queues?.reading ?? []).map((item) => ({ ...item }));
+      const index = reading.findIndex(
+        (item) => item.targetKind === targetKind && item.targetId === targetId,
+      );
+      let changed = false;
+      if (command.name === 'reading.enqueue') {
+        if (index === -1 && targetKind && targetId) {
+          reading.push({ position: reading.length + 1, targetKind, targetId, addedAt: occurredAt, note });
+          changed = true;
+        }
+      } else if (index !== -1) {
+        reading.splice(index, 1);
+        reading.forEach((item, position) => {
+          item.position = position + 1;
+        });
+        changed = true;
+      }
+      if (changed) {
+        this.snapshot = {
+          ...this.snapshot,
+          queues: { machine: this.snapshot.queues?.machine ?? [], reading },
+        };
+      }
+      return buildAck({
+        ...base,
+        status: 'accepted',
+        payload: { added: command.name === 'reading.enqueue' && changed, removed: command.name === 'reading.dequeue' && changed },
+      });
+    }
 
     if (command.name !== 'select.submit') {
       const jobId = this.jobIdForCommand(command);

@@ -52,7 +52,6 @@ export function startStandaloneWorkbench(win: Window): {
     allowScenarioSwitch: true,
     allowFakeAdvance: true,
   });
-  void controller.start();
   (win as unknown as Record<string, unknown>).PaperLoopWorkbench = { controller, mounted };
   return { controller, mounted };
 }

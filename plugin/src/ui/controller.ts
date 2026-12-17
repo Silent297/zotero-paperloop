@@ -8,7 +8,7 @@
 import { describeIssues, validateFeedback } from '../contracts/validate';
 import type { ValidationIssue } from '../contracts/validate';
 import { CONTRACT_VERSION } from '../contracts/types';
-import type { Candidate, Command, Feedback, Job } from '../contracts/types';
+import type { Candidate, Command, Feedback, Job, ReadingQueueItem, Snapshot } from '../contracts/types';
 import { applyWriteRequest, writeCompletePayload } from '../content/writer';
 import type { WriteHost, WriteRequest } from '../content/writer';
 import { mergeEvents } from '../bridge/types';
@@ -45,6 +45,11 @@ const defaultNow = (): string => new Date().toISOString().replace('Z', '+00:00')
 
 export class WorkbenchController {
   readonly store: Store;
+  /**
+   * Optional observer, called after every reconciliation pass. `ok` is true when a
+   * snapshot was read without a contract error (the UI stamps "last updated" from it).
+   */
+  onReconciled: ((ok: boolean) => void) | null = null;
   private readonly bridge: WorkerBridge;
   private readonly reader: ExplicitAttachmentReader;
   private readonly producer: string;
@@ -54,6 +59,10 @@ export class WorkbenchController {
   private readonly log?: (message: string) => void;
   private readonly appliedWrites = new Set<string>();
   private disposed = false;
+  private inFlight: Promise<boolean> | null = null;
+  private followUp = false;
+  /** JSON of the snapshot the store reflects; null whenever the two are out of sync. */
+  private loadedSnapshotJson: string | null = null;
 
   constructor(deps: ControllerDeps) {
     this.bridge = deps.bridge;
@@ -87,35 +96,57 @@ export class WorkbenchController {
     await this.bridge.stop();
   }
 
-  /** Full reconciliation from the snapshot, then event hints (events never override state). */
-  async refresh(): Promise<void> {
-    if (this.disposed) return;
+  /**
+   * Full reconciliation from the snapshot, then event hints (events never override state).
+   *
+   * `silent` skips the loading state (background ticks). Overlapping calls never
+   * interleave: a call that arrives during a pass queues exactly one more pass,
+   * because the running one may have read the snapshot before that call's command.
+   * Resolves to true when a snapshot was read without a contract error.
+   */
+  async refresh(options: { silent?: boolean } = {}): Promise<boolean> {
+    if (this.disposed) return false;
+    if (this.inFlight) {
+      this.followUp = true;
+      return this.inFlight;
+    }
+    const silent = options.silent === true;
+    this.inFlight = this.drain(silent).finally(() => {
+      this.inFlight = null;
+    });
+    return this.inFlight;
+  }
+
+  private async drain(silent: boolean): Promise<boolean> {
+    let ok = await this.reconcile(silent);
+    while (this.followUp && !this.disposed) {
+      this.followUp = false;
+      ok = await this.reconcile(silent);
+    }
+    this.onReconciled?.(ok);
+    return ok;
+  }
+
+  private async reconcile(silent: boolean): Promise<boolean> {
     const failedBefore = new Set(this.state.jobs
       .filter((job) => job.state === 'failed')
       .map((job) => job.jobId));
-    this.store.dispatch({ type: 'snapshot/loading' });
+    // A background tick must not flash the loading state; a click or the first load does.
+    if (!silent) this.store.dispatch({ type: 'snapshot/loading' });
 
     const first = await this.bridge.readSnapshot();
     if (!first.ok) {
-      this.store.dispatch({
-        type: 'snapshot/failed',
-        status: 'contract_mismatch',
-        detail: t('bridge.contractMismatch', { detail: describeIssues(first.issues) }),
-      });
-      return;
+      this.failSnapshot(describeIssues(first.issues));
+      return false;
     }
-    this.store.dispatch({ type: 'snapshot/loaded', snapshot: first.value });
+    this.applySnapshot(first.value);
     const newlyFailed = first.value.jobs
       .find((job) => job.state === 'failed' && !failedBefore.has(job.jobId)) ?? null;
 
     const poll = await this.bridge.pollEvents(this.state.lastSeq);
     if (!poll.ok) {
-      this.store.dispatch({
-        type: 'snapshot/failed',
-        status: 'contract_mismatch',
-        detail: t('bridge.contractMismatch', { detail: describeIssues(poll.issues) }),
-      });
-      return;
+      this.failSnapshot(describeIssues(poll.issues));
+      return false;
     }
 
     const merge = mergeEvents(this.state.lastSeq, new Set(this.state.seenEventIds), poll.value.events);
@@ -131,7 +162,7 @@ export class WorkbenchController {
         const notice: Notice | null = merge.gapDetected
           ? { kind: 'info', text: t('bridge.eventGap') }
           : null;
-        this.store.dispatch({ type: 'snapshot/loaded', snapshot: second.value, notice });
+        this.applySnapshot(second.value, notice);
       }
     }
 
@@ -164,6 +195,30 @@ export class WorkbenchController {
     // After the snapshot is reconciled: if the Worker left a Job waiting for a
     // write, do it here - inside Zotero, so no local-API key and no dialog.
     await this.applyPendingWrites();
+    return true;
+  }
+
+  /**
+   * Load a snapshot into the store unless the store already reflects exactly this
+   * snapshot: a background tick that finds nothing new must not re-render the UI.
+   */
+  private applySnapshot(snapshot: Snapshot, notice?: Notice | null): void {
+    const json = JSON.stringify(snapshot);
+    if (this.loadedSnapshotJson !== null && json === this.loadedSnapshotJson) {
+      if (notice) this.store.dispatch({ type: 'notice/set', notice });
+      return;
+    }
+    this.loadedSnapshotJson = json;
+    this.store.dispatch({ type: 'snapshot/loaded', snapshot, notice });
+  }
+
+  private failSnapshot(detail: string): void {
+    this.loadedSnapshotJson = null;
+    this.store.dispatch({
+      type: 'snapshot/failed',
+      status: 'contract_mismatch',
+      detail: t('bridge.contractMismatch', { detail }),
+    });
   }
 
   /**
@@ -238,7 +293,8 @@ export class WorkbenchController {
     }
 
     const command = this.buildSelectCommand(candidate, action);
-    const key = `select:${command.idempotencyKey}`;
+    // One pending key per candidate and action: only that candidate's buttons wait.
+    const key = `select:${candidateId}:${action}`;
     this.store.dispatch({ type: 'command/pending', key });
 
     const result = await this.bridge.submit(command);
@@ -379,7 +435,40 @@ export class WorkbenchController {
       idempotencyKey: `${name}:${kind}:${target}`,
       payload: { kind, target, note },
     };
-    await this.bridge.submit(command);
+    // Optimistic: the row appears (or leaves) at once; the next snapshot reconciles it.
+    const existing = this.state.queues?.reading.find(
+      (item) => item.targetKind === kind && item.targetId === target,
+    ) ?? null;
+    const item: ReadingQueueItem = existing ?? {
+      position: (this.state.queues?.reading.length ?? 0) + 1,
+      targetKind: kind,
+      targetId: target,
+      addedAt: this.now(),
+      note,
+    };
+    const op = name === 'reading.enqueue' ? 'enqueue' : 'dequeue';
+    const changed = op === 'enqueue' ? existing === null : existing !== null;
+    this.store.dispatch({ type: 'reading/optimistic', op, item });
+
+    const result = await this.bridge.submit(command);
+    if (!result.ok) {
+      if (changed) {
+        this.store.dispatch({
+          type: 'reading/optimistic',
+          op: op === 'enqueue' ? 'dequeue' : 'enqueue',
+          item,
+        });
+      }
+      this.store.dispatch({
+        type: 'notice/set',
+        notice: {
+          kind: 'error',
+          text: t('bridge.contractMismatch', { detail: describeIssues(result.issues as ValidationIssue[]) }),
+        },
+      });
+      return;
+    }
+    await this.refresh({ silent: true });
   }
 
   /** Fake-only helper: push the simulated Worker one step forward. */
@@ -398,6 +487,7 @@ export class WorkbenchController {
   setScenario(scenario: ScenarioId): void {
     if (!(this.bridge instanceof FakeBridge)) return;
     this.bridge.setScenario(scenario);
+    this.loadedSnapshotJson = null;
     this.store.dispatch({ type: 'scenario/changed', scenario });
     void this.refresh();
   }

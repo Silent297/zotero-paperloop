@@ -201,6 +201,30 @@ describe('issue selection and ratings', () => {
   });
 });
 
+describe('optimistic reading queue', () => {
+  const item = {
+    position: 1,
+    targetKind: 'candidate',
+    targetId: 'arxiv:0000.00001',
+    addedAt: '2026-12-17T00:00:00Z',
+    note: null,
+  };
+
+  test('enqueue adds once, dequeue removes, an unknown target changes nothing', () => {
+    let state = reduce(initialState('ready', 'fake'), { type: 'reading/optimistic', op: 'enqueue', item });
+    assert.equal(state.queues?.reading.length, 1);
+
+    state = reduce(state, { type: 'reading/optimistic', op: 'enqueue', item });
+    assert.equal(state.queues?.reading.length, 1);
+
+    state = reduce(state, { type: 'reading/optimistic', op: 'dequeue', item });
+    assert.equal(state.queues?.reading.length, 0);
+
+    const same = reduce(state, { type: 'reading/optimistic', op: 'dequeue', item });
+    assert.equal(same, state);
+  });
+});
+
 describe('zh-CN strings', () => {
   test('no key used by the views is missing', () => {
     describeCandidate(FIXTURES.issues.today.candidates[0]!);
