@@ -221,6 +221,11 @@ export class WorkbenchController {
     this.store.dispatch({ type: 'issue/selected', issueId });
   }
 
+  /** Clear the notice bar (close button, or the info auto-dismiss timer). */
+  dismissNotice(): void {
+    this.store.dispatch({ type: 'notice/set', notice: null });
+  }
+
   /** Submit a select command. Double submits are collapsed by requestId/idempotencyKey. */
   async select(candidateId: string, action: 'import_original' | 'build_bilingual'): Promise<void> {
     const candidate = this.findCandidate(candidateId);

@@ -26,13 +26,14 @@
   --pl-focus: 0 0 0 2px var(--pl-bg), 0 0 0 4px var(--pl-accent);
 
   box-sizing: border-box;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--pl-gap);
   height: 100%;
   min-height: 0;
   padding: 16px;
-  overflow: auto;
+  overflow: hidden;
   background: var(--pl-bg);
   color: var(--pl-text);
   font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
@@ -82,6 +83,7 @@
 
 .pl-header {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 16px;
@@ -126,12 +128,25 @@
 }
 
 .pl-notice {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  gap: 8px;
   padding: 8px 12px;
   border-radius: var(--pl-radius);
   border: 1px solid var(--pl-border);
   background: var(--pl-surface);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.pl-notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pl-notice-close {
+  flex: 0 0 auto;
 }
 
 .pl-notice[data-kind="error"] {
@@ -148,14 +163,10 @@
   display: grid;
   grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.4fr) minmax(260px, 1.2fr);
   gap: var(--pl-gap);
-  align-items: start;
+  align-items: stretch;
+  flex: 1 1 auto;
   min-height: 0;
-}
-
-@media (max-width: 900px) {
-  .pl-main {
-    grid-template-columns: 1fr;
-  }
+  overflow: hidden;
 }
 
 .pl-panel {
@@ -163,6 +174,9 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
   padding: 12px;
   border: 1px solid var(--pl-border);
   border-radius: var(--pl-radius);
@@ -483,6 +497,61 @@
   background: var(--pl-bg);
   color: inherit;
   font: inherit;
+}
+
+/* Reading queue: a right-hand overlay that never squeezes the three columns. */
+.pl-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, 100%);
+  padding: 12px;
+  border-left: 1px solid var(--pl-border);
+  background: var(--pl-bg);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  overflow: auto;
+}
+
+.pl-drawer[hidden] {
+  display: none;
+}
+
+.pl-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pl-drawer-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pl-text-muted);
+}
+
+/* Narrow windows stack the three panels and scroll the page as a whole again.
+   This block must stay after the base .pl-panel rule so it wins the cascade. */
+@media (max-width: 900px) {
+  .pl-root {
+    overflow: auto;
+  }
+
+  .pl-main {
+    grid-template-columns: 1fr;
+    align-items: start;
+    overflow: visible;
+  }
+
+  .pl-panel {
+    height: auto;
+    overflow: visible;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

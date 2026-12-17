@@ -37,6 +37,16 @@ export interface MountedWorkbench {
   unmount(): void;
 }
 
+/** Per-mount UI state that never belongs to the Worker-owned store. */
+interface UiState {
+  drawerOpen: boolean;
+  drawerToggle: HTMLElement | null;
+  drawerPanel: HTMLElement | null;
+}
+
+/** How long an info notice stays before it dismisses itself; errors wait for a click. */
+const NOTICE_TTL_MS = 5000;
+
 type Child = Node | string | null | undefined;
 
 function el(doc: Document, tag: string, attrs: Record<string, string | null> = {}, children: Child[] = []): HTMLElement {
@@ -121,16 +131,22 @@ function detectDark(doc: Document, theme: MountOptions['theme']): boolean {
   return typeof view?.matchMedia === 'function' ? view.matchMedia('(prefers-color-scheme: dark)').matches : false;
 }
 
-function renderHeader(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
+function renderHeader(doc: Document, options: MountOptions, state: WorkbenchState, ui: UiState): HTMLElement {
   const controller = options.controller;
-  const children: Child[] = [
-    el(doc, 'h1', { class: 'pl-title' }, [t('app.title')]),
-    el(doc, 'span', { class: 'pl-badge' }, [t('app.demoBadge')]),
-    el(doc, 'p', { class: 'pl-subtitle' }, [t('app.subtitle')]),
-  ];
+  const isFake = state.bridgeKind === 'fake';
+  const children: Child[] = [el(doc, 'h1', { class: 'pl-title' }, [t('app.title')])];
+  if (isFake) {
+    // Demo wording exists only for the fake bridge; a real bridge writes to the library.
+    children.push(
+      el(doc, 'span', { class: 'pl-badge' }, [t('app.demoBadge')]),
+      el(doc, 'p', { class: 'pl-subtitle' }, [t('app.subtitle')]),
+    );
+  } else {
+    children.push(el(doc, 'p', { class: 'pl-subtitle' }, [t('app.subtitle.live')]));
+  }
 
   const toolbar: Child[] = [];
-  if (options.allowScenarioSwitch) {
+  if (isFake && options.allowScenarioSwitch) {
     const select = el(doc, 'select', { id: 'pl-scenario-select', 'aria-label': t('section.scenario') });
     for (const id of SCENARIO_IDS) {
       const option = el(doc, 'option', { value: id }, [FAKE_SCENARIOS[id].label]);
@@ -149,11 +165,28 @@ function renderHeader(doc: Document, options: MountOptions, state: WorkbenchStat
   });
   toolbar.push(refresh);
 
-  toolbar.push(
-    el(doc, 'span', { class: 'pl-meta' }, [
-      t('bridge.status', { kind: t(state.bridgeKind === 'fake' ? 'bridge.fake' : 'bridge.file') }),
-    ]),
+  const toggle = el(
+    doc,
+    'button',
+    {
+      class: 'pl-button',
+      type: 'button',
+      id: 'pl-drawer-toggle',
+      'aria-controls': 'pl-drawer',
+      'aria-expanded': ui.drawerOpen ? 'true' : 'false',
+    },
+    [t('activity.reading.toggle', { count: state.queues?.reading.length ?? 0 })],
   );
+  toggle.addEventListener('click', () => {
+    setDrawerOpen(ui, !ui.drawerOpen, false);
+    if (ui.drawerOpen) ui.drawerPanel?.querySelector<HTMLElement>('.pl-drawer-close')?.focus();
+  });
+  toolbar.push(toggle);
+  ui.drawerToggle = toggle;
+
+  if (isFake) {
+    toolbar.push(el(doc, 'span', { class: 'pl-meta' }, [t('bridge.status', { kind: t('bridge.fake') })]));
+  }
 
   if (state.health) {
     toolbar.push(
@@ -173,8 +206,15 @@ function renderHeader(doc: Document, options: MountOptions, state: WorkbenchStat
   ]);
 }
 
-function renderNotice(doc: Document, state: WorkbenchState): HTMLElement {
+function renderNotice(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
   const notice = state.notice;
+  const close = el(
+    doc,
+    'button',
+    { class: 'pl-button pl-button--compact pl-notice-close', type: 'button', 'aria-label': t('common.close') },
+    [t('common.close')],
+  );
+  close.addEventListener('click', () => options.controller.dismissNotice());
   return el(
     doc,
     'div',
@@ -185,7 +225,7 @@ function renderNotice(doc: Document, state: WorkbenchState): HTMLElement {
       'data-kind': notice?.kind ?? 'info',
       ...(notice ? {} : { hidden: 'hidden' }),
     },
-    [notice ? notice.text : ''],
+    [el(doc, 'span', { class: 'pl-notice-text' }, [notice ? notice.text : '']), notice ? close : null],
   );
 }
 
@@ -604,33 +644,30 @@ function readingItemLabel(state: WorkbenchState, item: { targetKind: string; tar
   return t('activity.readingItem', { kind: tOrRaw('targetKind.', item.targetKind), id: item.targetId });
 }
 
-function renderActivity(doc: Document, options: MountOptions, state: WorkbenchState): HTMLElement {
-  const panel = el(doc, 'section', { class: 'pl-panel', 'aria-label': t('section.activity') }, [
-    el(doc, 'h2', {}, [t('section.activity')]),
-  ]);
-
-  const history = el(doc, 'div', { class: 'pl-subsection' }, [el(doc, 'strong', {}, [t('activity.history')])]);
-  const issues = [...state.issues].sort((left, right) => right.localDate.localeCompare(left.localDate));
-  if (issues.length === 0) {
-    history.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
-  } else {
-    for (const issue of issues.slice(0, 12)) {
-      history.appendChild(
-        el(doc, 'div', { class: 'pl-row' }, [
-          el(doc, 'span', { class: 'pl-value' }, [
-            t('activity.issue', { date: issue.localDate, count: issue.candidates.length }),
-          ]),
-          issue.isStale ? pill(doc, t('activity.stale'), 'warn') : null,
-        ]),
-      );
-    }
+/** Open or close the reading-queue drawer; the store is never involved. */
+function setDrawerOpen(ui: UiState, open: boolean, focusToggle: boolean): void {
+  ui.drawerOpen = open;
+  if (ui.drawerPanel) ui.drawerPanel.hidden = !open;
+  if (ui.drawerToggle) {
+    ui.drawerToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open && focusToggle) ui.drawerToggle.focus();
   }
-  panel.appendChild(history);
+}
 
-  const reading = el(doc, 'div', { class: 'pl-subsection' }, [el(doc, 'strong', {}, [t('activity.reading')])]);
+/** The reading queue lives in a right-hand overlay drawer, never in the three-column grid. */
+function renderDrawer(doc: Document, options: MountOptions, state: WorkbenchState, ui: UiState): HTMLElement {
   const items = state.queues?.reading ?? [];
+  const close = el(
+    doc,
+    'button',
+    { class: 'pl-button pl-button--compact pl-drawer-close', type: 'button', 'aria-label': t('common.close') },
+    [t('common.close')],
+  );
+  close.addEventListener('click', () => setDrawerOpen(ui, false, true));
+
+  const body: Child[] = [];
   if (items.length === 0) {
-    reading.appendChild(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
+    body.push(el(doc, 'div', { class: 'pl-empty' }, [t('activity.empty')]));
   } else {
     for (const item of items) {
       const remove = el(doc, 'button', { class: 'pl-button pl-button--compact', type: 'button' }, [t('activity.remove')]);
@@ -638,7 +675,7 @@ function renderActivity(doc: Document, options: MountOptions, state: WorkbenchSt
         void options.controller.dequeueReading(
           item.targetKind as 'candidate' | 'item' | 'job' | 'issue', item.targetId);
       });
-      reading.appendChild(
+      body.push(
         el(doc, 'div', { class: 'pl-row' }, [
           el(doc, 'span', { class: 'pl-value pl-wrap', title: `${item.targetKind} ${item.targetId}` }, [
             readingItemLabel(state, item),
@@ -649,7 +686,25 @@ function renderActivity(doc: Document, options: MountOptions, state: WorkbenchSt
       );
     }
   }
-  panel.appendChild(reading);
+
+  const panel = el(
+    doc,
+    'aside',
+    {
+      id: 'pl-drawer',
+      class: 'pl-drawer',
+      'aria-label': t('activity.reading'),
+      ...(ui.drawerOpen ? {} : { hidden: 'hidden' }),
+    },
+    [
+      el(doc, 'div', { class: 'pl-drawer-head' }, [
+        el(doc, 'h2', {}, [t('activity.reading')]),
+        close,
+      ]),
+      ...body,
+    ],
+  );
+  ui.drawerPanel = panel;
   return panel;
 }
 
@@ -667,6 +722,7 @@ function renderJobs(doc: Document, options: MountOptions, state: WorkbenchState)
   }
 
   if (options.allowFakeAdvance && state.bridgeKind === 'fake') {
+    panel.appendChild(el(doc, 'div', { class: 'pl-meta' }, [t('job.advance.caption')]));
     const actions = el(doc, 'div', { class: 'pl-actions' }, []);
     const step = el(doc, 'button', { class: 'pl-button', type: 'button' }, [t('job.advance')]);
     step.addEventListener('click', () => options.controller.advanceFake(1));
@@ -680,16 +736,16 @@ function renderJobs(doc: Document, options: MountOptions, state: WorkbenchState)
   return panel;
 }
 
-function render(doc: Document, options: MountOptions, state: WorkbenchState, root: HTMLElement): void {
+function render(doc: Document, options: MountOptions, state: WorkbenchState, root: HTMLElement, ui: UiState): void {
   const nodes: Child[] = [
-    renderHeader(doc, options, state),
-    renderNotice(doc, state),
+    renderHeader(doc, options, state, ui),
+    renderNotice(doc, options, state),
     el(doc, 'main', { class: 'pl-main' }, [
       renderCandidates(doc, options, state),
       renderDetail(doc, options, state),
       renderJobs(doc, options, state),
-      renderActivity(doc, options, state),
     ]),
+    renderDrawer(doc, options, state, ui),
   ];
   root.replaceChildren(...nodes.filter((node): node is Node => node !== null && node !== undefined));
 }
@@ -704,15 +760,37 @@ export function mountWorkbench(options: MountOptions): MountedWorkbench {
   }
   container.appendChild(root);
 
-  const unsubscribe = controller.store.subscribe((state) => {
-    render(doc, options, state, root);
-  });
-  render(doc, options, controller.state, root);
+  const ui: UiState = { drawerOpen: false, drawerToggle: null, drawerPanel: null };
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastNotice: WorkbenchState['notice'] = null;
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && ui.drawerOpen) {
+      event.preventDefault();
+      setDrawerOpen(ui, false, true);
+    }
+  };
+  root.addEventListener('keydown', onKeyDown);
+
+  const sync = (state: WorkbenchState): void => {
+    render(doc, options, state, root, ui);
+    if (state.notice !== lastNotice) {
+      lastNotice = state.notice;
+      if (noticeTimer !== null) clearTimeout(noticeTimer);
+      noticeTimer =
+        state.notice?.kind === 'info' ? setTimeout(() => controller.dismissNotice(), NOTICE_TTL_MS) : null;
+    }
+  };
+
+  const unsubscribe = controller.store.subscribe(sync);
+  sync(controller.state);
 
   return {
     root,
     unmount() {
       unsubscribe();
+      root.removeEventListener('keydown', onKeyDown);
+      if (noticeTimer !== null) clearTimeout(noticeTimer);
       root.remove();
     },
   };
