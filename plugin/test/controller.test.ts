@@ -351,6 +351,15 @@ describe('background refresh and reading queue', () => {
     assert.equal(reads, 2);
   });
 
+  test('a manual refresh that finds nothing new still ends its loading state', async () => {
+    const controller = controllerFor(stubBridge(buildScenarioSnapshot('ready')));
+    await controller.start();
+    assert.equal(controller.state.status, 'ready');
+
+    await controller.refresh();
+    assert.equal(controller.state.status, 'ready');
+  });
+
   test('the reading queue changes at once and the fake Worker keeps it', async () => {
     const { controller } = makeController('ready');
     await controller.start();

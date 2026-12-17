@@ -46,6 +46,7 @@ export interface WorkbenchState {
 export type WorkbenchAction =
   | { type: 'scenario/changed'; scenario: ScenarioId }
   | { type: 'snapshot/loading' }
+  | { type: 'snapshot/settled' }
   | { type: 'snapshot/loaded'; snapshot: Snapshot; notice?: Notice | null }
   | { type: 'snapshot/failed'; status: 'contract_mismatch' | 'unavailable'; detail: string }
   | { type: 'candidate/selected'; candidateId: string | null }
@@ -88,6 +89,9 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       return { ...initialState(action.scenario, state.bridgeKind), notice: null };
     case 'snapshot/loading':
       return { ...state, status: 'loading' };
+    case 'snapshot/settled':
+      // A pass that found nothing new still ends the loading state it started.
+      return state.status === 'loading' ? { ...state, status: 'ready' } : state;
     case 'snapshot/loaded': {
       const issues = action.snapshot.issues;
       const newest = sortIssuesByDateDesc(issues)[0]?.issueId ?? null;
@@ -193,7 +197,9 @@ export function createStore(state: WorkbenchState): Store {
   return {
     getState: () => current,
     dispatch(action) {
-      current = reduce(current, action);
+      const next = reduce(current, action);
+      if (next === current) return; // a no-op action must not wake the UI
+      current = next;
       for (const listener of [...listeners]) listener(current);
     },
     subscribe(listener) {

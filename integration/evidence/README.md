@@ -88,7 +88,7 @@
 | `m2-build-fallback.json` | `worker/paperloop_worker/auto_select.py`、`runtime.py`、插件 controller（用户授权提升） | T0286：论文级构建失败后在同一 issue 按画像换下一篇（`--fallback-max` 默认 1；`ENV_DEPENDENCY_MISSING`/`CONTRACT_MISMATCH`/`BUDGET_EXCEEDED`/`CANCELLED` 不换篇），发出 `job.failed` 事件并写入 tick `buildFailures`/`fallbacks`，插件对失败 Job 弹提示；degraded 仍不冒充 ready；Worker 270/270、插件 125/125 |
 | `m2-budget-guard.json` | `worker/paperloop_worker/http_translator.py` + 契约/测试（用户授权提升） | T0287：`--max-build-tokens`（默认 200000）/`PAPERLOOP_TRANSLATOR_MAX_TOKENS` 预算上限；请求前/响应后检查；HTTP 422 `budget_exceeded` 映射 `BUDGET_EXCEEDED` 不重试；JobRunner 预算错误码、正文+标题 usage 合并；真实网关 1 次请求 247 tokens 触发 `BUDGET_EXCEEDED`，第二段未请求；新增 fixture `jobs/budget_exceeded.json` |
 | `ui-review-20261217/` | `plugin/demo/index.html` 无头 Edge 渲染（脚本 [probe.mjs](ui-review-20261217/probe.mjs)，说明见 [README.md](ui-review-20261217/README.md)） | T0313：2026-12-17 工作台界面走查证据 —— 5 个 fake 场景 × 1150/760px + 暗色共 18 张截图、3 份 DOM 度量 JSON；**fake 数据、非真实 Zotero**，用于 `docs/UI_IMPROVEMENT_PLAN.md` 的现状对照 |
-| `ui-0-20261217/` | 隔离实例 `integration/zotero-m1` 真实 UI（XPI `e85f99cd…`，真实 FileBridge 快照） | T0314：批次 B/A 落地后的真实标签页截图 —— 三栏独立滚动、真实模式无演示文案、阅读队列右侧抽屉、任务卡折叠诊断与真实质量摘要；说明见 [README.md](ui-0-20261217/README.md) |
+| `ui-0-20261217/` | 隔离实例 `integration/zotero-m1` 真实 UI（XPI `e85f99cd…` 与最终 `d00b8382…`，真实 FileBridge 快照） | T0314：UI-0 真实标签页截图 7 张 —— 批次 B/A 后 3 张、批次 C/D 完成后 4 张；三栏独立滚动、真实模式无演示文案、阅读队列右侧抽屉、任务卡折叠诊断与真实质量摘要、手动对账与后台轮询、菜单文案与标签页图标；含启动方式、startupCache 与标签页恢复的坑；说明见 [README.md](ui-0-20261217/README.md) |
 
 > 早期阻塞版 gate 报告（原索引中的 `plugin-gate-report-blocked.json`）未归档：随后成功运行覆盖了同一路径，仓库与本地均无该文件；相关文字记录见 [M2_ACCEPTANCE.md](../M2_ACCEPTANCE.md) 的附条件说明。上表已改为成功版与本次复跑报告。
 

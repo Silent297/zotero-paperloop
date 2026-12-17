@@ -206,6 +206,7 @@ export class WorkbenchController {
     const json = JSON.stringify(snapshot);
     if (this.loadedSnapshotJson !== null && json === this.loadedSnapshotJson) {
       if (notice) this.store.dispatch({ type: 'notice/set', notice });
+      this.store.dispatch({ type: 'snapshot/settled' });
       return;
     }
     this.loadedSnapshotJson = json;

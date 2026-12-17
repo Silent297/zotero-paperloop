@@ -126,8 +126,9 @@ export function openWorkbenchTab(win: ZoteroWindow, options: HostOptions): HostH
   const added = tabs.add({
     id: `paperloop-${options.zotero.Utilities?.randomString?.(8) ?? String(Date.now())}`,
     type: TAB_TYPE,
-    // `data` must be an object: Zotero_Tabs._update() reads `tab.data.icon`.
-    data: options.rootURI ? { icon: `${options.rootURI}content/icon.svg` } : {},
+    // `data` must be an object: Zotero_Tabs._update() reads `tab.data.icon`, which the
+    // tab bar renders as an item-type icon name (a plugin SVG URL is not accepted).
+    data: { icon: 'preprint' },
     title: 'PaperLoop',
     select: true,
     onClose: () => {
